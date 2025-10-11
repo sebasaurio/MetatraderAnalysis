@@ -42,8 +42,8 @@ export default function WeekHourPerformance({ trades, selectedStrategies }) {
   return (
     <section className="panel">
       <h2>Rendimiento por Día y Hora</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        <div style={{ width: '100%', height: 260 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 16 }}>
+        <div style={{ width: '100%', height: '80vh' }}>
           <ResponsiveContainer>
             <BarChart data={dataWeek} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" />
@@ -57,7 +57,7 @@ export default function WeekHourPerformance({ trades, selectedStrategies }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <div style={{ width: '100%', height: 260 }}>
+        <div style={{ width: '100%', height: '80vh' }}>
           <ResponsiveContainer>
             <BarChart data={dataHour} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" />

@@ -23,7 +23,7 @@ export default function DurationReturnScatter({ trades, selectedStrategies }) {
   return (
     <section className="panel">
       <h2>Duración vs Retorno</h2>
-      <div style={{ width: '100%', height: 320 }}>
+      <div style={{ width: '100%', height: '80vh' }}>
         <ResponsiveContainer>
           <ScatterChart margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid />

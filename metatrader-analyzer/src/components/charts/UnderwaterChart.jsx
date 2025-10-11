@@ -43,7 +43,7 @@ export default function UnderwaterChart({ trades, selectedStrategies }) {
   return (
     <section className="panel">
       <h2>Drawdown por Estrategia</h2>
-      <div style={{ width: '100%', height: 320 }}>
+      <div style={{ width: '100%', height: '80vh' }}>
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />

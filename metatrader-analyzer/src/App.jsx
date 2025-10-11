@@ -42,6 +42,7 @@ function App() {
   } = useStore()
 
   const [activeId, setActiveId] = useState('top')
+  const [fileName, setFileName] = useState('')
 
   const symbols = useMemo(() => {
     const s = new Set(trades.map(t => t.symbol).filter(Boolean))
@@ -131,6 +132,7 @@ function App() {
   async function handleFile(e) {
     const file = e.target.files?.[0]
     if (!file) return
+    setFileName(file.name)
     setError('')
     try {
       const { normalized, fields, rawByTicket, missing } = await parseCsvFile(file)
@@ -164,6 +166,7 @@ function App() {
       setHeaders(fields)
       setRawByTicket(rawByTicket)
       setTrades(normalized)
+      setFileName('QuantAnalyzer1.csv')
     } catch (e) {
       setError(String(e.message || e))
     }
@@ -177,8 +180,12 @@ function App() {
           <header className="header" id="top">
             <h1>Dashboard</h1>
             <div className="actions">
-              <input type="file" accept=".csv" onChange={handleFile} />
-              <button onClick={loadSample}>Cargar CSV</button>
+              <div className="file-upload">
+                <input id="upload-csv" type="file" accept=".csv" onChange={handleFile} />
+                <label htmlFor="upload-csv" className="file-label btn-secondary">Subir CSV</label>
+                {fileName && <span className="file-name">{fileName}</span>}
+              </div>
+              <button className="btn-primary" onClick={loadSample}>Cargar CSV</button>
             </div>
             {error && <div className="error">{error}</div>}
           </header>

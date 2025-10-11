@@ -34,7 +34,7 @@ export default function ReturnsHistogram({ trades, selectedStrategies }) {
   return (
     <section className="panel">
       <h2>Histograma de Retornos por Trade</h2>
-      <div style={{ width: '100%', height: 320 }}>
+      <div style={{ width: '100%', height: '80vh' }}>
         <ResponsiveContainer>
           <BarChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />

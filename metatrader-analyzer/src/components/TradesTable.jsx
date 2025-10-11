@@ -1,9 +1,83 @@
-import React from 'react'
+import React, { useMemo, useState, useEffect } from 'react'
 import { TableVirtuoso } from 'react-virtuoso'
 
-// Renderiza filas y columnas siguiendo el mismo formato y orden del CSV original, con virtualización
+// Lista de trades con búsqueda, orden, selección de columnas y exportación CSV
 export default function TradesTable({ trades, headers = [], rawByTicket = {} }) {
-  const rows = trades // la virtualización maneja listas largas sin recorte
+  const [search, setSearch] = useState('')
+  const [sortKey, setSortKey] = useState(headers[0] || '')
+  const [sortDir, setSortDir] = useState('asc') // 'asc' | 'desc'
+  const [showColumns, setShowColumns] = useState(false)
+  const [visibleHeaders, setVisibleHeaders] = useState(headers)
+
+  useEffect(() => {
+    setVisibleHeaders(headers)
+    if (!headers.includes(sortKey)) setSortKey(headers[0] || '')
+  }, [headers])
+
+  const rows = trades
+
+  const filteredSorted = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    let filtered = rows
+    if (term) {
+      filtered = rows.filter(t => {
+        const raw = rawByTicket[t.ticket] || {}
+        return headers.some(h => String(raw[h] ?? '').toLowerCase().includes(term))
+      })
+    }
+    if (sortKey) {
+      const dir = sortDir === 'asc' ? 1 : -1
+      filtered = [...filtered].sort((a, b) => {
+        const ra = rawByTicket[a.ticket] || {}
+        const rb = rawByTicket[b.ticket] || {}
+        const va = ra[sortKey]
+        const vb = rb[sortKey]
+        const na = parseFloat(va)
+        const nb = parseFloat(vb)
+        if (!isNaN(na) && !isNaN(nb)) return (na - nb) * dir
+        return String(va ?? '').localeCompare(String(vb ?? '')) * dir
+      })
+    }
+    return filtered
+  }, [rows, headers, rawByTicket, search, sortKey, sortDir])
+
+  const toggleHeader = (h) => {
+    setVisibleHeaders(prev => {
+      if (prev.includes(h)) return prev.filter(x => x !== h)
+      return [...prev, h]
+    })
+  }
+
+  const currentHeaders = (visibleHeaders?.length ? visibleHeaders : headers)
+
+  const exportCsv = () => {
+    const cols = currentHeaders
+    const escape = (v) => {
+      const s = String(v ?? '')
+      if (s.includes('"') || s.includes(',') || s.includes('\n')) {
+        return '"' + s.replace(/"/g, '""') + '"'
+      }
+      return s
+    }
+    const lines = [
+      cols.join(','),
+      ...filteredSorted.map(t => {
+        const raw = rawByTicket[t.ticket] || {}
+        return cols.map(h => escape(raw[h])).join(',')
+      })
+    ]
+    const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'trades_export.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const resultCount = filteredSorted.length
+  const searchState = search.trim() ? (resultCount > 0 ? 'ok' : 'error') : ''
+  const sortState = sortKey ? 'ok' : ''
 
   if (!headers?.length) {
     return (
@@ -17,10 +91,64 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
   return (
     <section className="panel">
       <h2>Trades ({trades.length})</h2>
+      <div className="table-controls">
+        <div className="filters trade-filters">
+          <label className={searchState ? `valid-${searchState}` : ''}>
+            Buscar
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Ej: ticket, símbolo, comentario"
+            />
+          </label>
+          <label className={sortState ? 'valid-ok' : ''}>
+            Ordenar por
+            <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
+              <option value="">Selecciona columna</option>
+              {headers.map(h => <option key={h} value={h}>{h}</option>)}
+            </select>
+          </label>
+          <label>
+            Dirección
+            <select value={sortDir} onChange={(e) => setSortDir(e.target.value)}>
+              <option value="asc">Ascendente</option>
+              <option value="desc">Descendente</option>
+            </select>
+          </label>
+          <label className="flex">
+            Acciones
+            <div className="actions-inline">
+              <button className="btn-secondary" onClick={() => setShowColumns(s => !s)}>
+                {showColumns ? 'Ocultar columnas' : 'Columnas'}
+              </button>
+              <button className="btn-primary" onClick={exportCsv}>Exportar CSV</button>
+            </div>
+          </label>
+        </div>
+      </div>
+      {showColumns && (
+        <div className="columns-panel">
+          {headers.map(h => (
+            <label key={h}>
+              <input
+                type="checkbox"
+                checked={visibleHeaders.includes(h)}
+                onChange={() => toggleHeader(h)}
+              />
+              {h}
+            </label>
+          ))}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setVisibleHeaders(headers)}>Todas</button>
+            <button onClick={() => setVisibleHeaders([])}>Ninguna</button>
+          </div>
+        </div>
+      )}
       <div className="table-wrap">
         <TableVirtuoso
-          data={rows}
-          style={{ height: '40vh' }}
+          data={filteredSorted}
+          style={{ height: '80vh' }}
           components={{
             Table: (props) => <table {...props} className="table" />,
             TableHead: (props) => <thead {...props} />,
@@ -29,14 +157,14 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
           }}
           fixedHeaderContent={() => (
             <tr>
-              {headers.map(h => (
+              {currentHeaders.map(h => (
                 <th key={h}>{h}</th>
               ))}
             </tr>
           )}
           itemContent={(index, t) => {
             const raw = rawByTicket[t.ticket] || {}
-            return headers.map(h => (
+            return currentHeaders.map(h => (
               <td key={h}>{raw[h]}</td>
             ))
           }}

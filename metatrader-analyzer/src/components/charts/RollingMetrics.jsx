@@ -60,7 +60,7 @@ export default function RollingMetrics({ trades, selectedStrategies }) {
   return (
     <section className="panel">
       <h2>Métricas Rodantes</h2>
-      <div style={{ width: '100%', height: 300 }}>
+      <div style={{ width: '100%', height: '80vh' }}>
         <ResponsiveContainer>
           <LineChart data={winRate} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />
@@ -74,7 +74,7 @@ export default function RollingMetrics({ trades, selectedStrategies }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div style={{ width: '100%', height: 300, marginTop: 12 }}>
+      <div style={{ width: '100%', height: '80vh', marginTop: 12 }}>
         <ResponsiveContainer>
           <LineChart data={expectancy} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />
