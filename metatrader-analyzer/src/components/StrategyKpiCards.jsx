@@ -1,0 +1,312 @@
+import React, { useMemo, useState, useEffect } from 'react'
+import Card from './ui/Card'
+import { computeStats } from '../features/strategy/selectors'
+import TooltipIcon from './ui/TooltipIcon'
+import { getAlertThresholds } from '../shared/config/alerts'
+import { FiChevronDown, FiChevronRight } from 'react-icons/fi'
+
+function tagClass(level) {
+  if (level === 'critical') return 'tag tag-critical'
+  if (level === 'warning') return 'tag tag-warning'
+  return 'tag tag-ok'
+}
+
+function assessProfitFactor(pf, TH) {
+  if (!Number.isFinite(pf)) return 'ok'
+  if (pf < TH.profitFactor.critical) return 'critical'
+  if (pf < TH.profitFactor.warning) return 'warning'
+  return 'ok'
+}
+
+function assessWinRate(wr, TH) {
+  const pct = (wr || 0) * 100
+  if (pct < TH.winRatePct.critical) return 'critical'
+  if (pct < TH.winRatePct.warning) return 'warning'
+  return 'ok'
+}
+
+function median(arr) {
+  const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y)
+  const n = a.length
+  if (!n) return 0
+  const m = Math.floor(n / 2)
+  return n % 2 ? a[m] : (a[m - 1] + a[m]) / 2
+}
+
+function assessDrawdown(maxDdAbs, trades, TH) {
+  const base = median(trades.map(t => Math.abs(Number(t.netProfit || 0))))
+  const dd = Math.abs(Number(maxDdAbs || 0))
+  if (dd >= base * TH.drawdownMultipleOfMedianProfitAbs.critical) return 'critical'
+  if (dd >= base * TH.drawdownMultipleOfMedianProfitAbs.warning) return 'warning'
+  return 'ok'
+}
+
+function levelScore(level) {
+  if (level === 'critical') return 3
+  if (level === 'warning') return 2
+  return 1
+}
+
+export default function StrategyKpiCards({ trades, selectedStrategies = [], onSelectStrategies }) {
+  const stats = useMemo(() => computeStats(trades), [trades])
+  const set = useMemo(() => new Set(selectedStrategies), [selectedStrategies])
+  const shown = useMemo(() => stats.filter(s => set.size === 0 || set.has(s.strategy)), [stats, set])
+  const TH = useMemo(() => getAlertThresholds(), [])
+  const [sortBySeverity, setSortBySeverity] = useState(() => JSON.parse(localStorage.getItem('kpi.sortBySeverity') ?? 'true'))
+  const [groupByStatus, setGroupByStatus] = useState(() => JSON.parse(localStorage.getItem('kpi.groupByStatus') ?? 'true'))
+  const [compactMode, setCompactMode] = useState(() => JSON.parse(localStorage.getItem('kpi.compactMode') ?? 'false'))
+  const [severityTab, setSeverityTab] = useState(() => localStorage.getItem('kpi.severityTab') || 'all')
+  const [collapsed, setCollapsed] = useState(() => new Set())
+
+  const sorted = useMemo(() => {
+    if (!sortBySeverity) return shown
+    const withScore = shown.map(s => {
+      const wr = (s.winRate || 0)
+      const pf = s.profitFactor
+      const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
+      const wrLevel = assessWinRate(wr, TH)
+      const pfLevel = assessProfitFactor(pf, TH)
+      const score = Math.max(levelScore(ddLevel), levelScore(wrLevel), levelScore(pfLevel))
+      return { s, score }
+    })
+    return withScore.sort((a, b) => b.score - a.score).map(x => x.s)
+  }, [shown, trades, TH, sortBySeverity])
+
+  const filteredByTab = useMemo(() => {
+    if (severityTab === 'all') return sorted
+    return sorted.filter(s => {
+      const wr = (s.winRate || 0)
+      const pf = s.profitFactor
+      const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
+      const wrLevel = assessWinRate(wr, TH)
+      const pfLevel = assessProfitFactor(pf, TH)
+      const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
+      return maxLevel === severityTab
+    })
+  }, [sorted, severityTab, trades, TH])
+
+  useEffect(() => { localStorage.setItem('kpi.sortBySeverity', JSON.stringify(sortBySeverity)) }, [sortBySeverity])
+  useEffect(() => { localStorage.setItem('kpi.groupByStatus', JSON.stringify(groupByStatus)) }, [groupByStatus])
+  useEffect(() => { localStorage.setItem('kpi.compactMode', JSON.stringify(compactMode)) }, [compactMode])
+  useEffect(() => { localStorage.setItem('kpi.severityTab', severityTab) }, [severityTab])
+
+  function sparklinePoints(strategy) {
+    const arr = trades.filter(t => (t.strategy || 'Unknown') === strategy)
+      .slice()
+      .sort((a, b) => new Date(a.closeTime || a.time || a.exitTime || 0) - new Date(b.closeTime || b.time || b.exitTime || 0))
+    let cum = 0
+    const series = arr.map(t => { cum += Number(t.netProfit || 0); return cum })
+    const n = series.length
+    if (n === 0) return ''
+    const min = Math.min(0, ...series)
+    const max = Math.max(0, ...series)
+    const w = 64, h = 24, pad = 2
+    return series.map((y, i) => {
+      const x = pad + (n <= 1 ? 0 : ((w - 2 * pad) * i / (n - 1)))
+      const yn = max === min ? 0.5 : ((y - min) / (max - min))
+      const yp = h - pad - yn * (h - 2 * pad)
+      return `${x.toFixed(1)},${yp.toFixed(1)}`
+    }).join(' ')
+  }
+
+  function toggleCollapse(strategy) {
+    setCollapsed(prev => {
+      const next = new Set(prev)
+      if (next.has(strategy)) next.delete(strategy)
+      else next.add(strategy)
+      return next
+    })
+  }
+
+  function collapseAll() { setCollapsed(new Set(sorted.map(s => s.strategy))) }
+  function expandAll() { setCollapsed(new Set()) }
+
+  function handleCardClick(e, strategy) {
+    if (!onSelectStrategies) return
+    const set = new Set(selectedStrategies || [])
+    const multi = e.ctrlKey || e.shiftKey || e.metaKey
+    if (multi) {
+      if (set.has(strategy)) set.delete(strategy)
+      else set.add(strategy)
+      const next = Array.from(set)
+      onSelectStrategies(next)
+    } else {
+      if (set.has(strategy) && set.size === 1) {
+        onSelectStrategies([])
+      } else {
+        onSelectStrategies([strategy])
+      }
+    }
+  }
+
+  return (
+    <div>
+      <div className="kpi-controls">
+        <label><input type="checkbox" checked={sortBySeverity} onChange={e => setSortBySeverity(e.target.checked)} /> Ordenar por severidad</label>
+        <label><input type="checkbox" checked={groupByStatus} onChange={e => setGroupByStatus(e.target.checked)} /> Agrupar por estado</label>
+        <label><input type="checkbox" checked={compactMode} onChange={e => setCompactMode(e.target.checked)} /> Modo compacto</label>
+        <button onClick={expandAll}>Expandir todas</button>
+        <button onClick={collapseAll}>Ocultar todas</button>
+      </div>
+      <div className="kpi-tabs">
+        {['all','critical','warning','ok'].map(tab => (
+          <button
+            key={tab}
+            className={`kpi-tab ${severityTab === tab ? 'active' : ''}`}
+            onClick={() => setSeverityTab(tab)}
+          >
+            {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
+          </button>
+        ))}
+      </div>
+      {!groupByStatus && (
+        <div className="kpi-section">
+        <div className="cards">
+        {filteredByTab.map(s => {
+          const wr = (s.winRate || 0)
+          const pf = (s.profitFactor)
+          const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
+          const wrLevel = assessWinRate(wr, TH)
+          const pfLevel = assessProfitFactor(pf, TH)
+          const isCollapsed = collapsed.has(s.strategy)
+          const isActive = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+          return (
+            <Card
+              key={s.strategy}
+              title={s.strategy}
+              active={isActive}
+              onClick={(e) => handleCardClick(e, s.strategy)}
+            right={
+              <span className="kpi-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {s.total} trades
+                <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleCollapse(s.strategy) }} aria-label={isCollapsed ? 'Expandir' : 'Ocultar'}>
+                  {isCollapsed ? <FiChevronRight /> : <FiChevronDown />}
+                </button>
+              </span>
+            }
+          >
+            {!isCollapsed && (
+              compactMode ? (
+                <div className="kpi-compact">
+                  <div className="ring" style={{ '--deg': `${Math.max(0, Math.min(1, wr)) * 360}deg` }}>
+                    <span className="ring-inner"></span>
+                    <span className="ring-label">{(wr * 100).toFixed(0)}%</span>
+                  </div>
+                  <div className="chips">
+                    <span className={`chip ${tagClass(wrLevel)}`}>WR {(wr * 100).toFixed(0)}%</span>
+                    <span className={`chip ${tagClass(pfLevel)}`}>PF {Number.isFinite(pf) ? pf.toFixed(2) : '∞'}</span>
+                    <span className={`chip ${tagClass(ddLevel)}`}>DD {(s.maxDdAbs || 0).toFixed(2)}</span>
+                  </div>
+                  <svg className="sparkline" width="64" height="24" viewBox="0 0 64 24">
+                    <polyline points={sparklinePoints(s.strategy)} fill="none" strokeWidth="1.5" />
+                  </svg>
+                </div>
+              ) : (
+                <div className="kpi-grid">
+                  <div className="kpi-item">
+                    <div className="metric-label">Win rate <TooltipIcon text="Proporción de trades ganadores sobre el total." /></div>
+                    <div className="metric-value"><span className={wr >= (TH.winRatePct.warning/100) ? 'pos' : 'neg'}>{(wr * 100).toFixed(1)}%</span> <span className={tagClass(wrLevel)}>{wrLevel}</span></div>
+                  </div>
+                  <div className="kpi-item">
+                    <div className="metric-label">Profit factor <TooltipIcon text="Suma de ganancias / suma de pérdidas absolutas." /></div>
+                    <div className="metric-value"><span className={(Number.isFinite(pf) && pf >= TH.profitFactor.warning) ? 'pos' : 'neg'}>{Number.isFinite(pf) ? pf.toFixed(2) : '∞'}</span> <span className={tagClass(pfLevel)}>{pfLevel}</span></div>
+                  </div>
+                  <div className="kpi-item">
+                    <div className="metric-label">Max drawdown <TooltipIcon text="Caída máxima desde el pico de equity acumulado." /></div>
+                    <div className="metric-value"><span className={s.maxDdAbs > 0 ? 'neg' : 'pos'}>{(s.maxDdAbs || 0).toFixed(2)}</span> <span className={tagClass(ddLevel)}>{ddLevel}</span></div>
+                  </div>
+                </div>
+              )
+            )}
+          </Card>
+          )
+        })}
+        </div>
+        </div>
+      )}
+      {groupByStatus && (
+        <>
+          {(severityTab === 'all' ? ['critical','warning','ok'] : [severityTab]).map(level => {
+            const cards = sorted.filter(s => {
+              const wr = (s.winRate || 0)
+              const pf = s.profitFactor
+              const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
+              const wrLevel = assessWinRate(wr, TH)
+              const pfLevel = assessProfitFactor(pf, TH)
+              const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
+              return maxLevel === level
+            })
+            if (!cards.length) return null
+            const titleMap = { critical: 'Críticas', warning: 'Advertencias', ok: 'OK' }
+            return (
+              <div key={level} className="kpi-section">
+                <h3 className={`section-title ${level}`}>{titleMap[level]} ({cards.length})</h3>
+                <div className="cards">
+                  {cards.map(s => {
+                    const wr = (s.winRate || 0)
+                    const pf = (s.profitFactor)
+                    const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
+                    const wrLevel = assessWinRate(wr, TH)
+                    const pfLevel = assessProfitFactor(pf, TH)
+                    const isCollapsed = collapsed.has(s.strategy)
+                    const isActive = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+                    return (
+                      <Card
+                        key={s.strategy}
+                        title={s.strategy}
+                        active={isActive}
+                        onClick={(e) => handleCardClick(e, s.strategy)}
+                        right={
+                          <span className="kpi-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            {s.total} trades
+                            <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleCollapse(s.strategy) }} aria-label={isCollapsed ? 'Expandir' : 'Ocultar'}>
+                              {isCollapsed ? <FiChevronRight /> : <FiChevronDown />}
+                            </button>
+                          </span>
+                        }
+                      >
+                        {!isCollapsed && (
+                          compactMode ? (
+                            <div className="kpi-compact">
+                              <div className="ring" style={{ '--deg': `${Math.max(0, Math.min(1, wr)) * 360}deg` }}>
+                                <span className="ring-inner"></span>
+                                <span className="ring-label">{(wr * 100).toFixed(0)}%</span>
+                              </div>
+                              <div className="chips">
+                                <span className={`chip ${tagClass(wrLevel)}`}>WR {(wr * 100).toFixed(0)}%</span>
+                                <span className={`chip ${tagClass(pfLevel)}`}>PF {Number.isFinite(pf) ? pf.toFixed(2) : '∞'}</span>
+                                <span className={`chip ${tagClass(ddLevel)}`}>DD {(s.maxDdAbs || 0).toFixed(2)}</span>
+                              </div>
+                              <svg className="sparkline" width="64" height="24" viewBox="0 0 64 24">
+                                <polyline points={sparklinePoints(s.strategy)} fill="none" strokeWidth="1.5" />
+                              </svg>
+                            </div>
+                          ) : (
+                            <div className="kpi-grid">
+                              <div className="kpi-item">
+                                <div className="metric-label">Win rate <TooltipIcon text="Proporción de trades ganadores sobre el total." /></div>
+                                <div className="metric-value"><span className={wr >= (TH.winRatePct.warning/100) ? 'pos' : 'neg'}>{(wr * 100).toFixed(1)}%</span> <span className={tagClass(wrLevel)}>{wrLevel}</span></div>
+                              </div>
+                              <div className="kpi-item">
+                                <div className="metric-label">Profit factor <TooltipIcon text="Suma de ganancias / suma de pérdidas absolutas." /></div>
+                                <div className="metric-value"><span className={(Number.isFinite(pf) && pf >= TH.profitFactor.warning) ? 'pos' : 'neg'}>{Number.isFinite(pf) ? pf.toFixed(2) : '∞'}</span> <span className={tagClass(pfLevel)}>{pfLevel}</span></div>
+                              </div>
+                              <div className="kpi-item">
+                                <div className="metric-label">Max drawdown <TooltipIcon text="Caída máxima desde el pico de equity acumulado." /></div>
+                                <div className="metric-value"><span className={s.maxDdAbs > 0 ? 'neg' : 'pos'}>{(s.maxDdAbs || 0).toFixed(2)}</span> <span className={tagClass(ddLevel)}>{ddLevel}</span></div>
+                              </div>
+                            </div>
+                          )
+                        )}
+                      </Card>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </>
+      )}
+    </div>
+  )
+}

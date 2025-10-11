@@ -1,0 +1,1 @@
+export const DASHES = [undefined, '5 5', '8 4', '3 3', '10 5 2 5', '2 6']

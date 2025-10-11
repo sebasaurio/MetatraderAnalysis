@@ -1,0 +1,121 @@
+function sortByTime(arr) {
+  return [...arr].sort((a, b) => {
+    const ta = (a.closeTime || a.openTime || 0)
+    const tb = (b.closeTime || b.openTime || 0)
+    const taTime = ta && ta.getTime ? ta.getTime() : 0
+    const tbTime = tb && tb.getTime ? tb.getTime() : 0
+    return taTime - tbTime
+  })
+}
+
+function median(values = []) {
+  const arr = [...values].filter(v => Number.isFinite(v)).sort((a, b) => a - b)
+  const n = arr.length
+  if (!n) return 0
+  const mid = Math.floor(n / 2)
+  return n % 2 === 0 ? (arr[mid - 1] + arr[mid]) / 2 : arr[mid]
+}
+
+function stdDev(values = []) {
+  const n = values.length
+  if (!n) return 0
+  const mean = values.reduce((acc, v) => acc + v, 0) / n
+  const variance = values.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / n
+  return Math.sqrt(variance)
+}
+
+function maxStreak(arr, predicate) {
+  let max = 0
+  let cur = 0
+  for (const t of arr) {
+    if (predicate(t)) {
+      cur += 1
+      if (cur > max) max = cur
+    } else {
+      cur = 0
+    }
+  }
+  return max
+}
+
+function maxDrawdownAbs(arr) {
+  let peak = 0
+  let equity = 0
+  let maxDd = 0
+  for (const t of arr) {
+    equity += (t.netProfit || 0)
+    if (equity > peak) peak = equity
+    const dd = peak - equity
+    if (dd > maxDd) maxDd = dd
+  }
+  return maxDd
+}
+
+export function computeStats(trades) {
+  const by = new Map()
+  for (const t of trades) {
+    const key = t.strategy || 'Unknown'
+    const arr = by.get(key) || []
+    arr.push(t)
+    by.set(key, arr)
+  }
+  const items = []
+  for (const [strategy, arr] of by.entries()) {
+    const total = arr.length
+    const wins = arr.filter(t => (t.netProfit || 0) > 0)
+    const losses = arr.filter(t => (t.netProfit || 0) < 0)
+    const sumWins = wins.reduce((a, b) => a + (b.netProfit || 0), 0)
+    const sumLosses = losses.reduce((a, b) => a + (b.netProfit || 0), 0)
+    const totalNet = arr.reduce((a, b) => a + (b.netProfit || 0), 0)
+    const winRate = total ? wins.length / total : 0
+    const avgWin = wins.length ? sumWins / wins.length : 0
+    const avgLoss = losses.length ? sumLosses / losses.length : 0
+    const profitFactor = losses.length ? sumWins / Math.abs(sumLosses) : Infinity
+    const expectancy = total ? totalNet / total : 0
+
+    const payoffRatio = (avgLoss && avgLoss !== 0) ? (avgWin / Math.abs(avgLoss)) : Infinity
+    const totalPips = arr.reduce((acc, t) => acc + (t.pips || 0), 0)
+    const avgPips = total ? totalPips / total : 0
+    const totalCommission = arr.reduce((acc, t) => acc + (t.commission || 0), 0)
+    const avgCommission = total ? totalCommission / total : 0
+    const totalSwap = arr.reduce((acc, t) => acc + (t.swap || 0), 0)
+    const avgSwap = total ? totalSwap / total : 0
+    const durations = arr.map(t => Number(t.durationHours || 0))
+    const avgDurationHours = durations.length ? (durations.reduce((a, b) => a + b, 0) / durations.length) : 0
+    const medianDurationHours = median(durations)
+
+    const ordered = sortByTime(arr)
+    const maxWinStreak = maxStreak(ordered, t => (t.netProfit || 0) > 0)
+    const maxLossStreak = maxStreak(ordered, t => (t.netProfit || 0) < 0)
+    const profits = arr.map(t => Number(t.netProfit || 0))
+    const stdDevProfit = stdDev(profits)
+    const maxDdAbs = maxDrawdownAbs(ordered)
+    const recoveryFactor = maxDdAbs > 0 ? (totalNet / maxDdAbs) : Infinity
+
+    items.push({
+      strategy,
+      total,
+      winRate,
+      avgWin,
+      avgLoss,
+      totalNet,
+      profitFactor,
+      expectancy,
+      payoffRatio,
+      totalPips,
+      avgPips,
+      totalCommission,
+      avgCommission,
+      totalSwap,
+      avgSwap,
+      avgDurationHours,
+      medianDurationHours,
+      maxWinStreak,
+      maxLossStreak,
+      stdDevProfit,
+      maxDdAbs,
+      recoveryFactor,
+    })
+  }
+  return items.sort((a, b) => (b.profitFactor === a.profitFactor ? b.totalNet - a.totalNet : (b.profitFactor - a.profitFactor)))
+}

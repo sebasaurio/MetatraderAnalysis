@@ -1,0 +1,100 @@
+import Papa from 'papaparse'
+import { parse } from 'date-fns'
+
+export const REQUIRED_COLUMNS = [
+  'Type','Ticket','Symbol','Lots','Buy/sell','Open Price','Close price','Open time','Close time','Open date','Close date','Profit','Swap','Commission','Net profit','T/P','S/L','Pips','Result','Trade duration (hours)','Magic number','Order comment','Account'
+]
+
+export function validateHeaders(fields = []) {
+  const missing = REQUIRED_COLUMNS.filter(c => !fields.includes(c))
+  return { missing }
+}
+
+export function extractStrategy(comment) {
+  if (!comment) return 'Unknown'
+  const m = String(comment).match(/Strategy_\d+(?:_\d+)+/)
+  if (m) return m[0]
+  return String(comment).trim() || 'Unknown'
+}
+
+export function toNumber(v) {
+  if (v === undefined || v === null || v === '') return 0
+  const n = Number(String(v).replace(/,/g, ''))
+  return Number.isFinite(n) ? n : 0
+}
+
+export function parseDateTime(s) {
+  try {
+    return parse(String(s), 'yyyy/MM/dd HH:mm:ss', new Date())
+  } catch {
+    const d = new Date(s)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+}
+
+export function normalizeRow(row) {
+  return {
+    type: row['Type'],
+    ticket: row['Ticket'],
+    symbol: row['Symbol'],
+    lots: toNumber(row['Lots']),
+    side: row['Buy/sell'],
+    openPrice: toNumber(row['Open Price']),
+    closePrice: toNumber(row['Close price']),
+    openTime: parseDateTime(row['Open time']),
+    closeTime: parseDateTime(row['Close time']),
+    openDate: row['Open date'],
+    closeDate: row['Close date'],
+    profit: toNumber(row['Profit']),
+    swap: toNumber(row['Swap']),
+    commission: toNumber(row['Commission']),
+    netProfit: toNumber(row['Net profit']),
+    tp: row['T/P'],
+    sl: row['S/L'],
+    pips: toNumber(row['Pips']),
+    result: row['Result'],
+    durationHours: toNumber(row['Trade duration (hours)']),
+    magic: row['Magic number'],
+    comment: row['Order comment'],
+    strategy: extractStrategy(row['Order comment']),
+    account: row['Account'],
+  }
+}
+
+export async function parseCsvFile(file) {
+  return new Promise((resolve, reject) => {
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      dynamicTyping: false,
+      beforeFirstChunk: (chunk) => chunk.replace(/^sep=.*\r?\n/, ''),
+      complete: (results) => {
+        try {
+          const rows = results.data.filter(r => r && r.Symbol)
+          const normalized = rows.map(normalizeRow)
+          const fields = results.meta?.fields || (rows[0] ? Object.keys(rows[0]) : [])
+          const { missing } = validateHeaders(fields)
+          const map = {}
+          for (const r of rows) { if (r.Ticket) map[r.Ticket] = r }
+          resolve({ normalized, fields, rawByTicket: map, missing })
+        } catch (e) {
+          reject(e)
+        }
+      },
+      error: (err) => reject(err)
+    })
+  })
+}
+
+export async function parseCsvText(text) {
+  // quitar "sep=," si está presente
+  const cleaned = text.replace(/^sep=.*\r?\n/, '')
+  const parsed = Papa.parse(cleaned, { header: true, skipEmptyLines: true })
+  const rows = parsed.data.filter(r => r && r.Symbol)
+  const normalized = rows.map(normalizeRow)
+  const fields = parsed.meta?.fields || (rows[0] ? Object.keys(rows[0]) : [])
+  const { missing } = validateHeaders(fields)
+  const map = {}
+  for (const r of rows) { if (r.Ticket) map[r.Ticket] = r }
+  return { normalized, fields, rawByTicket: map, missing }
+}
