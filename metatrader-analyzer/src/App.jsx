@@ -21,7 +21,7 @@ import MetricsSummary from './components/MetricsSummary'
 import StrategyKpiCards from './components/StrategyKpiCards'
 import TooltipIcon from './components/ui/TooltipIcon'
 import './index.css'
-import './app.css'
+import './App.css'
 
 // UI refactor: se elimina lógica local de parseo (ahora en services/csv)
 
