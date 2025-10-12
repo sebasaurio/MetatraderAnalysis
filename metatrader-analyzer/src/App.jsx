@@ -17,9 +17,12 @@ import {
 } from './components/charts'
 import Sidebar from './components/layout/Sidebar'
 import Card from './components/ui/Card'
+import Tabs from './components/ui/Tabs'
+import MonthlyTradesCalendar from './components/MonthlyTradesCalendar'
 import MetricsSummary from './components/MetricsSummary'
 import StrategyKpiCards from './components/StrategyKpiCards'
 import TooltipIcon from './components/ui/TooltipIcon'
+import Overview from './components/Overview'
 import './index.css'
 import './App.css'
 
@@ -58,6 +61,7 @@ function App() {
     const root = document.querySelector('.content')
     const ids = [
       'top',
+      'overview',
       'chart-equity',
       'chart-underwater',
       'chart-monthly',
@@ -175,7 +179,7 @@ function App() {
   return (
     <div className="container">
       <div className="layout">
-        <Sidebar activeId={activeId} onNavigate={scrollToId} />
+        <Sidebar activeId={activeId} onNavigate={scrollToId} tradesCount={filteredTrades.length} />
         <div className="content">
           <header className="header" id="top">
             <h1>Dashboard</h1>
@@ -190,72 +194,101 @@ function App() {
             {error && <div className="error">{error}</div>}
           </header>
 
-          {/* Resumen visual con KPIs por estrategia */}
-          <StrategyKpiCards
-            trades={filteredTrades}
-            selectedStrategies={selectedStrategies}
-            onSelectStrategies={setSelectedStrategies}
+          {/* Nueva página de resumen */}
+          <Overview trades={filteredTrades} />
+
+          <Tabs
+            initial="graficos"
+            tabs={[
+              {
+                id: 'graficos',
+                label: 'Gráficos',
+                node: (
+                  <>
+                    {/* Resumen visual con KPIs por estrategia */}
+                    <StrategyKpiCards
+                      trades={filteredTrades}
+                      selectedStrategies={selectedStrategies}
+                      onSelectStrategies={setSelectedStrategies}
+                    />
+                    {/* Resumen global */}
+                    <MetricsSummary trades={filteredTrades} />
+
+                    <div className="charts-rows">
+                      <Card title="Filtros">
+                        <Filters symbols={symbols} filters={filters} onChange={setFilters} />
+                      </Card>
+
+                      <Card title="Reporte por Estrategia">
+                        <StrategyReport
+                          trades={filteredByInputs}
+                          selected={selectedStrategies}
+                          onSelectStrategies={setSelectedStrategies}
+                        />
+                      </Card>
+                    </div>
+
+                    <div className="charts-rows">
+                      <Card title="Performance Chart" id="chart-equity" right={<TooltipIcon text="Curva de equity acumulada por estrategia; identifica consistencia y drawdowns." />}>
+                        <EquityChart trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Underwater (Drawdown)" id="chart-underwater" right={<TooltipIcon text="Drawdown porcentual por estrategia; mide profundidad y duración de caídas." />}>
+                        <UnderwaterChart trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Monthly Performance" id="chart-monthly" right={<TooltipIcon text="Rendimiento agregado por mes por estrategia; detecta estacionalidad." />}>
+                        <MonthlyPerformance trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Returns Histogram" id="chart-histogram" right={<TooltipIcon text="Distribución de retornos por trade; identifica sesgo y colas." />}>
+                        <ReturnsHistogram trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Duration vs Return" id="chart-duration-return" right={<TooltipIcon text="Relación entre duración del trade y retorno; evalúa eficiencia temporal." />}>
+                        <DurationReturnScatter trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Performance por día y hora" id="chart-weekhour" right={<TooltipIcon text="Rendimiento por día de semana y hora; encuentra ventanas horarias óptimas." />}>
+                        <WeekHourPerformance trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Returns Dispersion" id="chart-dispersion" right={<TooltipIcon text="Rango (min–max) y mediana de retornos por estrategia; evalúa dispersión." />}>
+                        <StrategyDispersion trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Correlation Matrix" id="chart-correlation" right={<TooltipIcon text="Correlación de rendimientos diarios entre estrategias; evalúa diversificación." />}>
+                        <StrategyCorrelation trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+
+                      <Card title="Rolling Metrics (Win rate & Expectancy)" id="chart-rolling" right={<TooltipIcon text="Evolución del win rate y expectancy usando ventana móvil; monitorea estabilidad." />}>
+                        <RollingMetrics trades={filteredTrades} selectedStrategies={selectedStrategies} />
+                      </Card>
+                    </div>
+                  </>
+                )
+              },
+              {
+                id: 'trades',
+                label: 'Trades',
+                node: (
+                  <>
+                    <div className="charts-rows">
+                      <Card title="Calendario mensual" id="calendar-trades">
+                        <MonthlyTradesCalendar trades={filteredTrades} />
+                      </Card>
+
+                      <Card title="Trades" id="chart-trades">
+                        <div className="table-wrap">
+                          <TradesTable trades={filteredTrades} headers={headers} rawByTicket={rawByTicket} />
+                        </div>
+                      </Card>
+                    </div>
+                  </>
+                )
+              }
+            ]}
           />
-          {/* Resumen global */}
-          <MetricsSummary trades={filteredTrades} />
-
-          <div className="charts-rows">
-            <Card title="Filtros">
-              <Filters symbols={symbols} filters={filters} onChange={setFilters} />
-            </Card>
-
-            <Card title="Reporte por Estrategia">
-              <StrategyReport
-                trades={filteredByInputs}
-                selected={selectedStrategies}
-                onSelectStrategies={setSelectedStrategies}
-              />
-            </Card>
-          </div>
-
-          <div className="charts-rows">
-          <Card title="Performance Chart" id="chart-equity" right={<TooltipIcon text="Curva de equity acumulada por estrategia; identifica consistencia y drawdowns." />}>
-            <EquityChart trades={filteredTrades} selectedStrategies={selectedStrategies} />
-          </Card>
-
-            <Card title="Underwater (Drawdown)" id="chart-underwater" right={<TooltipIcon text="Drawdown porcentual por estrategia; mide profundidad y duración de caídas." />}>
-              <UnderwaterChart trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Monthly Performance" id="chart-monthly" right={<TooltipIcon text="Rendimiento agregado por mes por estrategia; detecta estacionalidad." />}>
-              <MonthlyPerformance trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Returns Histogram" id="chart-histogram" right={<TooltipIcon text="Distribución de retornos por trade; identifica sesgo y colas." />}>
-              <ReturnsHistogram trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Duration vs Return" id="chart-duration-return" right={<TooltipIcon text="Relación entre duración del trade y retorno; evalúa eficiencia temporal." />}>
-              <DurationReturnScatter trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Performance por día y hora" id="chart-weekhour" right={<TooltipIcon text="Rendimiento por día de semana y hora; encuentra ventanas horarias óptimas." />}>
-              <WeekHourPerformance trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Returns Dispersion" id="chart-dispersion" right={<TooltipIcon text="Rango (min–max) y mediana de retornos por estrategia; evalúa dispersión." />}>
-              <StrategyDispersion trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Correlation Matrix" id="chart-correlation" right={<TooltipIcon text="Correlación de rendimientos diarios entre estrategias; evalúa diversificación." />}>
-              <StrategyCorrelation trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Rolling Metrics (Win rate & Expectancy)" id="chart-rolling" right={<TooltipIcon text="Evolución del win rate y expectancy usando ventana móvil; monitorea estabilidad." />}>
-              <RollingMetrics trades={filteredTrades} selectedStrategies={selectedStrategies} />
-            </Card>
-
-            <Card title="Trades" id="chart-trades">
-              <div className="table-wrap">
-                <TradesTable trades={filteredTrades} headers={headers} rawByTicket={rawByTicket} />
-              </div>
-            </Card>
-          </div>
           {activeId !== 'top' && (
             <button className="back-to-top" onClick={backToTop}>Volver arriba</button>
           )}
