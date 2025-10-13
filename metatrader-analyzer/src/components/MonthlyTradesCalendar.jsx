@@ -119,7 +119,7 @@ function buildWeekSummaries(events, date) {
   return weeks
 }
 
-export default function MonthlyTradesCalendar({ trades = [] }) {
+export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
   const events = useMemo(() => buildDailyEvents(trades), [trades])
   const [date, setDate] = useState(new Date())
   const [detailEvent, setDetailEvent] = useState(null)
@@ -327,9 +327,102 @@ export default function MonthlyTradesCalendar({ trades = [] }) {
               <span style={{ marginLeft: 8, color: '#6b7280' }}>
                 {(detailEvent.resource?.count || 0)} operaciones · {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{Number(detailEvent.resource?.pnl || 0).toFixed(2)}
               </span>
+              <button
+                className="btn-secondary"
+                onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds) } catch (e) { /* noop */ } } }}
+              >
+                Filtrar tabla por fecha
+              </button>
               <button onClick={() => setDetailEvent(null)}>Cerrar</button>
             </div>
             <div className="calendar-modal-body">
+              {(() => {
+                const items = detailEvent?.resource?.items || []
+                const total = items.length
+                const winsArr = items.filter(t => Number(t.netProfit || 0) > 0)
+                const lossesArr = items.filter(t => Number(t.netProfit || 0) < 0)
+                const wins = winsArr.length
+                const losses = lossesArr.length
+                const sumWins = winsArr.reduce((a, b) => a + Number(b.netProfit || 0), 0)
+                const sumLosses = lossesArr.reduce((a, b) => a + Number(b.netProfit || 0), 0)
+                const totalNet = items.reduce((a, b) => a + Number(b.netProfit || 0), 0)
+                const winRate = total ? wins / total : 0
+                const profitFactor = losses ? sumWins / Math.abs(sumLosses) : Infinity
+                const expectancy = total ? totalNet / total : 0
+                const sumDuration = items.reduce((acc, t) => {
+                  const dh = Number(t.durationHours || 0)
+                  if (Number.isFinite(dh) && dh > 0) return acc + dh
+                  const o = t.openTime, c = t.closeTime
+                  const calc = (o && c && o.getTime && c.getTime) ? Math.max(0, (c.getTime() - o.getTime()) / 3600000) : 0
+                  return acc + calc
+                }, 0)
+                const avgDurationHours = total ? (sumDuration / total) : 0
+                const totalFees = items.reduce((a, b) => a + Number(b.commission || 0) + Number(b.swap || 0), 0)
+                const totalLots = items.reduce((a, b) => a + Number(b.lots || 0), 0)
+                const totalPips = items.reduce((a, b) => a + Number(b.pips || 0), 0)
+                const bestTrade = items.reduce((best, t) => (best == null || Number(t.netProfit || 0) > Number(best.netProfit || 0)) ? t : best, null)
+                const worstTrade = items.reduce((worst, t) => (worst == null || Number(t.netProfit || 0) < Number(worst.netProfit || 0)) ? t : worst, null)
+                const bySymbol = items.reduce((m, t) => { const k = t.symbol || '—'; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())
+                const byStrategy = items.reduce((m, t) => { const k = t.strategy || '—'; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())
+                const topSymbols = Array.from(bySymbol.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
+                const topStrategies = Array.from(byStrategy.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
+                return (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 12 }}>
+                    <div className="metric">
+                      <div className="metric-label">Win rate</div>
+                      <div className="metric-value">{(winRate*100).toFixed(2)}%</div>
+                    </div>
+                    <div className="metric">
+                      <div className="metric-label">Profit factor</div>
+                      <div className="metric-value">{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
+                    </div>
+                    <div className="metric">
+                      <div className="metric-label">Expectancy</div>
+                      <div className={`metric-value ${expectancy >= 0 ? 'pos' : 'neg'}`}>{fmtCurrency(expectancy)}</div>
+                    </div>
+                    <div className="metric">
+                      <div className="metric-label">Duración media (h)</div>
+                      <div className="metric-value">{(avgDurationHours || 0).toFixed(2)}</div>
+                    </div>
+                    <div className="metric">
+                      <div className="metric-label">Comisión + Swap</div>
+                      <div className={`metric-value ${totalFees >= 0 ? 'pos' : 'neg'}`}>{fmtCurrency(totalFees)}</div>
+                    </div>
+                    <div className="metric">
+                      <div className="metric-label">Lotes · Pips</div>
+                      <div className="metric-value">{(totalLots || 0).toFixed(2)} · {(totalPips || 0).toFixed(2)}</div>
+                    </div>
+                    {bestTrade && (
+                      <div className="metric">
+                        <div className="metric-label">Mejor trade (ticket)</div>
+                        <div className="metric-value pos">{String(bestTrade.ticket || '')} · {fmtCurrency(Number(bestTrade.netProfit || 0))}</div>
+                      </div>
+                    )}
+                    {worstTrade && (
+                      <div className="metric">
+                        <div className="metric-label">Peor trade (ticket)</div>
+                        <div className="metric-value neg">{String(worstTrade.ticket || '')} · {fmtCurrency(Number(worstTrade.netProfit || 0))}</div>
+                      </div>
+                    )}
+                    <div className="metric">
+                      <div className="metric-label">Símbolos más usados</div>
+                      <div className="metric-value" style={{ fontSize: 12 }}>
+                        {topSymbols.map(([s, c]) => (
+                          <span key={s} style={{ display: 'inline-block', marginRight: 6, padding: '2px 6px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb' }}>{s} · {c}</span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="metric">
+                      <div className="metric-label">Estrategias más usadas</div>
+                      <div className="metric-value" style={{ fontSize: 12 }}>
+                        {topStrategies.map(([s, c]) => (
+                          <span key={s} style={{ display: 'inline-block', marginRight: 6, padding: '2px 6px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb' }}>{s} · {c}</span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
               <div className="mini-chart-wrap" style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontWeight: 600, marginBottom: 6 }}>Distribución P/L del día</div>
