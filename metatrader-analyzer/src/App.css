@@ -70,6 +70,22 @@
   background: #111827;
   color: var(--text);
 }
+
+/* Alinear estilos de inputs en cabecera del Dashboard */
+.header .actions-inline input,
+.header .actions-inline select {
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #111827;
+  color: var(--text);
+}
+.header .actions-inline label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
 .filters label.valid-ok input,
 .filters label.valid-ok select { border-color: var(--ring-ok); box-shadow: 0 0 0 2px rgba(16,185,129,0.25); }
 .filters label.valid-error input,
@@ -124,3 +140,16 @@
 .calendar-modal-header button { padding: 6px 10px; }
 .calendar-modal-body { padding: 10px 16px; }
 .table.small th, .table.small td { font-size: 12px; padding: 4px 6px; }
+.header {
+  gap: 8px;
+}
+.header .actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: flex-end;
+}
+.header .btn-secondary {
+  padding: 6px 10px;
+  border-radius: 8px;
+}

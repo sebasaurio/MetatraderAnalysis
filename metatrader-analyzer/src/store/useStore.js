@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-const initialFilters = { start: '', end: '', symbol: '', comment: '' }
+const initialFilters = { start: '', end: '', symbol: '', strategy: '', comment: '' }
 
 export const useStore = create((set) => ({
   trades: [],

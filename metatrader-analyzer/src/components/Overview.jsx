@@ -17,7 +17,14 @@ function useOverall(trades) {
     const profitFactor = losses.length ? sumWins / Math.abs(sumLosses) : Infinity
     const expectancy = total ? totalNet / total : 0
     const payoffRatio = (avgLoss && avgLoss !== 0) ? (avgWin / Math.abs(avgLoss)) : Infinity
-    const avgDurationHours = trades.length ? (trades.reduce((a, b) => a + Number(b.durationHours || 0), 0) / trades.length) : 0
+    const sumDuration = trades.reduce((acc, t) => {
+      const dh = Number(t.durationHours || 0)
+      if (Number.isFinite(dh) && dh > 0) return acc + dh
+      const o = t.openTime, c = t.closeTime
+      const calc = (o && c && o.getTime && c.getTime) ? Math.max(0, (c.getTime() - o.getTime()) / 3600000) : 0
+      return acc + calc
+    }, 0)
+    const avgDurationHours = trades.length ? (sumDuration / trades.length) : 0
     const totalFees = trades.reduce((a, b) => a + Number(b.commission || 0) + Number(b.swap || 0), 0)
     return { total, totalNet, winRate, profitFactor, expectancy, payoffRatio, avgDurationHours, totalFees }
   }, [trades])
@@ -66,10 +73,11 @@ export default function Overview({ trades }) {
   const overall = useOverall(trades)
   const equitySeries = useMemo(() => buildEquitySeries(trades), [trades])
   const daily = useMemo(() => buildDailyPnl(trades), [trades])
+  
 
   return (
-    <section className="panel" id="overview">
-      <h2>Resumen</h2>
+    <section className="overview-section" id="overview">
+      <div className="section-title">Resumen</div>
       <div className="cards">
         <Card title="PNL Realizado">
           <div className="metric">
@@ -80,7 +88,7 @@ export default function Overview({ trades }) {
         <Card title="Win rate">
           <div className="metric">
             <div className="metric-label">Ganadores</div>
-            <div className="metric-value">{(overall.winRate*100).toFixed(1)}%</div>
+            <div className="metric-value">{(overall.winRate*100).toFixed(2)}%</div>
           </div>
         </Card>
         <Card title="Average RR">

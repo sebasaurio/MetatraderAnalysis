@@ -78,13 +78,26 @@ button:focus-visible {
 }
 
 .content { overflow: auto; scroll-behavior: smooth; }
-.content .header { padding: 16px; border-bottom: 1px solid var(--border); }
+.content .header { padding: 12px; border-bottom: 1px solid var(--border); }
 .content .header h1 { font-size: 1.25rem; }
 
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px; }
 .kpi-section { padding: 0 16px; }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .card.clickable { cursor: pointer; }
+
+/* Sección Overview sin fondo, coherente con primeras tarjetas */
+.overview-section { padding: 0 0 8px; }
+.overview-section .section-title { margin: 4px 16px 0; color: var(--muted); }
+
+/* Variante sin fondo para paneles cuando se requiere uniformidad */
+.panel.panel--flat {
+  margin-top: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+}
 .card[data-active="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .card-title { margin: 0; font-size: 0.95rem; color: var(--muted); }

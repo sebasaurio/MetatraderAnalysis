@@ -33,6 +33,14 @@ export function parseDateTime(s) {
 }
 
 export function normalizeRow(row) {
+  const openTime = parseDateTime(row['Open time'])
+  const closeTime = parseDateTime(row['Close time'])
+  const rawDuration = toNumber(row['Trade duration (hours)'])
+  const computedDuration = (openTime && closeTime && openTime.getTime && closeTime.getTime)
+    ? Math.max(0, (closeTime.getTime() - openTime.getTime()) / 3600000)
+    : 0
+  const durationHours = (Number.isFinite(rawDuration) && rawDuration > 0) ? rawDuration : computedDuration
+
   return {
     type: row['Type'],
     ticket: row['Ticket'],
@@ -41,8 +49,8 @@ export function normalizeRow(row) {
     side: row['Buy/sell'],
     openPrice: toNumber(row['Open Price']),
     closePrice: toNumber(row['Close price']),
-    openTime: parseDateTime(row['Open time']),
-    closeTime: parseDateTime(row['Close time']),
+    openTime,
+    closeTime,
     openDate: row['Open date'],
     closeDate: row['Close date'],
     profit: toNumber(row['Profit']),
@@ -53,7 +61,7 @@ export function normalizeRow(row) {
     sl: row['S/L'],
     pips: toNumber(row['Pips']),
     result: row['Result'],
-    durationHours: toNumber(row['Trade duration (hours)']),
+    durationHours,
     magic: row['Magic number'],
     comment: row['Order comment'],
     strategy: extractStrategy(row['Order comment']),

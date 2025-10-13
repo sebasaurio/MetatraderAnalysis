@@ -80,7 +80,13 @@ export function computeStats(trades) {
     const avgCommission = total ? totalCommission / total : 0
     const totalSwap = arr.reduce((acc, t) => acc + (t.swap || 0), 0)
     const avgSwap = total ? totalSwap / total : 0
-    const durations = arr.map(t => Number(t.durationHours || 0))
+    const durations = arr.map(t => {
+      const dh = Number(t.durationHours || 0)
+      if (Number.isFinite(dh) && dh > 0) return dh
+      const o = t.openTime, c = t.closeTime
+      if (o && c && o.getTime && c.getTime) return Math.max(0, (c.getTime() - o.getTime()) / 3600000)
+      return 0
+    })
     const avgDurationHours = durations.length ? (durations.reduce((a, b) => a + b, 0) / durations.length) : 0
     const medianDurationHours = median(durations)
 
