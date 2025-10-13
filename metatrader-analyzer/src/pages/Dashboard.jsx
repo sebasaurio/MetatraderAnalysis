@@ -104,7 +104,6 @@ export default function Dashboard() {
             <label htmlFor="upload-csv" className="file-label btn-secondary">Subir CSV</label>
             {fileName && <span className="file-name">{fileName}</span>}
           </div>
-          <button className="btn-primary" onClick={loadSample}>Cargar CSV</button>
         </div>
         <div className="actions-inline" style={{ marginTop: 8 }}>
           <label>
