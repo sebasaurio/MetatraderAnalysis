@@ -141,6 +141,13 @@ button:focus-visible {
 .kpi-compact .ring .ring-label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; color: var(--text); }
 .kpi-compact .chips { display: flex; gap: 6px; }
 .chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 0.75rem; }
+.chip-muted { background: #f3f4f6; color: #374151; border-color: #e5e7eb; }
+.chip-pnl-pos { background: rgba(16,185,129,0.10); color: #065f46; border-color: rgba(16,185,129,0.40); }
+.chip-pnl-neg { background: rgba(239,68,68,0.10); color: #7f1d1d; border-color: rgba(239,68,68,0.40); }
+.metrics-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.metrics-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.table-title { font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.metric-icon { width: 14px; height: 14px; color: #9ca3af; }
 svg.sparkline { overflow: visible; }
 svg.sparkline polyline { stroke: var(--accent); }
 

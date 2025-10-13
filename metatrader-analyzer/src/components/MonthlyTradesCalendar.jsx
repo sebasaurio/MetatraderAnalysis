@@ -124,6 +124,8 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
   const [date, setDate] = useState(new Date())
   const [detailEvent, setDetailEvent] = useState(null)
   const [chartMode, setChartMode] = useState('hist')
+  const [isCompact, setIsCompact] = useState(true)
+  const [isWeekCompact, setIsWeekCompact] = useState(true)
   const weekSummaries = useMemo(() => buildWeekSummaries(events, date), [events, date])
   const [weekDetail, setWeekDetail] = useState(null)
   const [weekFilter, setWeekFilter] = useState({ symbol: '', strategy: '' })
@@ -322,18 +324,33 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
       {detailEvent && (
         <div className="calendar-modal-overlay" onClick={() => setDetailEvent(null)}>
           <div className="calendar-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="calendar-modal-header">
-              <strong>{format(detailEvent.start, 'PPP', { locale: esLocale })}</strong>
-              <span style={{ marginLeft: 8, color: '#6b7280' }}>
-                {(detailEvent.resource?.count || 0)} operaciones · {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{Number(detailEvent.resource?.pnl || 0).toFixed(2)}
-              </span>
-              <button
-                className="btn-secondary"
-                onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds) } catch (e) { /* noop */ } } }}
-              >
-                Filtrar tabla por fecha
-              </button>
-              <button onClick={() => setDetailEvent(null)}>Cerrar</button>
+            <div className="calendar-modal-header" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: 16 }}>{format(detailEvent.start, 'PPP', { locale: esLocale })}</strong>
+              <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <span className="chip chip-muted">
+                  {(detailEvent.resource?.count || 0)} operaciones
+                </span>
+                <span className={`chip ${Number(detailEvent.resource?.pnl || 0) >= 0 ? 'chip-pnl-pos' : 'chip-pnl-neg'}`}>
+                  {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{Number(detailEvent.resource?.pnl || 0).toFixed(2)} P/L
+                </span>
+              </div>
+              <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>
+                <div className="btn-group small" style={{ gap: 4 }}>
+                  <button className="btn small" onClick={() => setIsCompact(true)} style={{ background: isCompact ? '#f3f4f6' : 'transparent', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: isCompact?600:400 }}>
+                    Compacta
+                  </button>
+                  <button className="btn small" onClick={() => setIsCompact(false)} style={{ background: !isCompact ? '#f3f4f6' : 'transparent', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: !isCompact?600:400 }}>
+                    Extendida
+                  </button>
+                </div>
+                <button
+                  className="btn-secondary"
+                  onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds) } catch (e) { /* noop */ } } }}
+                >
+                  Filtrar tabla por este día
+                </button>
+                <button onClick={() => setDetailEvent(null)}>Cerrar</button>
+              </div>
             </div>
             <div className="calendar-modal-body">
               {(() => {
@@ -367,58 +384,67 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                 const topSymbols = Array.from(bySymbol.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
                 const topStrategies = Array.from(byStrategy.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
                 return (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 12 }}>
-                    <div className="metric">
-                      <div className="metric-label">Win rate</div>
+                  <div className="metrics-card" style={{ marginBottom: 12 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 8 }}>Resumen del día</div>
+                    <div className="metrics-grid">
+                     <div className="metric">
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg> Tasa de aciertos (WR)</div>
                       <div className="metric-value">{(winRate*100).toFixed(2)}%</div>
                     </div>
                     <div className="metric">
-                      <div className="metric-label">Profit factor</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/><path d="M12 8v8"/></svg> Factor de beneficio (PF)</div>
                       <div className="metric-value">{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
                     </div>
                     <div className="metric">
-                      <div className="metric-label">Expectancy</div>
-                      <div className={`metric-value ${expectancy >= 0 ? 'pos' : 'neg'}`}>{fmtCurrency(expectancy)}</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3 7h7l-5.5 4 2.5 7-6-4-6 4 2.5-7L2 9h7z"/></svg> Expectativa</div>
+                      <div className="metric-value" style={{ color: expectancy >= 0 ? '#065f46' : '#7f1d1d' }}>{fmtCurrency(expectancy)}</div>
                     </div>
                     <div className="metric">
-                      <div className="metric-label">Duración media (h)</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Duración media (h)</div>
                       <div className="metric-value">{(avgDurationHours || 0).toFixed(2)}</div>
                     </div>
                     <div className="metric">
-                      <div className="metric-label">Comisión + Swap</div>
-                      <div className={`metric-value ${totalFees >= 0 ? 'pos' : 'neg'}`}>{fmtCurrency(totalFees)}</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 12c0 2.21-1.79 4-4 4s-4-1.79-4-4"/></svg> Comisión + Swap</div>
+                      <div className="metric-value" style={{ color: totalFees >= 0 ? '#7f1d1d' : '#065f46' }}>{fmtCurrency(totalFees)}</div>
                     </div>
                     <div className="metric">
-                      <div className="metric-label">Lotes · Pips</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16"/><path d="M12 4v16"/></svg> Lotes · Pips</div>
                       <div className="metric-value">{(totalLots || 0).toFixed(2)} · {(totalPips || 0).toFixed(2)}</div>
                     </div>
                     {bestTrade && (
                       <div className="metric">
-                        <div className="metric-label">Mejor trade (ticket)</div>
-                        <div className="metric-value pos">{String(bestTrade.ticket || '')} · {fmtCurrency(Number(bestTrade.netProfit || 0))}</div>
+                        <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3 7h7l-5.5 4 2.5 7-6-4-6 4 2.5-7L2 9h7z"/></svg> Mejor operación</div>
+                        <div className="metric-value" style={{ color: '#065f46' }}>
+                          <span style={{ display: 'inline-block', marginRight: 6, padding: '2px 8px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb', color: '#374151' }}>#{String(bestTrade.ticket || '')}</span>
+                          {fmtCurrency(Number(bestTrade.netProfit || 0))}
+                        </div>
                       </div>
                     )}
                     {worstTrade && (
                       <div className="metric">
-                        <div className="metric-label">Peor trade (ticket)</div>
-                        <div className="metric-value neg">{String(worstTrade.ticket || '')} · {fmtCurrency(Number(worstTrade.netProfit || 0))}</div>
+                        <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3 7h7l-5.5 4 2.5 7-6-4-6 4 2.5-7L2 9h7z"/></svg> Peor operación</div>
+                        <div className="metric-value" style={{ color: '#7f1d1d' }}>
+                          <span style={{ display: 'inline-block', marginRight: 6, padding: '2px 8px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb', color: '#374151' }}>#{String(worstTrade.ticket || '')}</span>
+                          {fmtCurrency(Number(worstTrade.netProfit || 0))}
+                        </div>
                       </div>
                     )}
                     <div className="metric">
-                      <div className="metric-label">Símbolos más usados</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg> Símbolos más utilizados</div>
                       <div className="metric-value" style={{ fontSize: 12 }}>
                         {topSymbols.map(([s, c]) => (
-                          <span key={s} style={{ display: 'inline-block', marginRight: 6, padding: '2px 6px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb' }}>{s} · {c}</span>
+                          <span key={s} className="chip chip-muted" style={{ marginRight: 6, marginBottom: 4 }}>{s} · {c}</span>
                         ))}
                       </div>
                     </div>
                     <div className="metric">
-                      <div className="metric-label">Estrategias más usadas</div>
+                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8l4 4-4 4-4-4 4-4z"/></svg> Estrategias más utilizadas</div>
                       <div className="metric-value" style={{ fontSize: 12 }}>
                         {topStrategies.map(([s, c]) => (
-                          <span key={s} style={{ display: 'inline-block', marginRight: 6, padding: '2px 6px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb' }}>{s} · {c}</span>
+                          <span key={s} className="chip chip-muted" style={{ marginRight: 6, marginBottom: 4 }}>{s} · {c}</span>
                         ))}
                       </div>
+                    </div>
                     </div>
                   </div>
                 )
@@ -471,7 +497,17 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                   </div>
                 )}
               </div>
-              <table className="table small">
+              <div className="table-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+                <svg className="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                <div style={{ fontWeight: 600 }}>Detalle de operaciones</div>
+                {isCompact && (detailEvent?.resource?.items?.length || 0) > 10 && (
+                  <button className="btn-secondary small" style={{ marginLeft: 'auto' }} onClick={() => setIsCompact(false)}>Expandir ({detailEvent.resource.items.length})</button>
+                )}
+                {!isCompact && (
+                  <button className="btn-secondary small" style={{ marginLeft: 'auto' }} onClick={() => setIsCompact(true)}>Compactar</button>
+                )}
+              </div>
+              <table className="table small" style={{ display: isCompact ? 'table' : 'table' }}>
                 <thead>
                   <tr>
                     <th>Símbolo</th>
@@ -482,7 +518,7 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(detailEvent.resource?.items || []).map((t, idx) => (
+                  {((detailEvent.resource?.items || []).slice(0, isCompact ? 10 : (detailEvent.resource?.items?.length || 0))).map((t, idx) => (
                     <tr key={t.ticket || idx}>
                       <td>{t.symbol}</td>
                       <td>{t.strategy}</td>
@@ -495,6 +531,11 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                   ))}
                 </tbody>
               </table>
+              {isCompact && (detailEvent?.resource?.items?.length || 0) > 10 && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                  <button className="btn-secondary small" onClick={() => setIsCompact(false)}>Expandir</button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -530,10 +571,10 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontWeight: 600, marginBottom: 6 }}>Distribución semanal</div>
                   <div className="btn-group small" style={{ gap: 4 }}>
-                    <button className="btn small" onClick={() => setWeekChartMode && setWeekChartMode('hist')} style={{ background: '#f3f4f6', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: (weekChartMode==='hist')?600:400 }}>
+                    <button className="btn-secondary small" onClick={() => setWeekChartMode && setWeekChartMode('hist')} style={{ fontSize: 12, fontWeight: (weekChartMode==='hist')?600:400 }}>
                       Histograma
                     </button>
-                    <button className="btn small" onClick={() => setWeekChartMode && setWeekChartMode('spark')} style={{ background: '#f3f4f6', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: (weekChartMode==='spark')?600:400 }}>
+                    <button className="btn-secondary small" onClick={() => setWeekChartMode && setWeekChartMode('spark')} style={{ fontSize: 12, fontWeight: (weekChartMode==='spark')?600:400 }}>
                       Sparkline
                     </button>
                   </div>
@@ -574,7 +615,17 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                   </div>
                 )}
               </div>
-              <table className="table small">
+              <div className="table-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+                <svg className="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                <div style={{ fontWeight: 600 }}>Detalle de operaciones</div>
+                {isWeekCompact && (weekDetail?.items?.length || 0) > 10 && (
+                  <button className="btn-secondary small" style={{ marginLeft: 'auto' }} onClick={() => setIsWeekCompact(false)}>Expandir ({weekDetail.items.length})</button>
+                )}
+                {!isWeekCompact && (
+                  <button className="btn-secondary small" style={{ marginLeft: 'auto' }} onClick={() => setIsWeekCompact(true)}>Compactar</button>
+                )}
+              </div>
+              <table className="table small" style={{ display: isWeekCompact ? 'table' : 'table' }}>
                 <thead>
                   <tr>
                     <th>Símbolo</th>
@@ -585,7 +636,7 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(weekDetail.items || []).map((t, idx) => (
+                  {((weekDetail.items || []).slice(0, isWeekCompact ? 10 : (weekDetail.items?.length || 0))).map((t, idx) => (
                     <tr key={t.ticket || idx}>
                       <td>{t.symbol}</td>
                       <td>{t.strategy}</td>
@@ -598,6 +649,11 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
                   ))}
                 </tbody>
               </table>
+              {isWeekCompact && (weekDetail?.items?.length || 0) > 10 && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                  <button className="btn-secondary small" onClick={() => setIsWeekCompact(false)}>Expandir</button>
+                </div>
+              )}
             </div>
           </div>
         </div>

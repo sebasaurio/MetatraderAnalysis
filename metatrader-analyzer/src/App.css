@@ -135,11 +135,12 @@
 .trades-monthly-calendar .event-tooltip-content { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 220px; background: #fff; color: #111; border: 1px solid var(--border); box-shadow: 0 8px 20px rgba(0,0,0,0.12); border-radius: 8px; padding: 8px 10px; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
 .trades-monthly-calendar .event-tooltip:hover .event-tooltip-content { opacity: 1; pointer-events: auto; }
 .calendar-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
-.calendar-modal { background: #fff; color: #111; border-radius: 10px; width: min(900px, 92vw); max-height: 80vh; overflow: auto; box-shadow: 0 12px 32px rgba(0,0,0,0.25); }
+.calendar-modal { background: var(--panel); color: var(--text); border-radius: 10px; width: min(900px, 92vw); max-height: 80vh; overflow: auto; box-shadow: 0 12px 32px rgba(0,0,0,0.25); }
 .calendar-modal-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .calendar-modal-header button { padding: 6px 10px; }
 .calendar-modal-body { padding: 10px 16px; }
 .table.small th, .table.small td { font-size: 12px; padding: 4px 6px; }
+.calendar-modal .table thead th { background: var(--panel); color: var(--text); }
 .header {
   gap: 8px;
 }
@@ -152,4 +153,11 @@
 .header .btn-secondary {
   padding: 6px 10px;
   border-radius: 8px;
+}
+
+/* Variantes pequeñas y consistentes para botones dentro del modal */
+.btn-secondary.small, .btn-primary.small {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.85rem;
 }
