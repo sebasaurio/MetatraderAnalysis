@@ -1,0 +1,23 @@
+export function selectFilteredTrades(trades = [], filters = {}, selectedStrategies = []) {
+  const startRaw = filters.start ? new Date(filters.start) : null
+  const endRaw = filters.end ? new Date(filters.end) : null
+  const start = startRaw ? new Date(startRaw.getFullYear(), startRaw.getMonth(), startRaw.getDate(), 0, 0, 0, 0) : null
+  const end = endRaw ? new Date(endRaw.getFullYear(), endRaw.getMonth(), endRaw.getDate(), 23, 59, 59, 999) : null
+  const comment = (filters.comment || '').toLowerCase()
+
+  const byInputs = trades.filter(t => {
+    const time = t.openTime || t.closeTime
+    const inStart = start ? (time && time >= start) : true
+    const inEnd = end ? (time && time <= end) : true
+    const symbolOk = filters.symbol ? t.symbol === filters.symbol : true
+    const strategyOk = filters.strategy ? t.strategy === filters.strategy : true
+    const commentOk = comment
+      ? String(t.comment || '').toLowerCase().includes(comment) || String(t.strategy || '').toLowerCase().includes(comment)
+      : true
+    return inStart && inEnd && symbolOk && strategyOk && commentOk
+  })
+
+  if (!selectedStrategies || !selectedStrategies.length) return byInputs
+  const set = new Set(selectedStrategies)
+  return byInputs.filter(t => set.has(t.strategy))
+}

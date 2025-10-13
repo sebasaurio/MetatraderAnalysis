@@ -6,6 +6,8 @@ import Card from '../components/ui/Card'
 import { formatCurrency } from '../shared/config/format'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, BarChart, Bar, Tooltip } from 'recharts'
 import { useEffect } from 'react'
+import { selectFilteredTrades } from '../features/trades/selectors'
+import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
 
 export default function Dashboard() {
   const {
@@ -31,61 +33,7 @@ export default function Dashboard() {
     return Array.from(s).sort()
   }, [trades])
 
-  function inRange(date, startStr, endStr) {
-    if (!date) return true
-    const d = new Date(date)
-    if (startStr) {
-      const s = new Date(startStr)
-      if (d < s) return false
-    }
-    if (endStr) {
-      const e = new Date(endStr)
-      e.setHours(23,59,59,999)
-      if (d > e) return false
-    }
-    return true
-  }
-
-  const filteredTrades = useMemo(() => {
-    const comment = (filters.comment || '').toLowerCase()
-    return trades.filter(t => (
-      (!filters.symbol || t.symbol === filters.symbol) &&
-      (!filters.strategy || t.strategy === filters.strategy) &&
-      (!comment || (t.comment || '').toLowerCase().includes(comment)) &&
-      inRange(t.closeTime || t.openTime, filters.start, filters.end)
-    ))
-  }, [trades, filters])
-
-  function buildEquitySeries(list) {
-    const ordered = list.slice().sort((a, b) => new Date(a.closeTime || a.openTime || 0) - new Date(b.closeTime || b.openTime || 0))
-    let cum = 0
-    return ordered.map(t => {
-      cum += Number(t.netProfit || 0)
-      const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
-      return { time, equity: cum }
-    })
-  }
-
-  function computeMaxDrawdown(series) {
-    let peak = -Infinity
-    let maxDD = 0
-    for (const p of series) {
-      peak = Math.max(peak, p.equity)
-      const dd = peak - p.equity
-      if (dd > maxDD) maxDD = dd
-    }
-    return maxDD
-  }
-
-  function buildDailyPnl(list) {
-    const byDay = new Map()
-    for (const t of list) {
-      const d = (t.closeTime || t.openTime)
-      const day = d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : 'Unknown'
-      byDay.set(day, (byDay.get(day) || 0) + Number(t.netProfit || 0))
-    }
-    return Array.from(byDay.entries()).sort((a,b)=>a[0]>b[0]?1:-1).map(([day, pnl]) => ({ day, pnl }))
-  }
+  const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters), [trades, filters])
 
   const equitySeries = useMemo(() => buildEquitySeries(filteredTrades), [filteredTrades])
   const balance = equitySeries.length ? equitySeries[equitySeries.length - 1].equity : 0
@@ -102,29 +50,7 @@ export default function Dashboard() {
     setFilters({ ...filters, start: toStr(start), end: toStr(end) })
   }
 
-  // Persist filters in localStorage
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem('dashboardFiltersV1')
-      if (raw) {
-        const saved = JSON.parse(raw)
-        if (saved && typeof saved === 'object') {
-          setFilters({ ...filters, ...saved })
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('dashboardFiltersV1', JSON.stringify(filters))
-    } catch (e) {
-      // ignore
-    }
-  }, [filters])
+  // Persistencia de filtros gestionada por Zustand (useStore con persist)
 
   async function handleFile(e) {
     const file = e.target.files?.[0]

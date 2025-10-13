@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import Card from './ui/Card'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { formatCurrency } from '../shared/config/format'
+import { buildEquitySeries, buildDailyPnl } from '../shared/utils/series'
 
 function useOverall(trades) {
   return useMemo(() => {
@@ -30,25 +31,7 @@ function useOverall(trades) {
   }, [trades])
 }
 
-function buildEquitySeries(trades) {
-  const ordered = trades.slice().sort((a, b) => new Date(a.closeTime || a.openTime || 0) - new Date(b.closeTime || b.openTime || 0))
-  let cum = 0
-  return ordered.map(t => {
-    cum += Number(t.netProfit || 0)
-    const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
-    return { time, equity: cum }
-  })
-}
-
-function buildDailyPnl(trades) {
-  const byDay = new Map()
-  for (const t of trades) {
-    const d = (t.closeTime || t.openTime)
-    const day = d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : 'Unknown'
-    byDay.set(day, (byDay.get(day) || 0) + Number(t.netProfit || 0))
-  }
-  return Array.from(byDay.entries()).sort((a,b)=>a[0]>b[0]?1:-1).map(([day, pnl]) => ({ day, pnl }))
-}
+// utilidades movidas a shared/utils/series
 
 function RecentlyClosed({ trades }) {
   const last = useMemo(() => trades.slice().sort((a,b)=>new Date(b.closeTime||b.openTime||0)-new Date(a.closeTime||a.openTime||0)).slice(0,8), [trades])

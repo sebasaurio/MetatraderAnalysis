@@ -1,9 +1,10 @@
-import React, { useMemo, useState, useEffect } from 'react'
+import React, { useMemo, useState } from 'react'
 import Card from './ui/Card'
 import { computeStats } from '../features/strategy/selectors'
 import TooltipIcon from './ui/TooltipIcon'
 import { getAlertThresholds } from '../shared/config/alerts'
 import { FiChevronDown, FiChevronRight } from 'react-icons/fi'
+import { usePrefsStore } from '../store/usePrefsStore'
 
 function tagClass(level) {
   if (level === 'critical') return 'tag tag-critical'
@@ -52,10 +53,16 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
   const set = useMemo(() => new Set(selectedStrategies), [selectedStrategies])
   const shown = useMemo(() => stats.filter(s => set.size === 0 || set.has(s.strategy)), [stats, set])
   const TH = useMemo(() => getAlertThresholds(), [])
-  const [sortBySeverity, setSortBySeverity] = useState(() => JSON.parse(localStorage.getItem('kpi.sortBySeverity') ?? 'true'))
-  const [groupByStatus, setGroupByStatus] = useState(() => JSON.parse(localStorage.getItem('kpi.groupByStatus') ?? 'true'))
-  const [compactMode, setCompactMode] = useState(() => JSON.parse(localStorage.getItem('kpi.compactMode') ?? 'false'))
-  const [severityTab, setSeverityTab] = useState(() => localStorage.getItem('kpi.severityTab') || 'all')
+  const {
+    sortBySeverity,
+    groupByStatus,
+    compactMode,
+    severityTab,
+    setSortBySeverity,
+    setGroupByStatus,
+    setCompactMode,
+    setSeverityTab,
+  } = usePrefsStore()
   const [collapsed, setCollapsed] = useState(() => new Set())
 
   const sorted = useMemo(() => {
@@ -85,10 +92,7 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
     })
   }, [sorted, severityTab, trades, TH])
 
-  useEffect(() => { localStorage.setItem('kpi.sortBySeverity', JSON.stringify(sortBySeverity)) }, [sortBySeverity])
-  useEffect(() => { localStorage.setItem('kpi.groupByStatus', JSON.stringify(groupByStatus)) }, [groupByStatus])
-  useEffect(() => { localStorage.setItem('kpi.compactMode', JSON.stringify(compactMode)) }, [compactMode])
-  useEffect(() => { localStorage.setItem('kpi.severityTab', severityTab) }, [severityTab])
+  // Preferencias persistidas vía Zustand (usePrefsStore)
 
   function sparklinePoints(strategy) {
     const arr = trades.filter(t => (t.strategy || 'Unknown') === strategy)

@@ -1,8 +1,9 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
 const initialFilters = { start: '', end: '', symbol: '', strategy: '', comment: '' }
 
-export const useStore = create((set) => ({
+export const useStore = create(persist((set) => ({
   trades: [],
   headers: [],
   rawByTicket: {},
@@ -18,4 +19,7 @@ export const useStore = create((set) => ({
   setError: (error) => set({ error }),
   resetSelections: () => set({ selectedStrategies: [] }),
   resetAll: () => set({ trades: [], headers: [], rawByTicket: {}, filters: initialFilters, selectedStrategies: [], error: '' }),
+}), {
+  name: 'metatrader-analyzer-store',
+  partialize: (state) => ({ filters: state.filters, selectedStrategies: state.selectedStrategies })
 }))

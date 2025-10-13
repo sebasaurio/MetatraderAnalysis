@@ -6,6 +6,7 @@ import Filters from '../components/Filters'
 import StrategyKpiCards from '../components/StrategyKpiCards'
 import MetricsSummary from '../components/MetricsSummary'
 import StrategyReport from '../components/StrategyReport'
+import { selectFilteredTrades } from '../features/trades/selectors'
 import {
   EquityChart,
   UnderwaterChart,
@@ -48,26 +49,7 @@ export default function ChartRoute() {
     return Array.from(s).sort()
   }, [trades])
 
-  const filteredByInputs = useMemo(() => {
-    const startRaw = filters.start ? new Date(filters.start) : null
-    const endRaw = filters.end ? new Date(filters.end) : null
-    const start = startRaw ? new Date(startRaw.getFullYear(), startRaw.getMonth(), startRaw.getDate(), 0, 0, 0, 0) : null
-    const end = endRaw ? new Date(endRaw.getFullYear(), endRaw.getMonth(), endRaw.getDate(), 23, 59, 59, 999) : null
-    return trades.filter(t => {
-      const time = t.openTime || t.closeTime
-      const inStart = start ? (time && time >= start) : true
-      const inEnd = end ? (time && time <= end) : true
-      const symbolOk = filters.symbol ? t.symbol === filters.symbol : true
-      const commentOk = filters.comment ? String(t.comment).includes(filters.comment) || String(t.strategy).includes(filters.comment) : true
-      return inStart && inEnd && symbolOk && commentOk
-    })
-  }, [trades, filters])
-
-  const filteredTrades = useMemo(() => {
-    if (!selectedStrategies.length) return filteredByInputs
-    const set = new Set(selectedStrategies)
-    return filteredByInputs.filter(t => set.has(t.strategy))
-  }, [filteredByInputs, selectedStrategies])
+  const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
   if (!cfg) {
   return <div className="panel panel--flat"><h2>Gráfico no encontrado</h2><p>Revisa el menú de Gráficos.</p></div>

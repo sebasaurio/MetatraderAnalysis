@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react'
 import { TableVirtuoso } from 'react-virtuoso'
+import { usePrefsStore } from '../store/usePrefsStore'
 
 // Lista de trades con búsqueda, orden, selección de columnas y exportación CSV
 export default function TradesTable({ trades, headers = [], rawByTicket = {} }) {
@@ -7,12 +8,27 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
   const [sortKey, setSortKey] = useState(headers[0] || '')
   const [sortDir, setSortDir] = useState('asc') // 'asc' | 'desc'
   const [showColumns, setShowColumns] = useState(false)
-  const [visibleHeaders, setVisibleHeaders] = useState(headers)
+  const { tradesTableVisibleHeaders, setTradesTableVisibleHeaders } = usePrefsStore()
+  const [visibleHeaders, setVisibleHeaders] = useState(() => (tradesTableVisibleHeaders?.length ? tradesTableVisibleHeaders : headers))
 
   useEffect(() => {
-    setVisibleHeaders(headers)
+    // Cuando cambian los headers (tras cargar CSV), sincronizar visibilidad
+    if (!tradesTableVisibleHeaders?.length) {
+      setVisibleHeaders(headers)
+    } else {
+      // Mantener solo columnas que existan en los nuevos headers
+      const filtered = tradesTableVisibleHeaders.filter(h => headers.includes(h))
+      setVisibleHeaders(filtered.length ? filtered : headers)
+    }
     if (!headers.includes(sortKey)) setSortKey(headers[0] || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [headers])
+
+  useEffect(() => {
+    // Persistir cambios de visibilidad
+    setTradesTableVisibleHeaders(visibleHeaders)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleHeaders])
 
   const rows = trades
 
