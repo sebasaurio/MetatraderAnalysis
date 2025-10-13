@@ -6,7 +6,8 @@ export function selectFilteredTrades(trades = [], filters = {}, selectedStrategi
   const comment = (filters.comment || '').toLowerCase()
 
   const byInputs = trades.filter(t => {
-    const time = t.openTime || t.closeTime
+    // Priorizar la fecha de cierre para filtros por rango temporal
+    const time = t.closeTime || t.openTime
     const inStart = start ? (time && time >= start) : true
     const inEnd = end ? (time && time <= end) : true
     const symbolOk = filters.symbol ? t.symbol === filters.symbol : true

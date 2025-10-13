@@ -7,6 +7,7 @@ import StrategyKpiCards from '../components/StrategyKpiCards'
 import MetricsSummary from '../components/MetricsSummary'
 import StrategyReport from '../components/StrategyReport'
 import { selectFilteredTrades } from '../features/trades/selectors'
+import StrategyBenchmark from '../components/StrategyBenchmark'
 import {
   EquityChart,
   UnderwaterChart,
@@ -29,6 +30,7 @@ const CHARTS = {
   dispersion: { title: 'Returns Dispersion', Comp: StrategyDispersion },
   correlation: { title: 'Correlation Matrix', Comp: StrategyCorrelation },
   rolling: { title: 'Rolling Metrics', Comp: RollingMetrics },
+  benchmark: { title: 'Benchmarking de Estrategias', Comp: StrategyBenchmark },
 }
 
 export default function ChartRoute() {

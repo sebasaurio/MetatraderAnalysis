@@ -44,6 +44,7 @@ export default function Sidebar({ tradesCount = 0 }) {
             <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/charts/dispersion">Dispersion</NavLink>
             <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/charts/correlation">Correlación</NavLink>
             <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/charts/rolling">Métricas Rodantes</NavLink>
+            <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/charts/benchmark">Benchmark</NavLink>
           </div>
         )}
         <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/trades">
