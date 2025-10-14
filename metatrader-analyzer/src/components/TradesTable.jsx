@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { TableVirtuoso } from 'react-virtuoso'
 import { usePrefsStore } from '../store/usePrefsStore'
 

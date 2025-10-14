@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect } from 'react'
+import { useMemo, useRef, useEffect } from 'react'
 import { computeStats } from '../features/strategy/selectors'
 
 export default function StrategyReport({ trades, selected = [], onSelectStrategies }) {

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 
@@ -26,8 +26,6 @@ function buildBins(trades, selectedStrategies, binCount = 20) {
   }
   return bins
 }
-
-// colores compartidos
 
 export default function ReturnsHistogram({ trades, selectedStrategies }) {
   const data = useMemo(() => buildBins(trades, selectedStrategies), [trades, selectedStrategies])

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 
@@ -33,8 +33,6 @@ function buildHour(trades, selectedStrategies) {
   }
   return Array.from(by.values())
 }
-
-// colores compartidos
 
 export default function WeekHourPerformance({ trades, selectedStrategies }) {
   const dataWeek = useMemo(() => buildWeekday(trades, selectedStrategies), [trades, selectedStrategies])

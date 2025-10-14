@@ -2,7 +2,7 @@ import React, { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useStore } from '../store/useStore'
 import Card from '../components/ui/Card'
-import Filters from '../components/Filters'
+import FilterBar from '../components/FilterBar'
 import StrategyKpiCards from '../components/StrategyKpiCards'
 import MetricsSummary from '../components/MetricsSummary'
 import StrategyReport from '../components/StrategyReport'
@@ -46,10 +46,7 @@ export default function ChartRoute() {
     setSelectedStrategies,
   } = useStore()
 
-  const symbols = useMemo(() => {
-    const s = new Set(trades.map(t => t.symbol).filter(Boolean))
-    return Array.from(s).sort()
-  }, [trades])
+  // Símbolos los maneja internamente FilterBar
 
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
@@ -63,6 +60,7 @@ export default function ChartRoute() {
     <>
       <header className="header">
         <h1>Gráficos · {title}</h1>
+        <FilterBar />
       </header>
 
       <StrategyKpiCards
@@ -73,10 +71,6 @@ export default function ChartRoute() {
       <MetricsSummary trades={filteredTrades} />
 
       <div className="charts-rows">
-        <Card title="Filtros">
-          <Filters symbols={symbols} filters={filters} onChange={setFilters} />
-        </Card>
-
         <Card title="Reporte por Estrategia">
           <StrategyReport
             trades={filteredTrades}

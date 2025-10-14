@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 
 function dayKey(d) {
   if (!d || !d.getFullYear) return ''

@@ -1,10 +1,8 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 import { DASHES } from '../../shared/constants/dashes'
 import { buildUnderwaterByStrategy } from '../../shared/utils/series'
-
-// colores/patrones compartidos
 
 export default function UnderwaterChart({ trades, selectedStrategies }) {
   const data = useMemo(() => buildUnderwaterByStrategy(trades, selectedStrategies), [trades, selectedStrategies])

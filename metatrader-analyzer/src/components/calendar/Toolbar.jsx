@@ -1,4 +1,3 @@
-import React from 'react'
 import { format, setMonth, setYear, getMonth, getYear } from 'date-fns'
 import esLocale from 'date-fns/locale/es'
 

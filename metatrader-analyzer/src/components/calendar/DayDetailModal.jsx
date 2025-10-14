@@ -1,4 +1,3 @@
-import React from 'react'
 import { format } from 'date-fns'
 import esLocale from 'date-fns/locale/es'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Tooltip } from 'recharts'

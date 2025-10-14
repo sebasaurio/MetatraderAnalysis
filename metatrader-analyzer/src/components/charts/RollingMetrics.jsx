@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 import { DASHES } from '../../shared/constants/dashes'
@@ -12,7 +12,6 @@ function sortTrades(trades) {
 }
 
 function buildRolling(trades, selectedStrategies, windowSize = 20) {
-  // Si no hay estrategias seleccionadas, evitar cálculos y retornar vacío
   if (!selectedStrategies || selectedStrategies.length === 0) {
     return { winRate: [], expectancy: [] }
   }
@@ -38,7 +37,7 @@ function buildRolling(trades, selectedStrategies, windowSize = 20) {
     if (!seriesArr) continue
     seriesArr.push(point)
   }
-  // Fusionar por tiempo para gráfica multi-estrategia por métrica
+
   function mergeByKey(key) {
     const timeMap = new Map()
     for (const [s, arr] of by.entries()) {
@@ -52,8 +51,6 @@ function buildRolling(trades, selectedStrategies, windowSize = 20) {
   }
   return { winRate: mergeByKey('winRate'), expectancy: mergeByKey('expectancy') }
 }
-
-// colores y patrones compartidos
 
 export default function RollingMetrics({ trades, selectedStrategies }) {
   const { winRate, expectancy } = useMemo(() => buildRolling(trades, selectedStrategies), [trades, selectedStrategies])

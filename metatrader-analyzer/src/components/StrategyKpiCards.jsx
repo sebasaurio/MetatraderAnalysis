@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Card from './ui/Card'
 import { computeStats } from '../features/strategy/selectors'
 import TooltipIcon from './ui/TooltipIcon'
@@ -91,8 +91,6 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
       return maxLevel === severityTab
     })
   }, [sorted, severityTab, trades, TH])
-
-  // Preferencias persistidas vía Zustand (usePrefsStore)
 
   function sparklinePoints(strategy) {
     const arr = trades.filter(t => (t.strategy || 'Unknown') === strategy)

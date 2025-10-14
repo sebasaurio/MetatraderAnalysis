@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 
@@ -22,8 +22,6 @@ function buildMonthly(trades, selectedStrategies) {
   }
   return Array.from(byMonth.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v)
 }
-
-// colores compartidos
 
 export default function MonthlyPerformance({ trades, selectedStrategies }) {
   const data = useMemo(() => buildMonthly(trades, selectedStrategies), [trades, selectedStrategies])

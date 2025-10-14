@@ -1,4 +1,3 @@
-import React from 'react'
 
 export default function Filters({ symbols, filters, onChange }) {
   function update(key, value) {

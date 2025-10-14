@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { ScatterChart, Scatter, CartesianGrid, XAxis, YAxis, ZAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 
@@ -14,8 +14,6 @@ function buildScatter(trades, selectedStrategies) {
   }
   return by
 }
-
-// colores compartidos
 
 export default function DurationReturnScatter({ trades, selectedStrategies }) {
   const data = useMemo(() => buildScatter(trades, selectedStrategies), [trades, selectedStrategies])

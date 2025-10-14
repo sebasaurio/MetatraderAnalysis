@@ -1,4 +1,3 @@
-import React from 'react'
 import { fmtCurrency } from './utils'
 
 export default function WeekSidebar({ weekSummaries = [], onSelectWeek }) {

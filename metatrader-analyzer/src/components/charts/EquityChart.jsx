@@ -1,10 +1,8 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { COLORS } from '../../shared/constants/colors'
 import { DASHES } from '../../shared/constants/dashes'
 import { buildEquitySeriesByStrategy } from '../../shared/utils/series'
-
-// colores y patrones compartidos
 
 export default function EquityChart({ trades, selectedStrategies }) {
   const data = useMemo(() => buildEquitySeriesByStrategy(trades, selectedStrategies), [trades, selectedStrategies])

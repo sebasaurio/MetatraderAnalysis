@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 
 export default function Tabs({ tabs = [], initial }) {
   const defaultId = initial || (tabs[0]?.id || '')

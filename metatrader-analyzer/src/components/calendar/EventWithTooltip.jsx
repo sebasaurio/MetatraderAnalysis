@@ -1,4 +1,3 @@
-import React from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, Tooltip } from 'recharts'
 import { fmtCurrency, buildDayHistogram } from './utils'
 

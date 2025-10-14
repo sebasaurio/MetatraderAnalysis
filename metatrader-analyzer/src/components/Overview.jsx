@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import Card from './ui/Card'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { formatCurrency } from '../shared/config/format'
@@ -31,7 +31,6 @@ function useOverall(trades) {
   }, [trades])
 }
 
-// utilidades movidas a shared/utils/series
 
 function RecentlyClosed({ trades }) {
   const last = useMemo(() => trades.slice().sort((a,b)=>new Date(b.closeTime||b.openTime||0)-new Date(a.closeTime||a.openTime||0)).slice(0,8), [trades])

@@ -1,5 +1,4 @@
-import React, { useMemo, useState } from 'react'
-import Card from './ui/Card'
+import { useMemo, useState } from 'react'
 import { computeStats } from '../features/strategy/selectors'
 import { getAlertThresholds } from '../shared/config/alerts'
 
