@@ -32,7 +32,8 @@ export function buildDailyEvents(trades = []) {
     byDay.set(key, obj)
   }
   return Array.from(byDay.values()).map(({ count, pnl, date, breakdown, items }) => ({
-    id: `daily-${format(date, 'yyyy-MM-dd')}`,
+    // Incluir count y pnl en el ID para forzar re-render si cambian con filtros
+    id: `daily-${format(date, 'yyyy-MM-dd')}-${count}-${Number(pnl || 0).toFixed(2)}`,
     title: `${count} trades • ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}`,
     start: startOfDay(date),
     end: endOfDay(date),

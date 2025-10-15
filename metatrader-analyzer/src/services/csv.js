@@ -44,7 +44,7 @@ export function normalizeRow(row) {
   return {
     type: row['Type'],
     ticket: row['Ticket'],
-    symbol: row['Symbol'],
+    symbol: String(row['Symbol'] || '').trim(),
     lots: toNumber(row['Lots']),
     side: row['Buy/sell'],
     openPrice: toNumber(row['Open Price']),

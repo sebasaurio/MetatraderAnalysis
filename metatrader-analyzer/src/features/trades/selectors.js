@@ -10,12 +10,11 @@ export function selectFilteredTrades(trades = [], filters = {}, selectedStrategi
     const time = t.closeTime || t.openTime
     const inStart = start ? (time && time >= start) : true
     const inEnd = end ? (time && time <= end) : true
-    const symbolOk = filters.symbol ? t.symbol === filters.symbol : true
-    const strategyOk = filters.strategy ? t.strategy === filters.strategy : true
+    const symbolOk = filters.symbol ? String(t.symbol || '').trim() === String(filters.symbol || '').trim() : true
     const commentOk = comment
       ? String(t.comment || '').toLowerCase().includes(comment) || String(t.strategy || '').toLowerCase().includes(comment)
       : true
-    return inStart && inEnd && symbolOk && strategyOk && commentOk
+    return inStart && inEnd && symbolOk && commentOk
   })
 
   if (!selectedStrategies || !selectedStrategies.length) return byInputs

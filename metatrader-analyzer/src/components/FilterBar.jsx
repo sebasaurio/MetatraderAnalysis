@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
+import Select from 'react-select'
 import { useStore } from '../store/useStore'
 
 export default function FilterBar() {
-  const { trades, filters, setFilters } = useStore()
+  const { trades, filters, setFilters, selectedStrategies, setSelectedStrategies } = useStore()
 
   const symbols = useMemo(() => {
     const s = new Set()
@@ -16,6 +17,78 @@ export default function FilterBar() {
     return Array.from(s).sort()
   }, [trades])
 
+  const strategyOptions = useMemo(() => strategies.map(st => ({ value: st, label: st })), [strategies])
+  const symbolOptions = useMemo(() => symbols.map(sb => ({ value: sb, label: sb })), [symbols])
+  const selectStyles = {
+    menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+    menu: (base) => ({
+      ...base,
+      backgroundColor: 'var(--panel)',
+      border: '1px solid var(--border)',
+      boxShadow: '0 8px 24px rgba(0,0,0,0.35)'
+    }),
+    menuList: (base) => ({ ...base, backgroundColor: 'var(--panel)', padding: 4 }),
+    control: (base, state) => ({
+      ...base,
+      minHeight: 34,
+      borderRadius: 8,
+      backgroundColor: '#111827',
+      borderColor: state.isFocused ? 'var(--accent)' : 'var(--border)',
+      boxShadow: state.isFocused ? '0 0 0 2px rgba(99,102,241,0.25)' : 'none',
+      '&:hover': { borderColor: state.isFocused ? 'var(--accent)' : 'var(--border)' },
+    }),
+    valueContainer: (base) => ({ ...base, padding: '0 6px' }),
+    input: (base) => ({ ...base, margin: 0, padding: 0, color: 'var(--text)' }),
+    placeholder: (base) => ({ ...base, fontSize: 13, color: 'var(--muted)' }),
+    singleValue: (base) => ({ ...base, fontSize: 13, color: 'var(--text)' }),
+    indicatorSeparator: (base) => ({ ...base, display: 'none' }),
+    dropdownIndicator: (base, state) => ({
+      ...base,
+      color: state.isFocused ? 'var(--text)' : 'var(--muted)',
+      ':hover': { color: 'var(--text)' },
+    }),
+    multiValue: (base) => ({ ...base, backgroundColor: 'rgba(99,102,241,0.16)', borderRadius: 6, border: '1px solid var(--border)' }),
+    multiValueLabel: (base) => ({ ...base, fontSize: 12, color: 'var(--text)' }),
+    multiValueRemove: (base) => ({
+      ...base,
+      color: 'var(--text)',
+      cursor: 'pointer',
+      ':hover': { backgroundColor: 'rgba(99,102,241,0.28)', color: '#000' },
+    }),
+    option: (base, { isFocused, isSelected }) => ({
+      ...base,
+      fontSize: 13,
+      backgroundColor: isSelected
+        ? 'var(--accent)'
+        : isFocused
+        ? 'rgba(99,102,241,0.16)'
+        : 'var(--panel)',
+      color: isSelected ? '#fff' : 'var(--text)',
+    }),
+  }
+  const selectTheme = (theme) => ({
+    ...theme,
+    borderRadius: 8,
+    spacing: { ...theme.spacing, controlHeight: 34, baseUnit: 4 },
+    colors: {
+      ...theme.colors,
+      primary: 'var(--accent)',
+      primary75: '#8a8ef2',
+      primary50: '#7a7ef0',
+      primary25: 'rgba(99,102,241,0.16)',
+      neutral0: '#111827',
+      neutral5: 'var(--panel)',
+      neutral10: 'var(--panel)',
+      neutral20: 'var(--border)',
+      neutral30: 'var(--border)',
+      neutral40: 'var(--border)',
+      neutral50: 'var(--muted)',
+      neutral60: 'var(--muted)',
+      neutral70: 'var(--muted)',
+      neutral80: 'var(--text)'
+    },
+  })
+
   function setPreset(days) {
     const end = new Date()
     const start = new Date()
@@ -25,7 +98,8 @@ export default function FilterBar() {
   }
 
   function clearFilters() {
-    setFilters({ start: '', end: '', symbol: '', strategy: '', comment: '' })
+    setFilters({ start: '', end: '', symbol: '', comment: '' })
+    setSelectedStrategies([])
   }
 
   return (
@@ -40,17 +114,38 @@ export default function FilterBar() {
       </label>
       <label>
         Símbolo
-        <select value={filters.symbol} onChange={(e)=>setFilters({ ...filters, symbol: e.target.value })}>
-          <option value="">Todos</option>
-          {symbols.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        <Select
+          isClearable
+          className="react-select"
+          classNamePrefix="rs"
+          placeholder="Selecciona símbolo…"
+          options={symbolOptions}
+          value={filters.symbol ? { value: filters.symbol, label: filters.symbol } : null}
+          onChange={(opt) => setFilters({ ...filters, symbol: opt?.value || '' })}
+          menuPortalTarget={document.body}
+          styles={selectStyles}
+          theme={selectTheme}
+          menuPlacement="auto"
+          menuShouldScrollIntoView
+        />
       </label>
       <label>
-        Estrategia
-        <select value={filters.strategy} onChange={(e)=>setFilters({ ...filters, strategy: e.target.value })}>
-          <option value="">Todas</option>
-          {strategies.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        Estrategias
+        <Select
+          isMulti
+          isClearable
+          className="react-select"
+          classNamePrefix="rs"
+          placeholder="Selecciona estrategias…"
+          options={strategyOptions}
+          value={strategyOptions.filter(o => selectedStrategies.includes(o.value))}
+          onChange={(vals) => setSelectedStrategies((vals || []).map(v => v.value))}
+          menuPortalTarget={document.body}
+          styles={selectStyles}
+          theme={selectTheme}
+          menuPlacement="auto"
+          menuShouldScrollIntoView
+        />
       </label>
       <label>
         Comentario

@@ -5,9 +5,9 @@ import { selectFilteredTrades } from '../features/trades/selectors'
 import FilterBar from '../components/FilterBar'
 
 export default function OverviewPage() {
-  const { trades, filters } = useStore()
+  const { trades, filters, selectedStrategies } = useStore()
 
-  const filteredByInputs = useMemo(() => selectFilteredTrades(trades, filters), [trades, filters])
+  const filteredByInputs = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
   return (
     <>

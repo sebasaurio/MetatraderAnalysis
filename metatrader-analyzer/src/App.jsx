@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard'
 import OverviewPage from './pages/OverviewPage'
 import ChartRoute from './routes/ChartRoute'
 import Trades from './pages/Trades'
+import Selection from './pages/Selection'
 import './index.css'
 import './App.css'
 
@@ -15,6 +16,7 @@ function App() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/selection" element={<Selection />} />
         <Route path="/charts/:section" element={<ChartRoute />} />
         <Route path="/trades" element={<Trades />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

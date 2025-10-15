@@ -24,6 +24,14 @@ function stdDev(values = []) {
   return Math.sqrt(variance)
 }
 
+function downsideStdDev(values = []) {
+  const downs = values.filter(v => Number.isFinite(v) && v < 0)
+  if (!downs.length) return 0
+  const mean = downs.reduce((acc, v) => acc + v, 0) / downs.length
+  const variance = downs.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / downs.length
+  return Math.sqrt(variance)
+}
+
 function maxStreak(arr, predicate) {
   let max = 0
   let cur = 0
@@ -49,6 +57,23 @@ function maxDrawdownAbs(arr) {
     if (dd > maxDd) maxDd = dd
   }
   return maxDd
+}
+
+function ulcerIndexPct(arr) {
+  // Ulcer Index usando drawdown en porcentaje respecto al pico de equity
+  let peak = 0
+  let equity = 0
+  const ddsPct = []
+  for (const t of arr) {
+    equity += (t.netProfit || 0)
+    if (equity > peak) peak = equity
+    const ddAbs = peak - equity
+    const pct = peak > 0 ? (ddAbs / peak) * 100 : 0
+    ddsPct.push(pct)
+  }
+  if (!ddsPct.length) return 0
+  const meanSq = ddsPct.reduce((acc, v) => acc + v * v, 0) / ddsPct.length
+  return Math.sqrt(meanSq)
 }
 
 export function computeStats(trades) {
@@ -95,8 +120,14 @@ export function computeStats(trades) {
     const maxLossStreak = maxStreak(ordered, t => (t.netProfit || 0) < 0)
     const profits = arr.map(t => Number(t.netProfit || 0))
     const stdDevProfit = stdDev(profits)
+    const downsideStd = downsideStdDev(profits)
     const maxDdAbs = maxDrawdownAbs(ordered)
     const recoveryFactor = maxDdAbs > 0 ? (totalNet / maxDdAbs) : Infinity
+    const uiPct = ulcerIndexPct(ordered)
+
+    const sharpeLike = stdDevProfit > 0 ? (expectancy / stdDevProfit) : Infinity
+    const sortinoLike = downsideStd > 0 ? (expectancy / Math.abs(downsideStd)) : Infinity
+    const calmarRatio = recoveryFactor // alias de recuperación (retorno acumulado / max drawdown)
 
     items.push({
       strategy,
@@ -119,8 +150,13 @@ export function computeStats(trades) {
       maxWinStreak,
       maxLossStreak,
       stdDevProfit,
+      downsideStd,
       maxDdAbs,
       recoveryFactor,
+      ulcerIndexPct: uiPct,
+      sharpeLike,
+      sortinoLike,
+      calmarRatio,
     })
   }
   return items.sort((a, b) => (b.profitFactor === a.profitFactor ? b.totalNet - a.totalNet : (b.profitFactor - a.profitFactor)))

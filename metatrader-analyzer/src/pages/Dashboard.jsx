@@ -20,11 +20,11 @@ export default function Dashboard() {
     setError,
   } = useStore()
   const [fileName, setFileName] = useState('')
-  const { filters, setFilters } = useStore()
+  const { filters, setFilters, selectedStrategies } = useStore()
 
   // Símbolos y estrategias ahora los maneja FilterBar internamente
 
-  const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters), [trades, filters])
+  const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
   const equitySeries = useMemo(() => buildEquitySeries(filteredTrades), [filteredTrades])
   const balance = equitySeries.length ? equitySeries[equitySeries.length - 1].equity : 0
