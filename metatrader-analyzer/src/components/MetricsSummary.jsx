@@ -1,16 +1,26 @@
-import { computeStats } from '../features/strategy/selectors'
+import { useMemo } from 'react'
 import Card from './ui/Card'
 import { formatCurrency, formatPercent, formatFloat } from '../shared/config/format'
 
 export default function MetricsSummary({ trades }) {
-  const stats = computeStats(trades)
-  const totalNet = trades.reduce((acc, t) => acc + (t.netProfit || 0), 0)
+  const { totalNet, winRate, profitFactor, expectancy } = useMemo(() => {
+    const total = trades.length
+    const wins = trades.filter(t => (t.netProfit || 0) > 0)
+    const losses = trades.filter(t => (t.netProfit || 0) < 0)
+    const sumWins = wins.reduce((a, b) => a + (b.netProfit || 0), 0)
+    const sumLosses = losses.reduce((a, b) => a + (b.netProfit || 0), 0)
+    const totalNet = trades.reduce((a, b) => a + (b.netProfit || 0), 0)
+    const winRate = total ? wins.length / total : 0
+    const profitFactor = losses.length ? sumWins / Math.abs(sumLosses) : Infinity
+    const expectancy = total ? totalNet / total : 0
+    return { totalNet, winRate, profitFactor, expectancy }
+  }, [trades])
 
   const items = [
     { label: 'Total Net Profit', value: totalNet, render: () => formatCurrency(totalNet) },
-    { label: 'Win Rate', value: stats.winRate, render: () => formatPercent(stats.winRate) },
-    { label: 'Profit Factor', value: stats.profitFactor, render: () => formatFloat(stats.profitFactor) },
-    { label: 'Expectancy', value: stats.expectancy, render: () => formatCurrency(stats.expectancy) },
+    { label: 'Win Rate', value: winRate, render: () => formatPercent(winRate) },
+    { label: 'Profit Factor', value: profitFactor, render: () => formatFloat(profitFactor) },
+    { label: 'Expectancy', value: expectancy, render: () => formatCurrency(expectancy) },
   ]
 
   return (
