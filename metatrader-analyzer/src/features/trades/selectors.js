@@ -4,6 +4,7 @@ export function selectFilteredTrades(trades = [], filters = {}, selectedStrategi
   const start = startRaw ? new Date(startRaw.getFullYear(), startRaw.getMonth(), startRaw.getDate(), 0, 0, 0, 0) : null
   const end = endRaw ? new Date(endRaw.getFullYear(), endRaw.getMonth(), endRaw.getDate(), 23, 59, 59, 999) : null
   const comment = (filters.comment || '').toLowerCase()
+  const operationType = filters.operationType || 'all'
 
   const byInputs = trades.filter(t => {
     // Priorizar la fecha de cierre para filtros por rango temporal
@@ -14,7 +15,11 @@ export function selectFilteredTrades(trades = [], filters = {}, selectedStrategi
     const commentOk = comment
       ? String(t.comment || '').toLowerCase().includes(comment) || String(t.strategy || '').toLowerCase().includes(comment)
       : true
-    return inStart && inEnd && symbolOk && commentOk
+    const typeOk = operationType === 'all' ? true : 
+                  operationType === 'buy' ? (t.operationType === 'buy' || t.type === 'buy' || t.type === 0 || String(t.side || '').toLowerCase() === 'buy') : 
+                  operationType === 'sell' ? (t.operationType === 'sell' || t.type === 'sell' || t.type === 1 || String(t.side || '').toLowerCase() === 'sell') : 
+                  true
+    return inStart && inEnd && symbolOk && commentOk && typeOk
   })
 
   if (!selectedStrategies || !selectedStrategies.length) return byInputs

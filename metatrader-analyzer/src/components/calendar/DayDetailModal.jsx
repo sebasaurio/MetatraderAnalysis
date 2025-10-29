@@ -215,6 +215,7 @@ export default function DayDetailModal({
               <tr>
                 <th>Símbolo</th>
                 <th>Estrategia</th>
+                <th>Tipo</th>
                 <th>Apertura</th>
                 <th>Cierre</th>
                 <th>P/L</th>
@@ -225,6 +226,7 @@ export default function DayDetailModal({
                 <tr key={t.ticket || idx} className={(highlightStrategy && t.strategy === highlightStrategy) ? 'row-highlight' : ''}>
                   <td>{t.symbol}</td>
                   <td>{t.strategy}</td>
+                  <td>{t.operationType === 'buy' ? 'Compra' : t.operationType === 'sell' ? 'Venta' : 'Todos'}</td>
                   <td>{t.openTime ? format(t.openTime, 'dd/MM HH:mm') : ''}</td>
                   <td>{t.closeTime ? format(t.closeTime, 'dd/MM HH:mm') : ''}</td>
                   <td style={{ color: Number(t.netProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>

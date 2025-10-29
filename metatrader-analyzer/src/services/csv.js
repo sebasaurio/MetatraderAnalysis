@@ -40,6 +40,10 @@ export function normalizeRow(row) {
     ? Math.max(0, (closeTime.getTime() - openTime.getTime()) / 3600000)
     : 0
   const durationHours = (Number.isFinite(rawDuration) && rawDuration > 0) ? rawDuration : computedDuration
+  
+  // Determinar operationType basado en Buy/sell
+  const buySell = String(row['Buy/sell'] || '').toLowerCase()
+  const operationType = buySell === 'buy' ? 'buy' : buySell === 'sell' ? 'sell' : 'all'
 
   return {
     type: row['Type'],
@@ -66,6 +70,7 @@ export function normalizeRow(row) {
     comment: row['Order comment'],
     strategy: extractStrategy(row['Order comment']),
     account: row['Account'],
+    operationType: operationType,
   }
 }
 

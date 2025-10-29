@@ -1,7 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react'
-import { Input, NativeSelect, Checkbox, Button, SimpleGrid, Text, Box, Flex } from '@chakra-ui/react'
+import { Input, NativeSelect, Checkbox, Button, SimpleGrid, Text, Box, Flex, Stack } from '@chakra-ui/react'
 import { FormControl, FormLabel } from '@chakra-ui/form-control'
 import { NumberInput, NumberInputField } from '@chakra-ui/number-input'
+import { Radio, RadioGroup } from '@chakra-ui/radio'
 
 import Card from '../../components/ui/Card'
 import { formatCurrency } from '../../shared/config/format'
@@ -22,6 +23,7 @@ export default function FundedAccountForm() {
   const [stopPips, setStopPips] = useState(50)
   const [pipValuePerLot, setPipValuePerLot] = useState(getPipValuePerLot(instrument))
   const [isTrailing, setIsTrailing] = useState(false)
+  const [operationType, setOperationType] = useState('all') // 'all', 'buy', 'sell'
 
   const [presetId, setPresetId] = useState('preset-ftmo')
 
@@ -90,6 +92,7 @@ export default function FundedAccountForm() {
       stopPips: numbers.stopPips,
       pipValuePerLot: numbers.pipValuePerLot,
       isTrailing,
+      operationType,
     })
     selectFundedProfile(id)
   }
@@ -108,6 +111,7 @@ export default function FundedAccountForm() {
     setStopPips(p.stopPips ?? 50)
     setPipValuePerLot(p.pipValuePerLot ?? getPipValuePerLot(p.instrument || 'EURUSD'))
     setIsTrailing(!!p.isTrailing)
+    setOperationType(p.operationType || 'all')
   }
 
   function handleDeleteProfile() {
@@ -186,6 +190,16 @@ export default function FundedAccountForm() {
                 <Checkbox.Control />
                 <Checkbox.Label>¿Trailing drawdown?</Checkbox.Label>
               </Checkbox.Root>
+            </FormControl>
+            <FormControl>
+              <FormLabel>Tipo de operación</FormLabel>
+              <RadioGroup onChange={(val) => setOperationType(val)} value={operationType}>
+                <Stack direction="row">
+                  <Radio value="all">Todos</Radio>
+                  <Radio value="buy">Compra</Radio>
+                  <Radio value="sell">Venta</Radio>
+                </Stack>
+              </RadioGroup>
             </FormControl>
           </SimpleGrid>
         </Card>

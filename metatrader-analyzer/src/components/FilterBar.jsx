@@ -98,7 +98,7 @@ export default function FilterBar() {
   }
 
   function clearFilters() {
-    setFilters({ start: '', end: '', symbol: '', comment: '' })
+    setFilters({ start: '', end: '', symbol: '', comment: '', operationType: 'all' })
     setSelectedStrategies([])
   }
 
@@ -150,6 +150,18 @@ export default function FilterBar() {
       <label>
         Comentario
         <input type="search" placeholder="Contiene…" value={filters.comment} onChange={(e)=>setFilters({ ...filters, comment: e.target.value })} />
+      </label>
+      <label>
+        Tipo de operación
+        <select 
+          value={filters.operationType || 'all'} 
+          onChange={(e)=>setFilters({ ...filters, operationType: e.target.value })}
+          style={{ backgroundColor: '#111827', border: '1px solid var(--border)', borderRadius: '8px', padding: '5px 10px' }}
+        >
+          <option value="all">Todos</option>
+          <option value="buy">Compra</option>
+          <option value="sell">Venta</option>
+        </select>
       </label>
       <div className="actions-inline" style={{ gap: 6 }}>
         <button className="btn-secondary" onClick={()=>setPreset(7)}>Últimos 7</button>
