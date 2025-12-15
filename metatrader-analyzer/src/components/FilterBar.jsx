@@ -5,6 +5,8 @@ import { useStore } from '../store/useStore'
 export default function FilterBar() {
   const { trades, filters, setFilters, selectedStrategies, setSelectedStrategies } = useStore()
 
+  const stripBrackets = (s) => String(s ?? '').replace(/\[[^\]]*\]/g, '').trim()
+
   const symbols = useMemo(() => {
     const s = new Set()
     for (const t of trades) if (t.symbol) s.add(t.symbol)
@@ -17,8 +19,8 @@ export default function FilterBar() {
     return Array.from(s).sort()
   }, [trades])
 
-  const strategyOptions = useMemo(() => strategies.map(st => ({ value: st, label: st })), [strategies])
-  const symbolOptions = useMemo(() => symbols.map(sb => ({ value: sb, label: sb })), [symbols])
+  const strategyOptions = useMemo(() => strategies.map(st => ({ value: st, label: stripBrackets(st) })), [strategies])
+  const symbolOptions = useMemo(() => symbols.map(sb => ({ value: sb, label: stripBrackets(sb) })), [symbols])
   const selectStyles = {
     menuPortal: (base) => ({ ...base, zIndex: 9999 }),
     menu: (base) => ({
