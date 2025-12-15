@@ -31,6 +31,13 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
   }, [visibleHeaders])
 
   const rows = trades
+  const normalizeCell = (h, v) => {
+    const s = String(v ?? '')
+    const lh = String(h || '').toLowerCase()
+    const isComment = lh.includes('comment') || lh.includes('comentario')
+    const cleaned = isComment ? s.replace(/\[[^\]]*\]/g, '') : s
+    return cleaned.toLowerCase()
+  }
 
   const filteredSorted = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -38,7 +45,7 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
     if (term) {
       filtered = rows.filter(t => {
         const raw = rawByTicket[t.ticket] || {}
-        return headers.some(h => String(raw[h] ?? '').toLowerCase().includes(term))
+        return headers.some(h => normalizeCell(h, raw[h]).includes(term))
       })
     }
     if (sortKey) {

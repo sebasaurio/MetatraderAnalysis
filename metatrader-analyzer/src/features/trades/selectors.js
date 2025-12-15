@@ -13,7 +13,7 @@ export function selectFilteredTrades(trades = [], filters = {}, selectedStrategi
     const inEnd = end ? (time && time <= end) : true
     const symbolOk = filters.symbol ? String(t.symbol || '').trim() === String(filters.symbol || '').trim() : true
     const commentOk = comment
-      ? String(t.comment || '').toLowerCase().includes(comment) || String(t.strategy || '').toLowerCase().includes(comment)
+      ? String(t.comment || '').replace(/\[[^\]]*\]/g, '').toLowerCase().includes(comment) || String(t.strategy || '').toLowerCase().includes(comment)
       : true
     const typeOk = operationType === 'all' ? true : 
                   operationType === 'buy' ? (t.operationType === 'buy' || t.type === 'buy' || t.type === 0 || String(t.side || '').toLowerCase() === 'buy') : 
