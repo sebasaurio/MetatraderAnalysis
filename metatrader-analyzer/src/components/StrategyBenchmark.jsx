@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { computeStats } from '../features/strategy/selectors'
+import { computeStats, computeScore } from '../features/strategy/selectors'
+import { usePrefsStore } from '../store/usePrefsStore'
 import { getAlertThresholds } from '../shared/config/alerts'
 
 function tagClass(level) {
@@ -46,28 +47,59 @@ function levelScore(level) {
 
 export default function StrategyBenchmark({ trades = [], selectedStrategies = [] }) {
   const TH = useMemo(() => getAlertThresholds(), [])
+  const { scoreWeights, gatingMinFilters, normalizeWeights, setNormalizeWeights, scoreWeightPresets, setScoreWeights } = usePrefsStore()
   const stats = useMemo(() => computeStats(trades), [trades])
   const set = useMemo(() => new Set(selectedStrategies), [selectedStrategies])
   const shown = useMemo(() => stats.filter(s => set.size === 0 || set.has(s.strategy)), [stats, set])
   const [sortBySeverity, setSortBySeverity] = useState(true)
   const [severityTab, setSeverityTab] = useState('all') // all | critical | warning | ok
 
-  const withLevels = useMemo(() => shown.map(s => {
-    const wr = (s.winRate || 0)
-    const pf = s.profitFactor
-    const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
-    const wrLevel = assessWinRate(wr, TH)
-    const pfLevel = assessProfitFactor(pf, TH)
-    const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
-    const score = Math.max(levelScore(ddLevel), levelScore(wrLevel), levelScore(pfLevel))
-    return { ...s, ddLevel, wrLevel, pfLevel, maxLevel, score }
-  }), [shown, trades, TH])
+  const byStrategyTrades = useMemo(() => {
+    const map = new Map()
+    for (const t of trades) {
+      const k = t.strategy || 'Unknown'
+      const arr = map.get(k) || []
+      arr.push(t)
+      map.set(k, arr)
+    }
+    return map
+  }, [trades])
+
+  const weightsForScoring = useMemo(() => {
+    const sum = (Number(scoreWeights.pf||0)+Number(scoreWeights.wr||0)+Number(scoreWeights.recovery||0)+Number(scoreWeights.expectancy||0)+Number(scoreWeights.stability||0)) || 0
+    if (!normalizeWeights || sum <= 0) return scoreWeights
+    return {
+      pf: scoreWeights.pf / sum,
+      wr: scoreWeights.wr / sum,
+      recovery: scoreWeights.recovery / sum,
+      expectancy: scoreWeights.expectancy / sum,
+      stability: scoreWeights.stability / sum,
+    }
+  }, [scoreWeights, normalizeWeights])
+
+  const withScores = useMemo(() => shown.map(s => {
+    const arr = byStrategyTrades.get(s.strategy) || []
+    const extra = computeScore(s, arr, TH, weightsForScoring)
+    return { ...s, ...extra }
+  }), [shown, byStrategyTrades, TH, weightsForScoring])
+
+  const gated = useMemo(() => {
+    const minTrades = Number(gatingMinFilters?.minTrades || 0)
+    const minPF = Number(gatingMinFilters?.minProfitFactor || 0)
+    const maxDDM = Number(gatingMinFilters?.maxDrawdownMultiple || 0)
+    return withScores.filter(s => {
+      const okTrades = minTrades > 0 ? (s.total >= minTrades) : true
+      const okPF = minPF > 0 ? ((Number.isFinite(s.profitFactor) ? s.profitFactor : 0) >= minPF) : true
+      const okDDM = maxDDM > 0 ? ((s.ddMultiple || 0) <= maxDDM) : true
+      return okTrades && okPF && okDDM
+    })
+  }, [withScores, gatingMinFilters])
 
   const filtered = useMemo(() => {
-    const base = sortBySeverity ? [...withLevels].sort((a,b)=>b.score - a.score) : withLevels
+    const base = sortBySeverity ? [...gated].sort((a,b)=>b.score - a.score) : gated
     if (severityTab === 'all') return base
     return base.filter(s => s.maxLevel === severityTab)
-  }, [withLevels, sortBySeverity, severityTab])
+  }, [gated, sortBySeverity, severityTab])
 
   return (
     <section className="panel">
@@ -85,6 +117,17 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
             </button>
           ))}
         </div>
+        <div style={{ marginLeft: 12 }}>
+          <label><input type="checkbox" checked={normalizeWeights} onChange={e => setNormalizeWeights(e.target.checked)} /> Normalizar pesos (suma=1)</label>
+        </div>
+        <div style={{ marginLeft: 12, display: 'flex', gap: 8 }}>
+          {['Balanced','Risk-averse','Return-focused'].map(name => (
+            <button key={name} className="btn-secondary" onClick={()=>{
+              const p = scoreWeightPresets.find(x => x.name === name)
+              if (p) setScoreWeights(p.weights)
+            }}>{name}</button>
+          ))}
+        </div>
       </div>
 
       <div className="table-wrap">
@@ -92,6 +135,7 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
           <thead>
             <tr>
               <th>Estrategia</th>
+              <th>Score</th>
               <th>PF</th>
               <th>WR</th>
               <th>DD máx</th>
@@ -105,6 +149,7 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
             {filtered.map(s => (
               <tr key={s.strategy}>
                 <td>{s.strategy}</td>
+                <td>{s.score.toFixed(2)}</td>
                 <td>
                   <span className={`chip ${tagClass(s.pfLevel)}`}>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</span>
                 </td>

@@ -1,9 +1,26 @@
 import { useMemo, useRef, useEffect } from 'react'
-import { computeStats } from '../features/strategy/selectors'
+import { computeStats, computeScore } from '../features/strategy/selectors'
+import { getAlertThresholds } from '../shared/config/alerts'
 
 export default function StrategyReport({ trades, selected = [], onSelectStrategies }) {
+  const TH = useMemo(() => getAlertThresholds(), [])
   const stats = useMemo(() => computeStats(trades), [trades])
-  const strategiesInView = useMemo(() => stats.map(s => s.strategy), [stats])
+  const byStrategyTrades = useMemo(() => {
+    const map = new Map()
+    for (const t of trades) {
+      const k = t.strategy || 'Unknown'
+      const arr = map.get(k) || []
+      arr.push(t)
+      map.set(k, arr)
+    }
+    return map
+  }, [trades])
+  const statsWithScore = useMemo(() => stats.map(s => {
+    const arr = byStrategyTrades.get(s.strategy) || []
+    const extra = computeScore(s, arr, TH)
+    return { ...s, ...extra }
+  }), [stats, byStrategyTrades, TH])
+  const strategiesInView = useMemo(() => statsWithScore.map(s => s.strategy), [statsWithScore])
   const allSelected = strategiesInView.length > 0 && strategiesInView.every(st => selected.includes(st))
   const someSelected = !allSelected && selected.some(st => strategiesInView.includes(st))
   const selectAllRef = useRef(null)
@@ -49,6 +66,7 @@ export default function StrategyReport({ trades, selected = [], onSelectStrategi
             <tr>
               <th>Sel</th>
               <th>Estrategia</th>
+              <th>Score</th>
               <th>Trades</th>
               <th>Win rate</th>
               <th>Avg win</th>
@@ -70,15 +88,17 @@ export default function StrategyReport({ trades, selected = [], onSelectStrategi
               <th>Std dev profit</th>
               <th>Max drawdown</th>
               <th>Recovery factor</th>
+              <th>Severidad</th>
             </tr>
           </thead>
           <tbody>
-            {stats.map(s => (
+            {statsWithScore.map(s => (
               <tr key={s.strategy}>
                 <td>
                   <input type="checkbox" checked={selected.includes(s.strategy)} onChange={() => toggle(s.strategy)} />
                 </td>
                 <td>{s.strategy}</td>
+                <td>{s.score.toFixed(2)}</td>
                 <td>{s.total}</td>
                 <td>{(s.winRate * 100).toFixed(1)}%</td>
                 <td className="pos">{s.avgWin.toFixed(2)}</td>
@@ -100,6 +120,7 @@ export default function StrategyReport({ trades, selected = [], onSelectStrategi
                 <td>{(s.stdDevProfit || 0).toFixed(2)}</td>
                 <td>{(s.maxDdAbs || 0).toFixed(2)}</td>
                 <td>{s.recoveryFactor === Infinity ? '∞' : (s.recoveryFactor || 0).toFixed(2)}</td>
+                <td><span className={`tag ${s.maxLevel === 'critical' ? 'tag-critical' : s.maxLevel === 'warning' ? 'tag-warning' : 'tag-ok'}`}>{s.maxLevel}</span></td>
               </tr>
             ))}
           </tbody>

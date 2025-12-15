@@ -1,15 +1,17 @@
 import React, { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore'
-import { computeStats } from '../features/strategy/selectors'
+import { computeStats, computeScore } from '../features/strategy/selectors'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import ThresholdEditor from '../components/ThresholdEditor'
 import FilterBar from '../components/FilterBar'
 import { getAlertThresholds } from '../shared/config/alerts'
+import { usePrefsStore } from '../store/usePrefsStore'
 import TooltipIcon from '../components/ui/TooltipIcon'
 import RegimeSegmentation from '../components/RegimeSegmentation'
 import StrategyGatingDetails from '../components/StrategyGatingDetails'
 import LiveOpsSimulator from '../components/LiveOpsSimulator'
 import WeekHourPerformance from '../components/charts/WeekHourPerformance'
+import { Flex, Heading, HStack, Button, ButtonGroup, Switch, Select } from '@chakra-ui/react'
 
 function median(arr) {
   const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y)
@@ -47,34 +49,6 @@ function levelScore(level) {
   return 1
 }
 
-function computeScore(s, strategyTrades, TH) {
-  const wrPct = (s.winRate || 0) * 100
-  const pf = s.profitFactor
-  const ddLevel = assessDrawdown(s.maxDdAbs, strategyTrades, TH)
-  const wrLevel = assessWinRate(s.winRate, TH)
-  const pfLevel = assessProfitFactor(pf, TH)
-  const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
-
-  const medAbs = median(strategyTrades.map(t => Math.abs(Number(t.netProfit || 0)))) || 1
-  const ddMultiple = s.maxDdAbs > 0 ? (s.maxDdAbs / medAbs) : 0
-
-  const pfScore = Number.isFinite(pf) ? Math.min(pf / TH.profitFactor.warning, 3) : 2.5
-  const wrScore = Math.min(wrPct / TH.winRatePct.warning, 3)
-  const recoveryScore = Number.isFinite(s.recoveryFactor) ? Math.min(s.recoveryFactor / 2, 3) : 2
-  const expectancyScore = Math.max(0, s.expectancy) / medAbs
-  const stabilityScore = 1 / (1 + (s.ulcerIndexPct || 0) / 10)
-  const ddPenalty = 1 / (1 + ddMultiple)
-
-  const score = (
-    0.35 * pfScore +
-    0.25 * wrScore +
-    0.2 * recoveryScore +
-    0.1 * expectancyScore +
-    0.1 * stabilityScore
-  ) * ddPenalty
-
-  return { score, ddLevel, wrLevel, pfLevel, maxLevel }
-}
 
 function tagClass(level) {
   if (level === 'critical') return 'tag tag-critical'
@@ -102,6 +76,7 @@ function dominantGatingReason(s, trades, TH) {
 
 export default function Selection() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
+  const { scoreWeights, setScoreWeights, scoreWeightPresets, addScoreWeightPreset, removeScoreWeightPreset, gatingMinFilters, setGatingMinFilters, normalizeWeights, setNormalizeWeights } = usePrefsStore()
   const TH = useMemo(() => getAlertThresholds(), [])
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
   const stats = useMemo(() => computeStats(filteredTrades), [filteredTrades])
@@ -117,11 +92,35 @@ export default function Selection() {
     return map
   }, [filteredTrades])
 
+  const weightsForScoring = useMemo(() => {
+    const sum = (Number(scoreWeights.pf||0)+Number(scoreWeights.wr||0)+Number(scoreWeights.recovery||0)+Number(scoreWeights.expectancy||0)+Number(scoreWeights.stability||0)) || 0
+    if (!normalizeWeights || sum <= 0) return scoreWeights
+    return {
+      pf: scoreWeights.pf / sum,
+      wr: scoreWeights.wr / sum,
+      recovery: scoreWeights.recovery / sum,
+      expectancy: scoreWeights.expectancy / sum,
+      stability: scoreWeights.stability / sum,
+    }
+  }, [scoreWeights, normalizeWeights])
+
   const withScores = useMemo(() => stats.map(s => {
     const arr = byStrategyTrades.get(s.strategy) || []
-    const extra = computeScore(s, arr, TH)
+    const extra = computeScore(s, arr, TH, weightsForScoring)
     return { ...s, ...extra }
-  }), [stats, byStrategyTrades, TH])
+  }), [stats, byStrategyTrades, TH, weightsForScoring])
+
+  const gated = useMemo(() => {
+    const minTrades = Number(gatingMinFilters?.minTrades || 0)
+    const minPF = Number(gatingMinFilters?.minProfitFactor || 0)
+    const maxDDM = Number(gatingMinFilters?.maxDrawdownMultiple || 0)
+    return withScores.filter(s => {
+      const okTrades = minTrades > 0 ? (s.total >= minTrades) : true
+      const okPF = minPF > 0 ? ((Number.isFinite(s.profitFactor) ? s.profitFactor : 0) >= minPF) : true
+      const okDDM = maxDDM > 0 ? ((s.ddMultiple || 0) <= maxDDM) : true
+      return okTrades && okPF && okDDM
+    })
+  }, [withScores, gatingMinFilters])
 
   const [sortBy, setSortBy] = useState('score') // score | pf | wr | exp
   const [severityTab, setSeverityTab] = useState('all') // all | critical | warning | ok
@@ -130,12 +129,12 @@ export default function Selection() {
   const [showSegmentation, setShowSegmentation] = useState(false)
 
   const sorted = useMemo(() => {
-    const arr = [...withScores]
+    const arr = [...gated]
     if (sortBy === 'pf') return arr.sort((a,b)=> (Number.isFinite(b.profitFactor) ? b.profitFactor : -Infinity) - (Number.isFinite(a.profitFactor) ? a.profitFactor : -Infinity))
     if (sortBy === 'wr') return arr.sort((a,b)=> (b.winRate - a.winRate))
     if (sortBy === 'exp') return arr.sort((a,b)=> (b.expectancy - a.expectancy))
     return arr.sort((a,b)=> (b.score - a.score))
-  }, [withScores, sortBy])
+  }, [gated, sortBy])
 
   const filteredByTab = useMemo(() => {
     if (severityTab === 'all') return sorted
@@ -151,34 +150,100 @@ export default function Selection() {
 
   return (
     <>
-      <header className="header">
-        <h1>Selección de Estrategias</h1>
+      <Flex justify="space-between" align="center" className="header">
+        <Heading size="lg">Selección de Estrategias</Heading>
         <FilterBar />
-      </header>
+      </Flex>
       <div className="charts-rows">
         <ThresholdEditor />
         <section className="panel">
-          <div className="actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <HStack spacing={3} align="center" className="actions">
             <span className="hint">Ordenar por</span>
-            <select value={sortBy} onChange={(e)=>setSortBy(e.target.value)}>
+            <Select value={sortBy} onChange={(e)=>setSortBy(e.target.value)} size="sm" maxW="180px">
               <option value="score">Score</option>
               <option value="pf">Profit Factor</option>
               <option value="wr">Win Rate</option>
               <option value="exp">Expectancy</option>
-            </select>
+            </Select>
             <span className="hint" style={{ marginLeft: 12 }}>Severidad</span>
-            {['all','critical','warning','ok'].map(tab => (
-              <button
-                key={tab}
-                className={`kpi-tab ${severityTab === tab ? 'active' : ''}`}
-                onClick={() => setSeverityTab(tab)}
-              >
-                {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
-              </button>
+            <ButtonGroup size="sm" isAttached>
+              {['all','critical','warning','ok'].map(tab => (
+                <Button key={tab} variant={severityTab===tab?'solid':'outline'} colorScheme={severityTab===tab?'blue':'gray'} onClick={() => setSeverityTab(tab)}>
+                  {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
+                </Button>
+              ))}
+            </ButtonGroup>
+            <Switch isChecked={groupByStatus} onChange={(e)=>setGroupByStatus(e.target.checked)} size="sm" ml={3}>Agrupar por estado</Switch>
+          </HStack>
+          <HStack spacing={3} align="center" style={{ marginTop: 8 }}>
+            <HStack>
+              <span className="hint">PF</span>
+              <Select size="sm" value={scoreWeights.pf} onChange={e=>setScoreWeights({ ...scoreWeights, pf: Number(e.target.value) })}>
+                {[0,0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5].map(v=> <option key={v} value={v}>{v.toFixed(2)}</option>)}
+              </Select>
+            </HStack>
+            <HStack>
+              <span className="hint">WR</span>
+              <Select size="sm" value={scoreWeights.wr} onChange={e=>setScoreWeights({ ...scoreWeights, wr: Number(e.target.value) })}>
+                {[0,0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4].map(v=> <option key={v} value={v}>{v.toFixed(2)}</option>)}
+              </Select>
+            </HStack>
+            <HStack>
+              <span className="hint">Recovery</span>
+              <Select size="sm" value={scoreWeights.recovery} onChange={e=>setScoreWeights({ ...scoreWeights, recovery: Number(e.target.value) })}>
+                {[0,0.05,0.1,0.15,0.2,0.25,0.3].map(v=> <option key={v} value={v}>{v.toFixed(2)}</option>)}
+              </Select>
+            </HStack>
+            <HStack>
+              <span className="hint">Expectancy</span>
+              <Select size="sm" value={scoreWeights.expectancy} onChange={e=>setScoreWeights({ ...scoreWeights, expectancy: Number(e.target.value) })}>
+                {[0,0.05,0.1,0.15,0.2].map(v=> <option key={v} value={v}>{v.toFixed(2)}</option>)}
+              </Select>
+            </HStack>
+            <HStack>
+              <span className="hint">Estabilidad</span>
+              <Select size="sm" value={scoreWeights.stability} onChange={e=>setScoreWeights({ ...scoreWeights, stability: Number(e.target.value) })}>
+                {[0,0.05,0.1,0.15,0.2].map(v=> <option key={v} value={v}>{v.toFixed(2)}</option>)}
+              </Select>
+            </HStack>
+          </HStack>
+          <HStack spacing={3} align="center" style={{ marginTop: 8 }}>
+            <Switch isChecked={normalizeWeights} onChange={e=>setNormalizeWeights(e.target.checked)} size="sm">Normalizar pesos (suma=1)</Switch>
+            <span className="hint">Suma: {(
+              (Number(scoreWeights.pf||0)+Number(scoreWeights.wr||0)+Number(scoreWeights.recovery||0)+Number(scoreWeights.expectancy||0)+Number(scoreWeights.stability||0))
+            ).toFixed(2)}</span>
+          </HStack>
+          <HStack spacing={3} align="center" style={{ marginTop: 8 }}>
+            <Input placeholder="Nombre preset" id="score-preset-name" size="sm" />
+            <Button variant="outline" size="sm" onClick={()=>{
+              const el = document.getElementById('score-preset-name')
+              const name = el ? el.value.trim() : ''
+              if (name) addScoreWeightPreset(name, scoreWeights)
+            }}>Guardar preset</Button>
+            <Select placeholder="Cargar preset" size="sm" onChange={e=>{
+              const p = scoreWeightPresets.find(x => x.name === e.target.value)
+              if (p) setScoreWeights(p.weights)
+            }}>
+              {scoreWeightPresets.map(p => (<option key={p.name} value={p.name}>{p.name}</option>))}
+            </Select>
+            <Button variant="outline" size="sm" onClick={()=>{
+              const el = document.getElementById('score-preset-name')
+              const name = el ? el.value.trim() : ''
+              if (name) removeScoreWeightPreset(name)
+            }}>Eliminar preset</Button>
+          </HStack>
+          <HStack spacing={2} align="center" style={{ marginTop: 8 }}>
+            {['Balanced','Risk-averse','Return-focused'].map(name => (
+              <Button key={name} variant="outline" size="sm" onClick={()=>{
+                const p = scoreWeightPresets.find(x => x.name === name)
+                if (p) setScoreWeights(p.weights)
+              }}>{name}</Button>
             ))}
-            <label style={{ marginLeft: 12 }}>
-              <input type="checkbox" checked={groupByStatus} onChange={(e)=>setGroupByStatus(e.target.checked)} /> Agrupar por estado
-            </label>
+          </HStack>
+          <div className="actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 8 }}>
+            <label>Min trades<input type="number" step="1" value={gatingMinFilters.minTrades} onChange={e=>setGatingMinFilters({ ...gatingMinFilters, minTrades: Number(e.target.value) })} /></label>
+            <label>Min PF<input type="number" step="0.1" value={gatingMinFilters.minProfitFactor} onChange={e=>setGatingMinFilters({ ...gatingMinFilters, minProfitFactor: Number(e.target.value) })} /></label>
+            <label>Max DD × mediana<input type="number" step="0.1" value={gatingMinFilters.maxDrawdownMultiple} onChange={e=>setGatingMinFilters({ ...gatingMinFilters, maxDrawdownMultiple: Number(e.target.value) })} /></label>
           </div>
           {!groupByStatus && (
             <div className="table-wrap">

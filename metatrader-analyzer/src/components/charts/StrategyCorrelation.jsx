@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { computeStats, computeScore } from '../../features/strategy/selectors'
+import { getAlertThresholds } from '../../shared/config/alerts'
 
 function dayKey(d) {
   if (!d || !d.getFullYear) return ''
@@ -57,7 +59,38 @@ function colorFor(rho) {
 }
 
 export default function StrategyCorrelation({ trades, selectedStrategies }) {
-  const { strategies, series } = useMemo(() => buildDailyByStrategy(trades, selectedStrategies), [trades, selectedStrategies])
+  const [orderBy, setOrderBy] = useState('score')
+  const TH = useMemo(() => getAlertThresholds(), [])
+  const stats = useMemo(() => computeStats(trades), [trades])
+  const { strategies: baseStrategies, series } = useMemo(() => buildDailyByStrategy(trades, selectedStrategies), [trades, selectedStrategies])
+  const set = useMemo(() => new Set(selectedStrategies), [selectedStrategies])
+  const byStrategyTrades = useMemo(() => {
+    const map = new Map()
+    for (const t of trades) {
+      if (set.size && !set.has(t.strategy)) continue
+      const k = t.strategy || 'Unknown'
+      const arr = map.get(k) || []
+      arr.push(t)
+      map.set(k, arr)
+    }
+    return map
+  }, [trades, set])
+  const scoreByStrategy = useMemo(() => {
+    const res = new Map()
+    for (const s of stats) {
+      if (set.size && !set.has(s.strategy)) continue
+      const arr = byStrategyTrades.get(s.strategy) || []
+      const extra = computeScore(s, arr, TH)
+      res.set(s.strategy, extra.score)
+    }
+    return res
+  }, [stats, byStrategyTrades, set, TH])
+  const strategies = useMemo(() => {
+    const arr = [...baseStrategies]
+    if (orderBy === 'score') arr.sort((a,b)=> (scoreByStrategy.get(b) || 0) - (scoreByStrategy.get(a) || 0))
+    else arr.sort((a,b)=> a.localeCompare(b))
+    return arr
+  }, [baseStrategies, orderBy, scoreByStrategy])
   const matrix = useMemo(() => {
     const m = []
     for (let i = 0; i < strategies.length; i++) {
@@ -75,6 +108,13 @@ export default function StrategyCorrelation({ trades, selectedStrategies }) {
   return (
     <section className="panel">
       <h2>Correlación entre Estrategias (diaria)</h2>
+      <div className="actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span className="hint">Ordenar por</span>
+        <select value={orderBy} onChange={(e)=>setOrderBy(e.target.value)}>
+          <option value="score">Score</option>
+          <option value="name">Nombre</option>
+        </select>
+      </div>
       <div className="table-wrap">
         <table className="table">
           <thead>

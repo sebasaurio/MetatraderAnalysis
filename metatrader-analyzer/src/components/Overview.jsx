@@ -3,6 +3,9 @@ import Card from './ui/Card'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { formatCurrency } from '../shared/config/format'
 import { buildEquitySeries, buildDailyPnl } from '../shared/utils/series'
+import { computeStats, computeScore } from '../features/strategy/selectors'
+import { usePrefsStore } from '../store/usePrefsStore'
+import { getAlertThresholds } from '../shared/config/alerts'
 
 function useOverall(trades) {
   return useMemo(() => {
@@ -55,6 +58,37 @@ export default function Overview({ trades }) {
   const overall = useOverall(trades)
   const equitySeries = useMemo(() => buildEquitySeries(trades), [trades])
   const daily = useMemo(() => buildDailyPnl(trades), [trades])
+  const TH = useMemo(() => getAlertThresholds(), [])
+  const stats = useMemo(() => computeStats(trades), [trades])
+  const { scoreWeights, normalizeWeights } = usePrefsStore()
+  const weightsForScoring = useMemo(() => {
+    const sum = (Number(scoreWeights.pf||0)+Number(scoreWeights.wr||0)+Number(scoreWeights.recovery||0)+Number(scoreWeights.expectancy||0)+Number(scoreWeights.stability||0)) || 0
+    if (!normalizeWeights || sum <= 0) return scoreWeights
+    return {
+      pf: scoreWeights.pf / sum,
+      wr: scoreWeights.wr / sum,
+      recovery: scoreWeights.recovery / sum,
+      expectancy: scoreWeights.expectancy / sum,
+      stability: scoreWeights.stability / sum,
+    }
+  }, [scoreWeights, normalizeWeights])
+  const byStrategyTrades = useMemo(() => {
+    const map = new Map()
+    for (const t of trades) {
+      const k = t.strategy || 'Unknown'
+      const arr = map.get(k) || []
+      arr.push(t)
+      map.set(k, arr)
+    }
+    return map
+  }, [trades])
+  const top5 = useMemo(() => {
+    const arr = stats.map(s => {
+      const extra = computeScore(s, byStrategyTrades.get(s.strategy) || [], TH, weightsForScoring)
+      return { strategy: s.strategy, score: extra.score, pf: s.profitFactor, wr: s.winRate, exp: s.expectancy }
+    }).sort((a,b)=> b.score - a.score).slice(0,5)
+    return arr
+  }, [stats, byStrategyTrades, TH, weightsForScoring])
   
 
   return (
@@ -65,6 +99,19 @@ export default function Overview({ trades }) {
           <div className="metric">
             <div className="metric-label">PNL</div>
             <div className={`metric-value ${overall.totalNet >= 0 ? 'pos' : 'neg'}`}>{formatCurrency(overall.totalNet)}</div>
+          </div>
+        </Card>
+        <Card title="Top 5 por Score">
+          <div style={{ display: 'grid', gap: 8 }}>
+            {top5.map((it, idx) => (
+              <div key={it.strategy || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <strong>{it.strategy}</strong>
+                  <span style={{ color: '#9CA3AF', fontSize: 12 }}>PF {Number.isFinite(it.pf) ? it.pf.toFixed(2) : '∞'} · WR {(it.wr*100).toFixed(1)}% · Exp {it.exp.toFixed(2)}</span>
+                </div>
+                <div style={{ color: '#2563eb' }}>{it.score.toFixed(2)}</div>
+              </div>
+            ))}
           </div>
         </Card>
         <Card title="Win rate">

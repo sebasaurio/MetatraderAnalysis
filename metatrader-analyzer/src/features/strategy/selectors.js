@@ -161,3 +161,61 @@ export function computeStats(trades) {
   }
   return items.sort((a, b) => (b.profitFactor === a.profitFactor ? b.totalNet - a.totalNet : (b.profitFactor - a.profitFactor)))
 }
+
+function assessProfitFactor(pf, TH) {
+  if (!Number.isFinite(pf)) return 'ok'
+  if (pf < TH.profitFactor.critical) return 'critical'
+  if (pf < TH.profitFactor.warning) return 'warning'
+  return 'ok'
+}
+
+function assessWinRate(wr, TH) {
+  const pct = (wr || 0) * 100
+  if (pct < TH.winRatePct.critical) return 'critical'
+  if (pct < TH.winRatePct.warning) return 'warning'
+  return 'ok'
+}
+
+function assessDrawdown(maxDdAbs, strategyTrades, TH) {
+  const base = median(strategyTrades.map(t => Math.abs(Number(t.netProfit || 0))))
+  const dd = Math.abs(Number(maxDdAbs || 0))
+  if (dd >= base * TH.drawdownMultipleOfMedianProfitAbs.critical) return 'critical'
+  if (dd >= base * TH.drawdownMultipleOfMedianProfitAbs.warning) return 'warning'
+  return 'ok'
+}
+
+function levelScore(level) {
+  if (level === 'critical') return 3
+  if (level === 'warning') return 2
+  return 1
+}
+
+export function computeScore(s, strategyTrades, TH, weights) {
+  const wrPct = (s.winRate || 0) * 100
+  const pf = s.profitFactor
+  const ddLevel = assessDrawdown(s.maxDdAbs, strategyTrades, TH)
+  const wrLevel = assessWinRate(s.winRate, TH)
+  const pfLevel = assessProfitFactor(pf, TH)
+  const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
+
+  const medAbs = median(strategyTrades.map(t => Math.abs(Number(t.netProfit || 0)))) || 1
+  const ddMultiple = s.maxDdAbs > 0 ? (s.maxDdAbs / medAbs) : 0
+
+  const pfScore = Number.isFinite(pf) ? Math.min(pf / TH.profitFactor.warning, 3) : 2.5
+  const wrScore = Math.min(wrPct / TH.winRatePct.warning, 3)
+  const recoveryScore = Number.isFinite(s.recoveryFactor) ? Math.min(s.recoveryFactor / 2, 3) : 2
+  const expectancyScore = Math.max(0, s.expectancy) / medAbs
+  const stabilityScore = 1 / (1 + (s.ulcerIndexPct || 0) / 10)
+  const ddPenalty = 1 / (1 + ddMultiple)
+
+  const w = weights || { pf: 0.35, wr: 0.25, recovery: 0.2, expectancy: 0.1, stability: 0.1 }
+  const score = (
+    w.pf * pfScore +
+    w.wr * wrScore +
+    w.recovery * recoveryScore +
+    w.expectancy * expectancyScore +
+    w.stability * stabilityScore
+  ) * ddPenalty
+
+  return { score, ddLevel, wrLevel, pfLevel, maxLevel, ddMultiple }
+}
