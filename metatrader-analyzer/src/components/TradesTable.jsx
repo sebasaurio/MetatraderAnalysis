@@ -8,6 +8,7 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
   const [sortKey, setSortKey] = useState(headers[0] || '')
   const [sortDir, setSortDir] = useState('asc') // 'asc' | 'desc'
   const [showColumns, setShowColumns] = useState(false)
+  const [groupByComment, setGroupByComment] = useState(true)
   const { tradesTableVisibleHeaders, setTradesTableVisibleHeaders } = usePrefsStore()
   const [visibleHeaders, setVisibleHeaders] = useState(() => (tradesTableVisibleHeaders?.length ? tradesTableVisibleHeaders : headers))
 
@@ -31,6 +32,9 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
   }, [visibleHeaders])
 
   const rows = trades
+  const isCommentHeader = (h) => String(h || '').toLowerCase().includes('comment') || String(h || '').toLowerCase().includes('comentario')
+  const stripBrackets = (s) => String(s ?? '').replace(/\[[^\]]*\]/g, '')
+  const normalizeComment = (s) => stripBrackets(s).trim().toLowerCase()
   const normalizeCell = (h, v) => {
     const s = String(v ?? '')
     const lh = String(h || '').toLowerCase()
@@ -63,6 +67,25 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
     }
     return filtered
   }, [rows, headers, rawByTicket, search, sortKey, sortDir])
+
+  const commentCounts = useMemo(() => {
+    const counts = new Map()
+    for (const t of filteredSorted) {
+      const key = normalizeComment(t.comment || '')
+      counts.set(key, (counts.get(key) || 0) + 1)
+    }
+    return counts
+  }, [filteredSorted])
+
+  const displayRows = useMemo(() => {
+    if (!groupByComment) return filteredSorted
+    const firstByKey = new Map()
+    for (const t of filteredSorted) {
+      const key = normalizeComment(t.comment || '')
+      if (!firstByKey.has(key)) firstByKey.set(key, t)
+    }
+    return Array.from(firstByKey.values())
+  }, [filteredSorted, groupByComment])
 
   const toggleHeader = (h) => {
     setVisibleHeaders(prev => {
@@ -125,6 +148,13 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
               placeholder="Ej: ticket, símbolo, comentario"
             />
           </label>
+          <label>
+            Agrupar
+            <select value={groupByComment ? 'comment' : 'none'} onChange={(e) => setGroupByComment(e.target.value === 'comment')}>
+              <option value="comment">Por comentario</option>
+              <option value="none">Sin agrupar</option>
+            </select>
+          </label>
           <label className={sortState ? 'valid-ok' : ''}>
             Ordenar por
             <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
@@ -170,7 +200,7 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
       )}
       <div className="table-wrap">
         <TableVirtuoso
-          data={filteredSorted}
+          data={displayRows}
           style={{ height: '80vh' }}
           components={{
             Table: (props) => <table {...props} className="table" />,
@@ -187,9 +217,15 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
           )}
           itemContent={(index, t) => {
             const raw = rawByTicket[t.ticket] || {}
-            return currentHeaders.map(h => (
-              <td key={h}>{raw[h]}</td>
-            ))
+            return currentHeaders.map(h => {
+              if (groupByComment && isCommentHeader(h)) {
+                const norm = normalizeComment(t.comment || raw[h] || '')
+                const cnt = commentCounts.get(norm) || 1
+                const label = stripBrackets(t.comment || raw[h] || '')
+                return <td key={h}>{`${label} (${cnt})`}</td>
+              }
+              return <td key={h}>{raw[h]}</td>
+            })
           }}
         />
       </div>
