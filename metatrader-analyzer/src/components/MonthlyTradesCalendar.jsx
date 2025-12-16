@@ -73,9 +73,10 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
       style: {
         backgroundColor: bg,
         border: `1px solid ${pnl >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'}`,
-        color: 'var(--text)',
+        color: '#1f2937',
         borderRadius: 8,
         padding: '2px 6px',
+        fontWeight: 'bold',
       }
     }
   }
@@ -101,16 +102,16 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
           <strong>Resumen mensual:</strong>
-          <span style={{ marginLeft: 8 }}>
+          <span style={{ marginLeft: 8, fontWeight: 'bold' }}>
             {format(date, 'LLLL yyyy', { locale: esLocale })} · {monthSummary.count} operaciones · {monthSummary.count > 0 ? ((monthSummary.wins / monthSummary.count) * 100).toFixed(0) : 0}% WR · {monthSummary.pnl >= 0 ? '+' : ''}{fmtCurrency(monthSummary.pnl)}
           </span>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 'bold' }}>
             <span style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: 'rgba(16,185,129,0.4)', border: '1px solid rgba(16,185,129,0.7)' }}></span>
             Positivo
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 'bold' }}>
             <span style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: 'rgba(239,68,68,0.4)', border: '1px solid rgba(239,68,68,0.7)' }}></span>
             Negativo
           </span>

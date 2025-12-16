@@ -37,8 +37,8 @@ export default function WeekSidebar({ weekSummaries = [], onSelectWeek }) {
           }} />
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>Semana {idx + 1}</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>{w.days} días</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>Semana {idx + 1}</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{w.days} días</div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -46,7 +46,7 @@ export default function WeekSidebar({ weekSummaries = [], onSelectWeek }) {
               <span style={{ fontSize: 20, fontWeight: 700, color: w.pnl >= 0 ? 'var(--positive)' : 'var(--negative)', lineHeight: 1 }}>
                 {w.pnl >= 0 ? '+' : ''}{fmtCurrency(w.pnl)}
               </span>
-              <span style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, fontWeight: 600 }}>
                 {w.trades} trades
               </span>
             </div>

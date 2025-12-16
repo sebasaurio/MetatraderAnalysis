@@ -63,8 +63,8 @@ export default function DayDetailModal({
               )}
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', lineHeight: 1.2 }}>{format(detailEvent.start, 'PPP', { locale: esLocale })}</h3>
-              <div style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 8, alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.25rem', lineHeight: 1.2, fontWeight: 800 }}>{format(detailEvent.start, 'PPP', { locale: esLocale })}</h3>
+              <div style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
                  <span>{detailEvent.resource?.count || 0} operaciones</span>
                  <span style={{ width: 4, height: 4, background: 'var(--border)', borderRadius: '50%' }} />
                  <span>{(winRate*100).toFixed(0)}% Win Rate</span>
@@ -73,18 +73,18 @@ export default function DayDetailModal({
           </div>
           
           <div style={{ textAlign: 'right' }}>
-             <div style={{ fontSize: '1.75rem', fontWeight: 700, color: Number(detailEvent.resource?.pnl || 0) >= 0 ? '#10b981' : '#ef4444', lineHeight: 1 }}>
+             <div style={{ fontSize: '1.75rem', fontWeight: 800, color: Number(detailEvent.resource?.pnl || 0) >= 0 ? '#10b981' : '#ef4444', lineHeight: 1 }}>
                 {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{fmtCurrency(Number(detailEvent.resource?.pnl || 0))}
              </div>
              <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
                 <button 
                   className="btn-text small" 
-                  style={{ color: 'var(--muted)', fontSize: 12 }}
+                  style={{ color: 'var(--muted)', fontSize: 12, fontWeight: 600 }}
                   onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds); onClose(); } catch (e) { /* noop */ } } }}
                 >
                   Filtrar tabla
                 </button>
-                <button className="btn-text small" style={{ color: 'var(--muted)', fontSize: 12 }} onClick={onClose}>Cerrar</button>
+                <button className="btn-text small" style={{ color: 'var(--muted)', fontSize: 12, fontWeight: 600 }} onClick={onClose}>Cerrar</button>
              </div>
           </div>
         </div>
@@ -94,24 +94,24 @@ export default function DayDetailModal({
           {/* Key Metrics Row */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 20 }}>
              <div className="metric-card-simple">
-                <div className="label">Profit Factor</div>
-                <div className="value">{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
+                <div className="label" style={{ fontWeight: 700 }}>Profit Factor</div>
+                <div className="value" style={{ fontWeight: 700 }}>{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
              </div>
              <div className="metric-card-simple">
-                <div className="label">Expectativa</div>
-                <div className="value" style={{ color: expectancy >= 0 ? '#065f46' : '#7f1d1d' }}>{fmtCurrency(expectancy)}</div>
+                <div className="label" style={{ fontWeight: 700 }}>Expectativa</div>
+                <div className="value" style={{ color: expectancy >= 0 ? '#065f46' : '#7f1d1d', fontWeight: 700 }}>{fmtCurrency(expectancy)}</div>
              </div>
              <div className="metric-card-simple">
-                <div className="label">Comisiones</div>
-                <div className="value text-muted">{fmtCurrency(totalFees)}</div>
+                <div className="label" style={{ fontWeight: 700 }}>Comisiones</div>
+                <div className="value text-muted" style={{ fontWeight: 700 }}>{fmtCurrency(totalFees)}</div>
              </div>
              <div className="metric-card-simple">
-                <div className="label">Lotes</div>
-                <div className="value text-muted">{(totalLots || 0).toFixed(2)}</div>
+                <div className="label" style={{ fontWeight: 700 }}>Lotes</div>
+                <div className="value text-muted" style={{ fontWeight: 700 }}>{(totalLots || 0).toFixed(2)}</div>
              </div>
              <div className="metric-card-simple">
-                <div className="label">Duración Media</div>
-                <div className="value text-muted">{(avgDurationHours || 0).toFixed(1)}h</div>
+                <div className="label" style={{ fontWeight: 700 }}>Duración Media</div>
+                <div className="value text-muted" style={{ fontWeight: 700 }}>{(avgDurationHours || 0).toFixed(1)}h</div>
              </div>
           </div>
 
@@ -169,14 +169,14 @@ export default function DayDetailModal({
             {/* Top Stats Section */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="panel" style={{ padding: 12, margin: 0, flex: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Estrategias</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Estrategias</div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {topStrategies.map(([s, c]) => (
                         <span
                           key={s}
                           className={`chip ${highlightStrategy === s ? 'chip-active' : ''}`}
                           onClick={() => setHighlightStrategy && setHighlightStrategy(prev => (prev === s ? '' : s))}
-                          style={{ cursor: 'pointer', fontSize: 11, background: highlightStrategy === s ? 'rgba(99,102,241,0.2)' : 'var(--border)', color: highlightStrategy === s ? 'var(--accent)' : 'var(--text)' }}
+                          style={{ cursor: 'pointer', fontSize: 11, fontWeight: 600, background: highlightStrategy === s ? 'rgba(99,102,241,0.2)' : 'var(--border)', color: highlightStrategy === s ? 'var(--accent)' : 'var(--text)' }}
                         >
                           {s} <span style={{ opacity: 0.6, marginLeft: 3 }}>{c}</span>
                         </span>
@@ -184,17 +184,17 @@ export default function DayDetailModal({
                     </div>
                 </div>
                  <div className="panel" style={{ padding: 12, margin: 0, flex: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Mejor / Peor</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Mejor / Peor</div>
                     {bestTrade && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                            <span style={{ color: '#10b981', fontWeight: 600 }}>Mejor</span>
-                            <span>{fmtCurrency(Number(bestTrade.netProfit || 0))}</span>
+                            <span style={{ color: '#10b981', fontWeight: 700 }}>Mejor</span>
+                            <span style={{ fontWeight: 700 }}>{fmtCurrency(Number(bestTrade.netProfit || 0))}</span>
                         </div>
                     )}
                     {worstTrade && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                            <span style={{ color: '#ef4444', fontWeight: 600 }}>Peor</span>
-                            <span>{fmtCurrency(Number(worstTrade.netProfit || 0))}</span>
+                            <span style={{ color: '#ef4444', fontWeight: 700 }}>Peor</span>
+                            <span style={{ fontWeight: 700 }}>{fmtCurrency(Number(worstTrade.netProfit || 0))}</span>
                         </div>
                     )}
                 </div>
@@ -204,7 +204,7 @@ export default function DayDetailModal({
           {/* Trade List */}
           <div className="panel" style={{ padding: 0, margin: 0, overflow: 'hidden', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
             <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)' }}>
-                <div style={{ fontWeight: 600 }}>Operaciones ({items.length})</div>
+                <div style={{ fontWeight: 700 }}>Operaciones ({items.length})</div>
                 <div className="btn-group small" style={{ gap: 0 }}>
                      <button className={`btn small`} onClick={() => setIsCompact(!isCompact)} style={{ background: 'transparent', border: '1px solid var(--border)', borderRadius: 4 }}>
                         {isCompact ? 'Expandir' : 'Compactar'}
@@ -215,30 +215,30 @@ export default function DayDetailModal({
                 <table className="table small" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead style={{ position: 'sticky', top: 0, background: 'var(--panel)', zIndex: 10 }}>
                     <tr>
-                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Símbolo</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Estrategia</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Tipo</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Hora</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>P/L</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Símbolo</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Estrategia</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Tipo</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Hora</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>P/L</th>
                     </tr>
                     </thead>
                     <tbody>
                     {items.slice(0, isCompact ? 10 : items.length).map((t, idx) => (
                         <tr key={t.ticket || idx} className={(highlightStrategy && t.strategy === highlightStrategy) ? 'row-highlight' : ''} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '8px 16px' }}>
-                            <span style={{ fontWeight: 500 }}>{t.symbol}</span>
+                            <span style={{ fontWeight: 700 }}>{t.symbol}</span>
                             <div style={{ fontSize: 10, color: 'var(--muted)' }}>#{t.ticket}</div>
                         </td>
-                        <td style={{ padding: '8px 16px' }}>{t.strategy}</td>
+                        <td style={{ padding: '8px 16px', fontWeight: 600 }}>{t.strategy}</td>
                         <td style={{ padding: '8px 16px' }}>
-                            <span className={`chip small ${t.operationType === 'buy' ? 'chip-blue' : 'chip-red'}`} style={{ padding: '2px 6px', fontSize: 10 }}>
+                            <span className={`chip small ${t.operationType === 'buy' ? 'chip-blue' : 'chip-red'}`} style={{ padding: '2px 6px', fontSize: 10, fontWeight: 700 }}>
                                 {t.operationType === 'buy' ? 'BUY' : 'SELL'}
                             </span>
                         </td>
-                        <td style={{ padding: '8px 16px', textAlign: 'right', fontFamily: 'monospace' }}>
+                        <td style={{ padding: '8px 16px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>
                             {t.closeTime ? format(t.closeTime, 'HH:mm') : '-'}
                         </td>
-                        <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 600, color: Number(t.netProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                        <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 700, color: Number(t.netProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
                             {fmtCurrency(Number(t.netProfit || 0))}
                         </td>
                         </tr>
