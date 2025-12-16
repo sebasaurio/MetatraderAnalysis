@@ -51,19 +51,40 @@ function levelScore(level) {
 export default function StrategyKpiCards({ trades, selectedStrategies = [], onSelectStrategies }) {
   const stats = useMemo(() => computeStats(trades), [trades])
   const set = useMemo(() => new Set(selectedStrategies), [selectedStrategies])
-  const shown = useMemo(() => stats.filter(s => set.size === 0 || set.has(s.strategy)), [stats, set])
+  const shown = stats // Show all strategies (context), filtering only happens via visual dimming
   const TH = useMemo(() => getAlertThresholds(), [])
   const {
     sortBySeverity,
     groupByStatus,
     compactMode,
-    severityTab,
+    severityTabs = ['all'],
     setSortBySeverity,
     setGroupByStatus,
     setCompactMode,
-    setSeverityTab,
+    setSeverityTabs,
   } = usePrefsStore()
   const [collapsed, setCollapsed] = useState(() => new Set())
+
+  function toggleSeverity(tab) {
+    if (tab === 'all') {
+      setSeverityTabs(['all'])
+      return
+    }
+    
+    let newTabs = severityTabs.includes('all') ? [] : [...severityTabs]
+    
+    if (newTabs.includes(tab)) {
+      newTabs = newTabs.filter(t => t !== tab)
+    } else {
+      newTabs.push(tab)
+    }
+    
+    if (newTabs.length === 0) {
+      setSeverityTabs(['all'])
+    } else {
+      setSeverityTabs(newTabs)
+    }
+  }
 
   const sorted = useMemo(() => {
     if (!sortBySeverity) return shown
@@ -78,19 +99,6 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
     })
     return withScore.sort((a, b) => b.score - a.score).map(x => x.s)
   }, [shown, trades, TH, sortBySeverity])
-
-  const filteredByTab = useMemo(() => {
-    if (severityTab === 'all') return sorted
-    return sorted.filter(s => {
-      const wr = (s.winRate || 0)
-      const pf = s.profitFactor
-      const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
-      const wrLevel = assessWinRate(wr, TH)
-      const pfLevel = assessProfitFactor(pf, TH)
-      const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
-      return maxLevel === severityTab
-    })
-  }, [sorted, severityTab, trades, TH])
 
   function sparklinePoints(strategy) {
     const arr = trades.filter(t => (t.strategy || 'Unknown') === strategy)
@@ -154,8 +162,8 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
         {['all','critical','warning','ok'].map(tab => (
           <button
             key={tab}
-            className={`kpi-tab ${severityTab === tab ? 'active' : ''}`}
-            onClick={() => setSeverityTab(tab)}
+            className={`kpi-tab ${severityTabs.includes(tab) ? 'active' : ''}`}
+            onClick={() => toggleSeverity(tab)}
           >
             {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
           </button>
@@ -164,20 +172,29 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
       {!groupByStatus && (
         <div className="kpi-section">
         <div className="cards">
-        {filteredByTab.map(s => {
+        {sorted.map(s => {
           const wr = (s.winRate || 0)
           const pf = (s.profitFactor)
           const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
           const wrLevel = assessWinRate(wr, TH)
           const pfLevel = assessProfitFactor(pf, TH)
+          const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
           const isCollapsed = collapsed.has(s.strategy)
           const isActive = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+          
+          const isSeverityMatch = severityTabs.includes('all') || severityTabs.includes(maxLevel)
+          const isStrategySelected = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+          
+          const isDimmed = !isSeverityMatch || (selectedStrategies.length > 0 && !isStrategySelected)
+          const style = isDimmed ? { opacity: 0.4, filter: 'grayscale(50%)', transition: 'all 0.2s' } : { transition: 'all 0.2s' }
+
           return (
             <Card
               key={s.strategy}
               title={s.strategy}
               active={isActive}
               onClick={(e) => handleCardClick(e, s.strategy)}
+              style={style}
             right={
               <span className="kpi-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 {s.total} trades
@@ -228,7 +245,7 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
       )}
       {groupByStatus && (
         <>
-          {(severityTab === 'all' ? ['critical','warning','ok'] : [severityTab]).map(level => {
+          {['critical','warning','ok'].map(level => {
             const cards = sorted.filter(s => {
               const wr = (s.winRate || 0)
               const pf = s.profitFactor
@@ -252,11 +269,19 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
                     const pfLevel = assessProfitFactor(pf, TH)
                     const isCollapsed = collapsed.has(s.strategy)
                     const isActive = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+                    
+                    const isSeverityMatch = severityTabs.includes('all') || severityTabs.includes(maxLevel)
+                    const isStrategySelected = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+
+                    const isDimmed = !isSeverityMatch || (selectedStrategies.length > 0 && !isStrategySelected)
+                    const style = isDimmed ? { opacity: 0.4, filter: 'grayscale(50%)', transition: 'all 0.2s' } : { transition: 'all 0.2s' }
+
                     return (
                       <Card
                         key={s.strategy}
                         title={s.strategy}
                         active={isActive}
+                        style={style}
                         onClick={(e) => handleCardClick(e, s.strategy)}
                         right={
                           <span className="kpi-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

@@ -108,19 +108,27 @@ function dominantGatingReason(s, trades, TH) {
 export default function Selection() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
   const TH = useMemo(() => getAlertThresholds(), [])
-  const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
-  const stats = useMemo(() => computeStats(filteredTrades), [filteredTrades])
+  
+  // candidateTrades: All trades matching global filters (Date, Symbol), ignoring selection.
+  // Used to populate the table with ALL available strategies.
+  const candidateTrades = useMemo(() => selectFilteredTrades(trades, filters, []), [trades, filters])
+
+  // selectedTrades: Trades matching global filters AND selected strategies.
+  // Used for charts/simulators to show specific analysis of selection.
+  const selectedTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
+
+  const stats = useMemo(() => computeStats(candidateTrades), [candidateTrades])
 
   const byStrategyTrades = useMemo(() => {
     const map = new Map()
-    for (const t of filteredTrades) {
+    for (const t of candidateTrades) {
       const k = t.strategy || 'Unknown'
       const arr = map.get(k) || []
       arr.push(t)
       map.set(k, arr)
     }
     return map
-  }, [filteredTrades])
+  }, [candidateTrades])
 
   const withScores = useMemo(() => stats.map(s => {
     const arr = byStrategyTrades.get(s.strategy) || []
@@ -129,7 +137,7 @@ export default function Selection() {
   }), [stats, byStrategyTrades, TH])
 
   const [sortBy, setSortBy] = useState('score')
-  const [severityTab, setSeverityTab] = useState('all')
+  const [severityTabs, setSeverityTabs] = useState(['all'])
   const [groupByStatus, setGroupByStatus] = useState(false)
   const [detail, setDetail] = useState(null)
   const [showSegmentation, setShowSegmentation] = useState(false)
@@ -143,9 +151,36 @@ export default function Selection() {
   }, [withScores, sortBy])
 
   const filteredByTab = useMemo(() => {
-    if (severityTab === 'all') return sorted
-    return sorted.filter(s => s.maxLevel === severityTab)
-  }, [sorted, severityTab])
+    // If grouped by status, we strictly filter to show only the selected groups
+    if (groupByStatus) {
+      if (severityTabs.includes('all')) return sorted
+      return sorted.filter(s => severityTabs.includes(s.maxLevel))
+    }
+    // If list view (not grouped), we show ALL items to allow context/comparison,
+    // and we will dim the unselected ones in the render.
+    return sorted
+  }, [sorted, severityTabs, groupByStatus])
+
+  function toggleSeverity(tab) {
+    if (tab === 'all') {
+      setSeverityTabs(['all'])
+      return
+    }
+    
+    let newTabs = severityTabs.includes('all') ? [] : [...severityTabs]
+    
+    if (newTabs.includes(tab)) {
+      newTabs = newTabs.filter(t => t !== tab)
+    } else {
+      newTabs.push(tab)
+    }
+    
+    if (newTabs.length === 0) {
+      setSeverityTabs(['all'])
+    } else {
+      setSeverityTabs(newTabs)
+    }
+  }
 
   function toggle(strategy) {
     const set = new Set(selectedStrategies || [])
@@ -174,34 +209,45 @@ export default function Selection() {
           </Table.Row>
         </Table.Header>
         <Table.Body>
-          {rows.map(s => (
-            <Table.Row key={s.strategy} bg={selectedStrategies.includes(s.strategy) ? 'whiteAlpha.100' : undefined} _hover={{ bg: 'whiteAlpha.200' }}>
-              <Table.Cell>
-                 <Checkbox.Root checked={selectedStrategies.includes(s.strategy)} onCheckedChange={()=>toggle(s.strategy)}>
-                   <Checkbox.HiddenInput />
-                   <Checkbox.Control />
-                 </Checkbox.Root>
-              </Table.Cell>
-              <Table.Cell fontWeight="medium">{s.strategy}</Table.Cell>
-              <Table.Cell numeric>{s.score.toFixed(2)}</Table.Cell>
-              <Table.Cell numeric>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</Table.Cell>
-              <Table.Cell numeric>{(s.winRate * 100).toFixed(1)}%</Table.Cell>
-              <Table.Cell numeric color={s.expectancy >= 0 ? 'green.400' : 'red.400'}>{s.expectancy.toFixed(2)}</Table.Cell>
-              <Table.Cell numeric>{Number.isFinite(s.calmarRatio) ? s.calmarRatio.toFixed(2) : '∞'}</Table.Cell>
-              <Table.Cell numeric>{Number.isFinite(s.sharpeLike) ? s.sharpeLike.toFixed(2) : '∞'}</Table.Cell>
-              <Table.Cell numeric>{Number.isFinite(s.sortinoLike) ? s.sortinoLike.toFixed(2) : '∞'}</Table.Cell>
-              <Table.Cell numeric>{(s.ulcerIndexPct || 0).toFixed(2)}%</Table.Cell>
-              <Table.Cell>
-                <HStack gap={1}>
-                  <Badge colorScheme={getBadgeColor(s.maxLevel)}>{s.maxLevel}</Badge>
-                  <TooltipIcon text={dominantGatingReason(s, byStrategyTrades.get(s.strategy) || [], TH)} />
-                </HStack>
-              </Table.Cell>
-              <Table.Cell>
-                <Button size="xs" variant="ghost" onClick={()=>setDetail({ strategy: s.strategy, stats: s })}>Ver</Button>
-              </Table.Cell>
-            </Table.Row>
-          ))}
+          {rows.map(s => {
+            const isSelected = severityTabs.includes('all') || severityTabs.includes(s.maxLevel)
+            const isDimmed = !groupByStatus && !isSelected
+            return (
+              <Table.Row 
+                key={s.strategy} 
+                bg={selectedStrategies.includes(s.strategy) ? 'whiteAlpha.100' : undefined} 
+                _hover={{ bg: 'whiteAlpha.200' }}
+                opacity={isDimmed ? 0.4 : 1}
+                filter={isDimmed ? 'grayscale(50%)' : undefined}
+                transition="all 0.2s"
+              >
+                <Table.Cell>
+                   <Checkbox.Root checked={selectedStrategies.includes(s.strategy)} onCheckedChange={()=>toggle(s.strategy)}>
+                     <Checkbox.HiddenInput />
+                     <Checkbox.Control />
+                   </Checkbox.Root>
+                </Table.Cell>
+                <Table.Cell fontWeight="medium">{s.strategy}</Table.Cell>
+                <Table.Cell numeric>{s.score.toFixed(2)}</Table.Cell>
+                <Table.Cell numeric>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</Table.Cell>
+                <Table.Cell numeric>{(s.winRate * 100).toFixed(1)}%</Table.Cell>
+                <Table.Cell numeric color={s.expectancy >= 0 ? 'green.400' : 'red.400'}>{s.expectancy.toFixed(2)}</Table.Cell>
+                <Table.Cell numeric>{Number.isFinite(s.calmarRatio) ? s.calmarRatio.toFixed(2) : '∞'}</Table.Cell>
+                <Table.Cell numeric>{Number.isFinite(s.sharpeLike) ? s.sharpeLike.toFixed(2) : '∞'}</Table.Cell>
+                <Table.Cell numeric>{Number.isFinite(s.sortinoLike) ? s.sortinoLike.toFixed(2) : '∞'}</Table.Cell>
+                <Table.Cell numeric>{(s.ulcerIndexPct || 0).toFixed(2)}%</Table.Cell>
+                <Table.Cell>
+                  <HStack gap={1}>
+                    <Badge colorScheme={getBadgeColor(s.maxLevel)}>{s.maxLevel}</Badge>
+                    <TooltipIcon text={dominantGatingReason(s, byStrategyTrades.get(s.strategy) || [], TH)} />
+                  </HStack>
+                </Table.Cell>
+                <Table.Cell>
+                  <Button size="xs" variant="ghost" onClick={()=>setDetail({ strategy: s.strategy, stats: s })}>Ver</Button>
+                </Table.Cell>
+              </Table.Row>
+            )
+          })}
         </Table.Body>
       </Table.Root>
     </Box>
@@ -242,9 +288,9 @@ export default function Selection() {
                           <Button
                              key={tab}
                              size="xs"
-                             variant={severityTab === tab ? 'solid' : 'outline'}
-                             colorScheme={severityTab === tab ? 'blue' : 'gray'}
-                             onClick={() => setSeverityTab(tab)}
+                             variant={severityTabs.includes(tab) ? 'solid' : 'outline'}
+                             colorScheme={severityTabs.includes(tab) ? 'blue' : 'gray'}
+                             onClick={() => toggleSeverity(tab)}
                           >
                              {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
                           </Button>
@@ -264,7 +310,7 @@ export default function Selection() {
            
            {groupByStatus && (
             <VStack gap={6} align="stretch">
-              {(severityTab === 'all' ? ['critical','warning','ok'] : [severityTab]).map(level => {
+              {(severityTabs.includes('all') ? ['critical','warning','ok'] : ['critical','warning','ok'].filter(l => severityTabs.includes(l))).map(level => {
                 const rows = sorted.filter(s => s.maxLevel === level)
                 if (!rows.length) return null
                 const titleMap = { critical: 'Críticas', warning: 'Advertencias', ok: 'OK' }
@@ -283,7 +329,7 @@ export default function Selection() {
            </Text>
         </Card>
 
-        <LiveOpsSimulator trades={filteredTrades} selectedStrategies={selectedStrategies} />
+        <LiveOpsSimulator trades={selectedTrades} selectedStrategies={selectedStrategies} />
         
         <Card title="Segmentación">
           <Flex align="center" mb={4}>
@@ -294,12 +340,12 @@ export default function Selection() {
              </Checkbox.Root>
           </Flex>
           {showSegmentation && (
-            <WeekHourPerformance trades={filteredTrades} selectedStrategies={selectedStrategies} />
+            <WeekHourPerformance trades={selectedTrades} selectedStrategies={selectedStrategies} />
           )}
         </Card>
 
         <Card title="Segmentación por Régimen">
-          <RegimeSegmentation trades={filteredTrades} selectedStrategies={selectedStrategies} />
+          <RegimeSegmentation trades={selectedTrades} selectedStrategies={selectedStrategies} />
         </Card>
       </VStack>
 

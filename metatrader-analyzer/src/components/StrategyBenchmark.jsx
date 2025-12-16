@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { computeStats } from '../features/strategy/selectors'
 import { getAlertThresholds } from '../shared/config/alerts'
+import { usePrefsStore } from '../store/usePrefsStore'
 
 function tagClass(level) {
   if (level === 'critical') return 'tag tag-critical'
@@ -48,9 +49,30 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
   const TH = useMemo(() => getAlertThresholds(), [])
   const stats = useMemo(() => computeStats(trades), [trades])
   const set = useMemo(() => new Set(selectedStrategies), [selectedStrategies])
-  const shown = useMemo(() => stats.filter(s => set.size === 0 || set.has(s.strategy)), [stats, set])
+  const shown = stats // Show all strategies for context
   const [sortBySeverity, setSortBySeverity] = useState(true)
-  const [severityTab, setSeverityTab] = useState('all') // all | critical | warning | ok
+  const { severityTabs, setSeverityTabs } = usePrefsStore()
+
+  function toggleSeverity(tab) {
+    if (tab === 'all') {
+      setSeverityTabs(['all'])
+      return
+    }
+    
+    let newTabs = severityTabs.includes('all') ? [] : [...severityTabs]
+    
+    if (newTabs.includes(tab)) {
+      newTabs = newTabs.filter(t => t !== tab)
+    } else {
+      newTabs.push(tab)
+    }
+    
+    if (newTabs.length === 0) {
+      setSeverityTabs(['all'])
+    } else {
+      setSeverityTabs(newTabs)
+    }
+  }
 
   const withLevels = useMemo(() => shown.map(s => {
     const wr = (s.winRate || 0)
@@ -63,11 +85,9 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
     return { ...s, ddLevel, wrLevel, pfLevel, maxLevel, score }
   }), [shown, trades, TH])
 
-  const filtered = useMemo(() => {
-    const base = sortBySeverity ? [...withLevels].sort((a,b)=>b.score - a.score) : withLevels
-    if (severityTab === 'all') return base
-    return base.filter(s => s.maxLevel === severityTab)
-  }, [withLevels, sortBySeverity, severityTab])
+  const sortedList = useMemo(() => {
+    return sortBySeverity ? [...withLevels].sort((a,b)=>b.score - a.score) : withLevels
+  }, [withLevels, sortBySeverity])
 
   return (
     <section className="panel">
@@ -78,8 +98,8 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
           {['all','critical','warning','ok'].map(tab => (
             <button
               key={tab}
-              className={`kpi-tab ${severityTab === tab ? 'active' : ''}`}
-              onClick={() => setSeverityTab(tab)}
+              className={`kpi-tab ${severityTabs.includes(tab) ? 'active' : ''}`}
+              onClick={() => toggleSeverity(tab)}
             >
               {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
             </button>
@@ -102,8 +122,15 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
             </tr>
           </thead>
           <tbody>
-            {filtered.map(s => (
-              <tr key={s.strategy}>
+            {sortedList.map(s => {
+               const isSeverityMatch = severityTabs.includes('all') || severityTabs.includes(s.maxLevel)
+               const isStrategySelected = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
+
+               const isDimmed = !isSeverityMatch || (selectedStrategies.length > 0 && !isStrategySelected)
+               const style = isDimmed ? { opacity: 0.4, filter: 'grayscale(50%)', transition: 'all 0.2s' } : { transition: 'all 0.2s' }
+               
+               return (
+              <tr key={s.strategy} style={style}>
                 <td>{s.strategy}</td>
                 <td>
                   <span className={`chip ${tagClass(s.pfLevel)}`}>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</span>
@@ -121,7 +148,7 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
                   <span className={`tag ${s.maxLevel === 'critical' ? 'tag-critical' : s.maxLevel === 'warning' ? 'tag-warning' : 'tag-ok'}`}>{s.maxLevel}</span>
                 </td>
               </tr>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>

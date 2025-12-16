@@ -1,6 +1,6 @@
 import { Box, Heading, Text } from '@chakra-ui/react'
 
-export default function Card({ title, children, right, id, className, onClick, active }) {
+export default function Card({ title, children, right, id, className, onClick, active, ...props }) {
   return (
     <Box
       id={id}
@@ -15,6 +15,7 @@ export default function Card({ title, children, right, id, className, onClick, a
       cursor={onClick ? 'pointer' : 'default'}
       _hover={onClick ? { borderColor: 'blue.500' } : undefined}
       transition="all 0.2s"
+      {...props}
     >
       {(title || right) && (
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>

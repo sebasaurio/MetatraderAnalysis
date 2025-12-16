@@ -46,6 +46,7 @@ export default function ChartRoute() {
   } = useStore()
 
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
+  const allStrategiesTrades = useMemo(() => selectFilteredTrades(trades, filters, []), [trades, filters])
 
   if (!cfg) {
     return (
@@ -66,7 +67,7 @@ export default function ChartRoute() {
       </Flex>
 
       <StrategyKpiCards
-        trades={filteredTrades}
+        trades={allStrategiesTrades}
         selectedStrategies={selectedStrategies}
         onSelectStrategies={setSelectedStrategies}
       />
@@ -77,14 +78,14 @@ export default function ChartRoute() {
       <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6} mt={6}>
         <Card title="Reporte por Estrategia">
           <StrategyReport
-            trades={filteredTrades}
+            trades={allStrategiesTrades}
             selected={selectedStrategies}
             onSelectStrategies={setSelectedStrategies}
           />
         </Card>
 
         <Card title={title}>
-          <Comp trades={filteredTrades} selectedStrategies={selectedStrategies} />
+          <Comp trades={section === 'benchmark' ? allStrategiesTrades : filteredTrades} selectedStrategies={selectedStrategies} />
         </Card>
       </SimpleGrid>
     </Box>
