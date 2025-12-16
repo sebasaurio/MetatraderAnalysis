@@ -125,6 +125,22 @@ export function computeStats(trades) {
     const recoveryFactor = maxDdAbs > 0 ? (totalNet / maxDdAbs) : Infinity
     const uiPct = ulcerIndexPct(ordered)
 
+    // Stagnation calculation
+    let peakEquity = 0
+    let currentEquity = 0
+    let peakTime = ordered.length > 0 ? (ordered[0].openTime?.getTime() || 0) : 0
+    const lastTime = ordered.length > 0 ? (ordered[ordered.length - 1].closeTime?.getTime() || ordered[ordered.length - 1].openTime?.getTime() || 0) : 0
+
+    for (const t of ordered) {
+        currentEquity += (t.netProfit || 0)
+        if (currentEquity >= peakEquity) {
+            peakEquity = currentEquity
+            peakTime = t.closeTime?.getTime() || t.openTime?.getTime() || 0
+        }
+    }
+    
+    const daysSinceHigh = (lastTime && peakTime) ? (lastTime - peakTime) / (1000 * 3600 * 24) : 0
+
     const sharpeLike = stdDevProfit > 0 ? (expectancy / stdDevProfit) : Infinity
     const sortinoLike = downsideStd > 0 ? (expectancy / Math.abs(downsideStd)) : Infinity
     const calmarRatio = recoveryFactor // alias de recuperación (retorno acumulado / max drawdown)
@@ -157,6 +173,7 @@ export function computeStats(trades) {
       sharpeLike,
       sortinoLike,
       calmarRatio,
+      daysSinceHigh,
     })
   }
   return items.sort((a, b) => (b.profitFactor === a.profitFactor ? b.totalNet - a.totalNet : (b.profitFactor - a.profitFactor)))

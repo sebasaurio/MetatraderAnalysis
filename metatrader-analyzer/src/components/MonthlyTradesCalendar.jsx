@@ -9,6 +9,7 @@ import Toolbar from './calendar/Toolbar'
 import WeekSidebar from './calendar/WeekSidebar'
 import DayDetailModal from './calendar/DayDetailModal'
 import WeekDetailModal from './calendar/WeekDetailModal'
+import YearlyHeatmap from './calendar/YearlyHeatmap'
 import { buildDailyEvents, buildWeekSummaries, fmtCurrency } from './calendar/utils'
 
 const locales = { es: esLocale }
@@ -99,6 +100,7 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
   return (
     <section className="panel">
       <h2>Calendario mensual de Trades</h2>
+      <YearlyHeatmap trades={trades} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
           <strong>Resumen mensual:</strong>

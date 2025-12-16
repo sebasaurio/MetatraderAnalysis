@@ -26,3 +26,19 @@ export function selectFilteredTrades(trades = [], filters = {}, selectedStrategi
   const set = new Set(selectedStrategies)
   return byInputs.filter(t => set.has(t.strategy))
 }
+
+export function applyWeights(trades = [], weights = {}) {
+  if (!weights || Object.keys(weights).length === 0) return trades
+  return trades.map(t => {
+    const w = weights[t.strategy]
+    if (w === undefined || w === 1) return t
+    return {
+      ...t,
+      netProfit: (t.netProfit || 0) * w,
+      profit: (t.profit || 0) * w,
+      swap: (t.swap || 0) * w,
+      commission: (t.commission || 0) * w,
+      lots: (t.lots || 0) * w,
+    }
+  })
+}

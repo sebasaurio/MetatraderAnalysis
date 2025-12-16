@@ -5,6 +5,7 @@ import TooltipIcon from './ui/TooltipIcon'
 import { getAlertThresholds } from '../shared/config/alerts'
 import { FiChevronDown, FiChevronRight } from 'react-icons/fi'
 import { usePrefsStore } from '../store/usePrefsStore'
+import { useStore } from '../store/useStore'
 
 function tagClass(level) {
   if (level === 'critical') return 'tag tag-critical'
@@ -42,6 +43,12 @@ function assessDrawdown(maxDdAbs, trades, TH) {
   return 'ok'
 }
 
+function assessStagnation(days, TH) {
+  if (days > TH.stagnationDays.critical) return 'critical'
+  if (days > TH.stagnationDays.warning) return 'warning'
+  return 'ok'
+}
+
 function levelScore(level) {
   if (level === 'critical') return 3
   if (level === 'warning') return 2
@@ -63,6 +70,7 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
     setCompactMode,
     setSeverityTabs,
   } = usePrefsStore()
+  const { strategyWeights, setStrategyWeight } = useStore()
   const [collapsed, setCollapsed] = useState(() => new Set())
 
   function toggleSeverity(tab) {
@@ -94,7 +102,8 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
       const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
       const wrLevel = assessWinRate(wr, TH)
       const pfLevel = assessProfitFactor(pf, TH)
-      const score = Math.max(levelScore(ddLevel), levelScore(wrLevel), levelScore(pfLevel))
+      const stgLevel = assessStagnation(s.daysSinceHigh || 0, TH)
+      const score = Math.max(levelScore(ddLevel), levelScore(wrLevel), levelScore(pfLevel), levelScore(stgLevel))
       return { s, score }
     })
     return withScore.sort((a, b) => b.score - a.score).map(x => x.s)
@@ -178,8 +187,9 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
           const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
           const wrLevel = assessWinRate(wr, TH)
           const pfLevel = assessProfitFactor(pf, TH)
-          const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
-          const isCollapsed = collapsed.has(s.strategy)
+                    const stgLevel = assessStagnation(s.daysSinceHigh || 0, TH)
+                    const maxLevel = [ddLevel, wrLevel, pfLevel, stgLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
+                    const isCollapsed = collapsed.has(s.strategy)
           const isActive = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
           
           const isSeverityMatch = severityTabs.includes('all') || severityTabs.includes(maxLevel)
@@ -187,6 +197,8 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
           
           const isDimmed = !isSeverityMatch || (selectedStrategies.length > 0 && !isStrategySelected)
           const style = isDimmed ? { opacity: 0.4, filter: 'grayscale(50%)', transition: 'all 0.2s' } : { transition: 'all 0.2s' }
+
+          const weight = strategyWeights[s.strategy] ?? 1.0
 
           return (
             <Card
@@ -197,6 +209,29 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
               style={style}
             right={
               <span className="kpi-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>x</span>
+                    <input 
+                        type="number" 
+                        step="0.1" 
+                        min="0" 
+                        max="10"
+                        value={weight} 
+                        onChange={(e) => {
+                            const val = parseFloat(e.target.value)
+                            if (!Number.isNaN(val)) setStrategyWeight(s.strategy, val)
+                        }}
+                        style={{ 
+                            width: '50px', 
+                            background: '#1f2937', 
+                            border: '1px solid #374151', 
+                            borderRadius: '4px', 
+                            color: '#f3f4f6', 
+                            padding: '0 4px',
+                            fontSize: '0.85rem'
+                        }}
+                    />
+                </div>
                 {s.total} trades
                 <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleCollapse(s.strategy) }} aria-label={isCollapsed ? 'Expandir' : 'Ocultar'}>
                   {isCollapsed ? <FiChevronRight /> : <FiChevronDown />}
@@ -234,6 +269,10 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
                     <div className="metric-label">Max drawdown <TooltipIcon text="Caída máxima desde el pico de equity acumulado." /></div>
                     <div className="metric-value"><span className={s.maxDdAbs > 0 ? 'neg' : 'pos'}>{(s.maxDdAbs || 0).toFixed(2)}</span> <span className={tagClass(ddLevel)}>{ddLevel}</span></div>
                   </div>
+                  <div className="kpi-item">
+                    <div className="metric-label">Stagnation <TooltipIcon text="Días desde el último máximo de equity." /></div>
+                    <div className="metric-value"><span>{Math.floor(s.daysSinceHigh||0)} d</span> <span className={tagClass(stgLevel)}>{stgLevel}</span></div>
+                  </div>
                 </div>
               )
             )}
@@ -267,14 +306,16 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
                     const ddLevel = assessDrawdown(s.maxDdAbs, trades.filter(t => (t.strategy || 'Unknown') === s.strategy), TH)
                     const wrLevel = assessWinRate(wr, TH)
                     const pfLevel = assessProfitFactor(pf, TH)
+                    const stgLevel = assessStagnation(s.daysSinceHigh || 0, TH)
                     const isCollapsed = collapsed.has(s.strategy)
                     const isActive = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
                     
-                    const isSeverityMatch = severityTabs.includes('all') || severityTabs.includes(maxLevel)
+                    const isSeverityMatch = severityTabs.includes('all') || severityTabs.includes(level)
                     const isStrategySelected = selectedStrategies.length > 0 && selectedStrategies.includes(s.strategy)
 
                     const isDimmed = !isSeverityMatch || (selectedStrategies.length > 0 && !isStrategySelected)
                     const style = isDimmed ? { opacity: 0.4, filter: 'grayscale(50%)', transition: 'all 0.2s' } : { transition: 'all 0.2s' }
+                    const weight = strategyWeights[s.strategy] ?? 1.0
 
                     return (
                       <Card
@@ -285,6 +326,29 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
                         onClick={(e) => handleCardClick(e, s.strategy)}
                         right={
                           <span className="kpi-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>x</span>
+                                <input 
+                                    type="number" 
+                                    step="0.1" 
+                                    min="0" 
+                                    max="10"
+                                    value={weight} 
+                                    onChange={(e) => {
+                                        const val = parseFloat(e.target.value)
+                                        if (!Number.isNaN(val)) setStrategyWeight(s.strategy, val)
+                                    }}
+                                    style={{ 
+                                        width: '50px', 
+                                        background: '#1f2937', 
+                                        border: '1px solid #374151', 
+                                        borderRadius: '4px', 
+                                        color: '#f3f4f6', 
+                                        padding: '0 4px',
+                                        fontSize: '0.85rem'
+                                    }}
+                                />
+                            </div>
                             {s.total} trades
                             <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleCollapse(s.strategy) }} aria-label={isCollapsed ? 'Expandir' : 'Ocultar'}>
                               {isCollapsed ? <FiChevronRight /> : <FiChevronDown />}
@@ -321,6 +385,10 @@ export default function StrategyKpiCards({ trades, selectedStrategies = [], onSe
                               <div className="kpi-item">
                                 <div className="metric-label">Max drawdown <TooltipIcon text="Caída máxima desde el pico de equity acumulado." /></div>
                                 <div className="metric-value"><span className={s.maxDdAbs > 0 ? 'neg' : 'pos'}>{(s.maxDdAbs || 0).toFixed(2)}</span> <span className={tagClass(ddLevel)}>{ddLevel}</span></div>
+                              </div>
+                              <div className="kpi-item">
+                                <div className="metric-label">Stagnation <TooltipIcon text="Días desde el último máximo de equity." /></div>
+                                <div className="metric-value"><span>{Math.floor(s.daysSinceHigh||0)} d</span> <span className={tagClass(stgLevel)}>{stgLevel}</span></div>
                               </div>
                             </div>
                           )

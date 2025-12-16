@@ -9,6 +9,7 @@ export const useStore = create(persist((set) => ({
   rawByTicket: {},
   filters: initialFilters,
   selectedStrategies: [],
+  strategyWeights: {}, // map strategy -> multiplier
   error: '',
 
   setTrades: (trades) => set({ trades }),
@@ -16,10 +17,11 @@ export const useStore = create(persist((set) => ({
   setRawByTicket: (rawByTicket) => set({ rawByTicket }),
   setFilters: (filters) => set({ filters }),
   setSelectedStrategies: (selectedStrategies) => set({ selectedStrategies }),
+  setStrategyWeight: (strategy, weight) => set((state) => ({ strategyWeights: { ...state.strategyWeights, [strategy]: weight } })),
   setError: (error) => set({ error }),
   resetSelections: () => set({ selectedStrategies: [] }),
-  resetAll: () => set({ trades: [], headers: [], rawByTicket: {}, filters: initialFilters, selectedStrategies: [], error: '' }),
+  resetAll: () => set({ trades: [], headers: [], rawByTicket: {}, filters: initialFilters, selectedStrategies: [], strategyWeights: {}, error: '' }),
 }), {
   name: 'metatrader-analyzer-store',
-  partialize: (state) => ({ filters: state.filters, selectedStrategies: state.selectedStrategies })
+  partialize: (state) => ({ filters: state.filters, selectedStrategies: state.selectedStrategies, strategyWeights: state.strategyWeights })
 }))

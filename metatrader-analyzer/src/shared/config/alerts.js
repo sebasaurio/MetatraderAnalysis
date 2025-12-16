@@ -4,6 +4,8 @@ export const DEFAULT_ALERT_THRESHOLDS = {
   winRatePct: { warning: 50, critical: 40 },
   // Multiplicadores respecto a la mediana de beneficio absoluto por trade
   drawdownMultipleOfMedianProfitAbs: { warning: 10, critical: 20 },
+  // Días desde el último máximo de equity (Estancamiento)
+  stagnationDays: { warning: 100, critical: 200 },
 }
 
 export function getAlertThresholds() {
