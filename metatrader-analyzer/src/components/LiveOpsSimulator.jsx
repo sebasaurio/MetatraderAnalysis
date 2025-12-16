@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react'
+import { 
+  Box, Flex, Text, Table, Badge, Input, Checkbox, 
+  HStack, VStack, SimpleGrid
+} from '@chakra-ui/react'
 import TooltipIcon from './ui/TooltipIcon'
+import Card from './ui/Card'
 
 function toDateKey(d) {
   if (!d) return 'Unknown'
@@ -154,69 +159,101 @@ export default function LiveOpsSimulator({ trades = [], selectedStrategies = [] 
   }, [ordered, selectedStrategies, lossStreak, pauseTrades, applyGlobal])
 
   return (
-    <section className="panel">
-      <h2>Simulación Operativa (no backtest)</h2>
-      <div className="actions" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <label>Daily DD límite <input type="number" value={dailyLimit} onChange={(e)=>setDailyLimit(Number(e.target.value))} style={{ width: 100 }} /></label>
-        <label>Weekly DD límite <input type="number" value={weeklyLimit} onChange={(e)=>setWeeklyLimit(Number(e.target.value))} style={{ width: 100 }} /></label>
-        <label>Racha pérdidas <input type="number" value={lossStreak} onChange={(e)=>setLossStreak(Number(e.target.value))} style={{ width: 60 }} /></label>
-        <label>Pausar trades <input type="number" value={pauseTrades} onChange={(e)=>setPauseTrades(Number(e.target.value))} style={{ width: 60 }} /></label>
-        <label><input type="checkbox" checked={applyGlobal} onChange={(e)=>setApplyGlobal(e.target.checked)} /> Aplicar global (todas las estrategias)</label>
-        <label>Sostenidos umbral <input type="number" value={sustainedThreshold} onChange={(e)=>setSustainedThreshold(Number(e.target.value))} style={{ width: 60 }} /></label>
-      </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Escenario</th>
-              <th>PNL original</th>
-              <th>PNL simulado</th>
-              <th>Triggers</th>
-              <th>Sostenidos máx.</th>
-              <th>Δ PNL</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Daily stop</td>
-              <td>{originalPnL.toFixed(2)}</td>
-              <td>{dailySim.simPnL.toFixed(2)}</td>
-              <td>{dailySim.triggers}</td>
-              <td>
-                {dailySim.maxConsec}
-                {dailySim.maxConsec >= sustainedThreshold && (
-                  <span className="tag tag-critical" style={{ marginLeft: 6 }}>alerta</span>
-                )}
-                <TooltipIcon text="Máximo de días consecutivos con stop diario por DD." />
-              </td>
-              <td className={(dailySim.simPnL - originalPnL) >= 0 ? 'pos':'neg'}>{(dailySim.simPnL - originalPnL).toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td>Weekly stop</td>
-              <td>{originalPnL.toFixed(2)}</td>
-              <td>{weeklySim.simPnL.toFixed(2)}</td>
-              <td>{weeklySim.triggers}</td>
-              <td>
-                {weeklySim.maxConsec}
-                {weeklySim.maxConsec >= sustainedThreshold && (
-                  <span className="tag tag-warning" style={{ marginLeft: 6 }}>alerta</span>
-                )}
-                <TooltipIcon text="Máximo de semanas consecutivas con stop semanal por DD." />
-              </td>
-              <td className={(weeklySim.simPnL - originalPnL) >= 0 ? 'pos':'neg'}>{(weeklySim.simPnL - originalPnL).toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td>Pausa por racha pérdidas</td>
-              <td>{originalPnL.toFixed(2)}</td>
-              <td>{streakSim.simPnL.toFixed(2)}</td>
-              <td>{streakSim.triggers}</td>
-              <td>-</td>
-              <td className={(streakSim.simPnL - originalPnL) >= 0 ? 'pos':'neg'}>{(streakSim.simPnL - originalPnL).toFixed(2)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="hint">Esto aplica sobre los trades ejecutados; no re-optimiza ni cambia la estrategia, sólo estima el impacto de stops y pausas operativas.</p>
-    </section>
+    <Card title="Simulación Operativa (no backtest)">
+       <Flex gap={4} wrap="wrap" align="center" mb={6}>
+          <HStack gap={2}>
+             <Text fontSize="sm" color="gray.400">Daily DD:</Text>
+             <Input size="sm" width="80px" type="number" value={dailyLimit} onChange={(e)=>setDailyLimit(Number(e.target.value))} borderColor="gray.700" />
+          </HStack>
+          <HStack gap={2}>
+             <Text fontSize="sm" color="gray.400">Weekly DD:</Text>
+             <Input size="sm" width="80px" type="number" value={weeklyLimit} onChange={(e)=>setWeeklyLimit(Number(e.target.value))} borderColor="gray.700" />
+          </HStack>
+          <HStack gap={2}>
+             <Text fontSize="sm" color="gray.400">Racha:</Text>
+             <Input size="sm" width="60px" type="number" value={lossStreak} onChange={(e)=>setLossStreak(Number(e.target.value))} borderColor="gray.700" />
+          </HStack>
+          <HStack gap={2}>
+             <Text fontSize="sm" color="gray.400">Pausar:</Text>
+             <Input size="sm" width="60px" type="number" value={pauseTrades} onChange={(e)=>setPauseTrades(Number(e.target.value))} borderColor="gray.700" />
+          </HStack>
+          <HStack gap={2}>
+             <Text fontSize="sm" color="gray.400">Sostenidos:</Text>
+             <Input size="sm" width="60px" type="number" value={sustainedThreshold} onChange={(e)=>setSustainedThreshold(Number(e.target.value))} borderColor="gray.700" />
+          </HStack>
+          
+          <Checkbox.Root checked={applyGlobal} onCheckedChange={(e)=>setApplyGlobal(e.checked === true)}>
+             <Checkbox.HiddenInput />
+             <Checkbox.Control />
+             <Checkbox.Label fontSize="sm" color="gray.300">Aplicar global</Checkbox.Label>
+          </Checkbox.Root>
+       </Flex>
+
+       <Box overflowX="auto">
+          <Table.Root size="sm" variant="outline" interactive>
+             <Table.Header>
+                <Table.Row bg="gray.900">
+                   <Table.ColumnHeader color="gray.400">Escenario</Table.ColumnHeader>
+                   <Table.ColumnHeader color="gray.400" numeric>PNL original</Table.ColumnHeader>
+                   <Table.ColumnHeader color="gray.400" numeric>PNL simulado</Table.ColumnHeader>
+                   <Table.ColumnHeader color="gray.400" numeric>Triggers</Table.ColumnHeader>
+                   <Table.ColumnHeader color="gray.400" numeric>Sostenidos máx.</Table.ColumnHeader>
+                   <Table.ColumnHeader color="gray.400" numeric>Δ PNL</Table.ColumnHeader>
+                </Table.Row>
+             </Table.Header>
+             <Table.Body>
+                <Table.Row _hover={{ bg: 'whiteAlpha.100' }}>
+                   <Table.Cell>Daily stop</Table.Cell>
+                   <Table.Cell numeric>{originalPnL.toFixed(2)}</Table.Cell>
+                   <Table.Cell numeric>{dailySim.simPnL.toFixed(2)}</Table.Cell>
+                   <Table.Cell numeric>{dailySim.triggers}</Table.Cell>
+                   <Table.Cell numeric>
+                      <HStack justify="flex-end" gap={2}>
+                         <Text>{dailySim.maxConsec}</Text>
+                         {dailySim.maxConsec >= sustainedThreshold && (
+                            <Badge colorScheme="red">alerta</Badge>
+                         )}
+                         <TooltipIcon text="Máximo de días consecutivos con stop diario por DD." />
+                      </HStack>
+                   </Table.Cell>
+                   <Table.Cell numeric color={(dailySim.simPnL - originalPnL) >= 0 ? 'green.400' : 'red.400'}>
+                      {(dailySim.simPnL - originalPnL).toFixed(2)}
+                   </Table.Cell>
+                </Table.Row>
+                <Table.Row _hover={{ bg: 'whiteAlpha.100' }}>
+                   <Table.Cell>Weekly stop</Table.Cell>
+                   <Table.Cell numeric>{originalPnL.toFixed(2)}</Table.Cell>
+                   <Table.Cell numeric>{weeklySim.simPnL.toFixed(2)}</Table.Cell>
+                   <Table.Cell numeric>{weeklySim.triggers}</Table.Cell>
+                   <Table.Cell numeric>
+                      <HStack justify="flex-end" gap={2}>
+                         <Text>{weeklySim.maxConsec}</Text>
+                         {weeklySim.maxConsec >= sustainedThreshold && (
+                            <Badge colorScheme="yellow">alerta</Badge>
+                         )}
+                         <TooltipIcon text="Máximo de semanas consecutivas con stop semanal por DD." />
+                      </HStack>
+                   </Table.Cell>
+                   <Table.Cell numeric color={(weeklySim.simPnL - originalPnL) >= 0 ? 'green.400' : 'red.400'}>
+                      {(weeklySim.simPnL - originalPnL).toFixed(2)}
+                   </Table.Cell>
+                </Table.Row>
+                <Table.Row _hover={{ bg: 'whiteAlpha.100' }}>
+                   <Table.Cell>Pausa por racha pérdidas</Table.Cell>
+                   <Table.Cell numeric>{originalPnL.toFixed(2)}</Table.Cell>
+                   <Table.Cell numeric>{streakSim.simPnL.toFixed(2)}</Table.Cell>
+                   <Table.Cell numeric>{streakSim.triggers}</Table.Cell>
+                   <Table.Cell numeric>-</Table.Cell>
+                   <Table.Cell numeric color={(streakSim.simPnL - originalPnL) >= 0 ? 'green.400' : 'red.400'}>
+                      {(streakSim.simPnL - originalPnL).toFixed(2)}
+                   </Table.Cell>
+                </Table.Row>
+             </Table.Body>
+          </Table.Root>
+       </Box>
+       <Text fontSize="xs" color="gray.500" mt={4}>
+          Esto aplica sobre los trades ejecutados; no re-optimiza ni cambia la estrategia, sólo estima el impacto de stops y pausas operativas.
+       </Text>
+    </Card>
   )
 }

@@ -1,4 +1,8 @@
 import React, { useMemo, useState } from 'react'
+import {
+  Box, Flex, Heading, Text, Table, Badge, Button,
+  HStack, VStack, NativeSelect, Checkbox, IconButton
+} from '@chakra-ui/react'
 import { useStore } from '../store/useStore'
 import { computeStats } from '../features/strategy/selectors'
 import { selectFilteredTrades } from '../features/trades/selectors'
@@ -10,6 +14,7 @@ import RegimeSegmentation from '../components/RegimeSegmentation'
 import StrategyGatingDetails from '../components/StrategyGatingDetails'
 import LiveOpsSimulator from '../components/LiveOpsSimulator'
 import WeekHourPerformance from '../components/charts/WeekHourPerformance'
+import Card from '../components/ui/Card'
 
 function median(arr) {
   const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y)
@@ -76,10 +81,10 @@ function computeScore(s, strategyTrades, TH) {
   return { score, ddLevel, wrLevel, pfLevel, maxLevel }
 }
 
-function tagClass(level) {
-  if (level === 'critical') return 'tag tag-critical'
-  if (level === 'warning') return 'tag tag-warning'
-  return 'tag tag-ok'
+function getBadgeColor(level) {
+  if (level === 'critical') return 'red'
+  if (level === 'warning') return 'yellow'
+  return 'green'
 }
 
 function dominantGatingReason(s, trades, TH) {
@@ -99,8 +104,6 @@ function dominantGatingReason(s, trades, TH) {
   candidates.sort((a,b)=> levelOrder[b.level] - levelOrder[a.level])
   return candidates[0]?.text || 'OK'
 }
-
-import { Box, Flex, Heading } from '@chakra-ui/react'
 
 export default function Selection() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -125,10 +128,10 @@ export default function Selection() {
     return { ...s, ...extra }
   }), [stats, byStrategyTrades, TH])
 
-  const [sortBy, setSortBy] = useState('score') // score | pf | wr | exp
-  const [severityTab, setSeverityTab] = useState('all') // all | critical | warning | ok
+  const [sortBy, setSortBy] = useState('score')
+  const [severityTab, setSeverityTab] = useState('all')
   const [groupByStatus, setGroupByStatus] = useState(false)
-  const [detail, setDetail] = useState(null) // { strategy, stats }
+  const [detail, setDetail] = useState(null)
   const [showSegmentation, setShowSegmentation] = useState(false)
 
   const sorted = useMemo(() => {
@@ -151,157 +154,155 @@ export default function Selection() {
     setSelectedStrategies(Array.from(set))
   }
 
+  const renderTable = (rows) => (
+    <Box overflowX="auto">
+      <Table.Root size="sm" variant="outline" interactive>
+        <Table.Header>
+          <Table.Row bg="gray.900">
+            <Table.ColumnHeader color="gray.400">Sel</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400">Estrategia</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Score</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>PF</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>WR</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Expectancy</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Calmar</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Sharpe</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Sortino</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Ulcer Index</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400">Severidad</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400">Detalle</Table.ColumnHeader>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
+          {rows.map(s => (
+            <Table.Row key={s.strategy} bg={selectedStrategies.includes(s.strategy) ? 'whiteAlpha.100' : undefined} _hover={{ bg: 'whiteAlpha.200' }}>
+              <Table.Cell>
+                 <Checkbox.Root checked={selectedStrategies.includes(s.strategy)} onCheckedChange={()=>toggle(s.strategy)}>
+                   <Checkbox.HiddenInput />
+                   <Checkbox.Control />
+                 </Checkbox.Root>
+              </Table.Cell>
+              <Table.Cell fontWeight="medium">{s.strategy}</Table.Cell>
+              <Table.Cell numeric>{s.score.toFixed(2)}</Table.Cell>
+              <Table.Cell numeric>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</Table.Cell>
+              <Table.Cell numeric>{(s.winRate * 100).toFixed(1)}%</Table.Cell>
+              <Table.Cell numeric color={s.expectancy >= 0 ? 'green.400' : 'red.400'}>{s.expectancy.toFixed(2)}</Table.Cell>
+              <Table.Cell numeric>{Number.isFinite(s.calmarRatio) ? s.calmarRatio.toFixed(2) : '∞'}</Table.Cell>
+              <Table.Cell numeric>{Number.isFinite(s.sharpeLike) ? s.sharpeLike.toFixed(2) : '∞'}</Table.Cell>
+              <Table.Cell numeric>{Number.isFinite(s.sortinoLike) ? s.sortinoLike.toFixed(2) : '∞'}</Table.Cell>
+              <Table.Cell numeric>{(s.ulcerIndexPct || 0).toFixed(2)}%</Table.Cell>
+              <Table.Cell>
+                <HStack gap={1}>
+                  <Badge colorScheme={getBadgeColor(s.maxLevel)}>{s.maxLevel}</Badge>
+                  <TooltipIcon text={dominantGatingReason(s, byStrategyTrades.get(s.strategy) || [], TH)} />
+                </HStack>
+              </Table.Cell>
+              <Table.Cell>
+                <Button size="xs" variant="ghost" onClick={()=>setDetail({ strategy: s.strategy, stats: s })}>Ver</Button>
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </Table.Root>
+    </Box>
+  )
+
   return (
     <Box p={6}>
-      <Flex direction="column" gap={4} mb={6}>
-        <Heading size="lg" color="white">Selección de Estrategias</Heading>
+      <Flex direction="column" gap={6} mb={8}>
+        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
+            <Heading size="lg" color="white">Selección de Estrategias</Heading>
+        </Flex>
         <FilterBar />
       </Flex>
-      <div className="charts-rows">
+
+      <VStack gap={6} align="stretch">
         <ThresholdEditor />
-        <section className="panel">
-          <div className="actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span className="hint">Ordenar por</span>
-            <select value={sortBy} onChange={(e)=>setSortBy(e.target.value)}>
-              <option value="score">Score</option>
-              <option value="pf">Profit Factor</option>
-              <option value="wr">Win Rate</option>
-              <option value="exp">Expectancy</option>
-            </select>
-            <span className="hint" style={{ marginLeft: 12 }}>Severidad</span>
-            {['all','critical','warning','ok'].map(tab => (
-              <button
-                key={tab}
-                className={`kpi-tab ${severityTab === tab ? 'active' : ''}`}
-                onClick={() => setSeverityTab(tab)}
-              >
-                {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
-              </button>
-            ))}
-            <label style={{ marginLeft: 12 }}>
-              <input type="checkbox" checked={groupByStatus} onChange={(e)=>setGroupByStatus(e.target.checked)} /> Agrupar por estado
-            </label>
-          </div>
-          {!groupByStatus && (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Sel</th>
-                    <th>Estrategia</th>
-                    <th>Score</th>
-                    <th>PF</th>
-                    <th>WR</th>
-                    <th>Expectancy</th>
-                    <th>Calmar</th>
-                    <th>Sharpe</th>
-                    <th>Sortino</th>
-                    <th>Ulcer Index</th>
-                    <th>Severidad</th>
-                    <th>Detalle</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredByTab.map(s => (
-                    <tr key={s.strategy} className={selectedStrategies.includes(s.strategy) ? 'row-highlight' : ''}>
-                      <td><input type="checkbox" checked={selectedStrategies.includes(s.strategy)} onChange={()=>toggle(s.strategy)} /></td>
-                      <td>{s.strategy}</td>
-                      <td>{s.score.toFixed(2)}</td>
-                      <td>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</td>
-                      <td>{(s.winRate * 100).toFixed(1)}%</td>
-                      <td className={(s.expectancy>=0)?'pos':'neg'}>{s.expectancy.toFixed(2)}</td>
-                      <td>{Number.isFinite(s.calmarRatio) ? s.calmarRatio.toFixed(2) : '∞'}</td>
-                      <td>{Number.isFinite(s.sharpeLike) ? s.sharpeLike.toFixed(2) : '∞'}</td>
-                      <td>{Number.isFinite(s.sortinoLike) ? s.sortinoLike.toFixed(2) : '∞'}</td>
-                      <td>{(s.ulcerIndexPct || 0).toFixed(2)}%</td>
-                      <td>
-                        <span className={tagClass(s.maxLevel)}>{s.maxLevel}</span>
-                        <TooltipIcon text={dominantGatingReason(s, byStrategyTrades.get(s.strategy) || [], TH)} />
-                      </td>
-                      <td>
-                        <button className="btn-secondary" onClick={()=>setDetail({ strategy: s.strategy, stats: s })}>Ver</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {groupByStatus && (
-            <div className="grouped-sections">
+
+        <Card title="Ranking de Estrategias">
+           <Flex justify="space-between" align="center" mb={6} gap={4} wrap="wrap">
+              <HStack gap={6} wrap="wrap">
+                 <HStack gap={2}>
+                    <Text fontSize="sm" color="gray.400">Ordenar por:</Text>
+                    <NativeSelect.Root size="sm" width="140px">
+                       <NativeSelect.Field value={sortBy} onChange={(e)=>setSortBy(e.currentTarget.value)} bg="gray.900" borderColor="gray.700">
+                          <option value="score">Score</option>
+                          <option value="pf">Profit Factor</option>
+                          <option value="wr">Win Rate</option>
+                          <option value="exp">Expectancy</option>
+                       </NativeSelect.Field>
+                       <NativeSelect.Indicator />
+                    </NativeSelect.Root>
+                 </HStack>
+
+                 <HStack gap={2}>
+                    <Text fontSize="sm" color="gray.400">Severidad:</Text>
+                    <HStack gap={1}>
+                       {['all','critical','warning','ok'].map(tab => (
+                          <Button
+                             key={tab}
+                             size="xs"
+                             variant={severityTab === tab ? 'solid' : 'outline'}
+                             colorScheme={severityTab === tab ? 'blue' : 'gray'}
+                             onClick={() => setSeverityTab(tab)}
+                          >
+                             {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
+                          </Button>
+                       ))}
+                    </HStack>
+                 </HStack>
+              </HStack>
+
+              <Checkbox.Root checked={groupByStatus} onCheckedChange={(e) => setGroupByStatus(e.checked === true)}>
+                 <Checkbox.HiddenInput />
+                 <Checkbox.Control />
+                 <Checkbox.Label fontSize="sm" color="gray.300">Agrupar por estado</Checkbox.Label>
+              </Checkbox.Root>
+           </Flex>
+
+           {!groupByStatus && renderTable(filteredByTab)}
+           
+           {groupByStatus && (
+            <VStack gap={6} align="stretch">
               {(severityTab === 'all' ? ['critical','warning','ok'] : [severityTab]).map(level => {
                 const rows = sorted.filter(s => s.maxLevel === level)
                 if (!rows.length) return null
                 const titleMap = { critical: 'Críticas', warning: 'Advertencias', ok: 'OK' }
                 return (
-                  <div key={level} className="kpi-section">
-                    <h3 className={`section-title ${level}`}>{titleMap[level]} ({rows.length})</h3>
-                    <div className="table-wrap">
-                      <table className="table">
-                        <thead>
-                          <tr>
-                            <th>Sel</th>
-                            <th>Estrategia</th>
-                            <th>Score</th>
-                            <th>PF</th>
-                            <th>WR</th>
-                            <th>Expectancy</th>
-                            <th>Calmar</th>
-                            <th>Sharpe</th>
-                            <th>Sortino</th>
-                            <th>Ulcer Index</th>
-                            <th>Severidad</th>
-                            <th>Detalle</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rows.map(s => (
-                            <tr key={s.strategy} className={selectedStrategies.includes(s.strategy) ? 'row-highlight' : ''}>
-                              <td><input type="checkbox" checked={selectedStrategies.includes(s.strategy)} onChange={()=>toggle(s.strategy)} /></td>
-                              <td>{s.strategy}</td>
-                              <td>{s.score.toFixed(2)}</td>
-                              <td>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</td>
-                              <td>{(s.winRate * 100).toFixed(1)}%</td>
-                              <td className={(s.expectancy>=0)?'pos':'neg'}>{s.expectancy.toFixed(2)}</td>
-                              <td>{Number.isFinite(s.calmarRatio) ? s.calmarRatio.toFixed(2) : '∞'}</td>
-                              <td>{Number.isFinite(s.sharpeLike) ? s.sharpeLike.toFixed(2) : '∞'}</td>
-                              <td>{Number.isFinite(s.sortinoLike) ? s.sortinoLike.toFixed(2) : '∞'}</td>
-                              <td>{(s.ulcerIndexPct || 0).toFixed(2)}%</td>
-                              <td>
-                                <span className={tagClass(s.maxLevel)}>{s.maxLevel}</span>
-                                <TooltipIcon text={dominantGatingReason(s, byStrategyTrades.get(s.strategy) || [], TH)} />
-                              </td>
-                              <td>
-                                <button className="btn-secondary" onClick={()=>setDetail({ strategy: s.strategy, stats: s })}>Ver</button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                  <Box key={level}>
+                    <Heading size="sm" mb={3} color={getBadgeColor(level) + '.400'}>{titleMap[level]} ({rows.length})</Heading>
+                    {renderTable(rows)}
+                  </Box>
                 )
               })}
-            </div>
-          )}
-          <p className="hint">El score combina PF, WR, recuperación, estabilidad y expectancy, penalizado por drawdown relativo. Usa los umbrales para ajustar sensibilidad.</p>
-        </section>
+            </VStack>
+           )}
+           
+           <Text fontSize="xs" color="gray.500" mt={4}>
+             El score combina PF, WR, recuperación, estabilidad y expectancy, penalizado por drawdown relativo. Usa los umbrales para ajustar sensibilidad.
+           </Text>
+        </Card>
+
         <LiveOpsSimulator trades={filteredTrades} selectedStrategies={selectedStrategies} />
-        <section className="panel">
-          <div className="actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <label><input type="checkbox" checked={showSegmentation} onChange={(e)=>setShowSegmentation(e.target.checked)} /> Mostrar segmentación por día/hora</label>
-          </div>
+        
+        <Card title="Segmentación">
+          <Flex align="center" mb={4}>
+             <Checkbox.Root checked={showSegmentation} onCheckedChange={(e) => setShowSegmentation(e.checked === true)}>
+                 <Checkbox.HiddenInput />
+                 <Checkbox.Control />
+                 <Checkbox.Label fontSize="sm" color="gray.300">Mostrar segmentación por día/hora</Checkbox.Label>
+             </Checkbox.Root>
+          </Flex>
           {showSegmentation && (
             <WeekHourPerformance trades={filteredTrades} selectedStrategies={selectedStrategies} />
           )}
-        </section>
-        <section className="panel">
-          <div className="actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <label>Mostrar segmentación por régimen</label>
-          </div>
+        </Card>
+
+        <Card title="Segmentación por Régimen">
           <RegimeSegmentation trades={filteredTrades} selectedStrategies={selectedStrategies} />
-        </section>
-      </div>
+        </Card>
+      </VStack>
+
       {detail && (
         <StrategyGatingDetails
           strategy={detail.strategy}

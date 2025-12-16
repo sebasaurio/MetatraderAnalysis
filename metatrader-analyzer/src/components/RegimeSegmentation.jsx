@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import { SimpleGrid, Box, Table, Heading } from '@chakra-ui/react'
 
 function toSessionLabel(d) {
   if (!d) return 'Desconocido'
@@ -40,53 +41,54 @@ export default function RegimeSegmentation({ trades = [], selectedStrategies = [
   }, [filtered])
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-      <section className="panel">
-        <h3>Por símbolo</h3>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Símbolo</th>
-                <th>Trades</th>
-                <th>PNL</th>
-              </tr>
-            </thead>
-            <tbody>
+    <SimpleGrid columns={{ base: 1, md: 2 }} gap={6}>
+      <Box>
+        <Heading size="xs" mb={3} color="gray.400" textTransform="uppercase">Por símbolo</Heading>
+        <Box overflowX="auto">
+          <Table.Root size="sm" variant="outline" interactive>
+            <Table.Header>
+              <Table.Row bg="gray.900">
+                <Table.ColumnHeader color="gray.400">Símbolo</Table.ColumnHeader>
+                <Table.ColumnHeader color="gray.400" numeric>Trades</Table.ColumnHeader>
+                <Table.ColumnHeader color="gray.400" numeric>PNL</Table.ColumnHeader>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {bySymbol.map(r => (
-                <tr key={r.symbol}>
-                  <td>{r.symbol}</td>
-                  <td>{r.trades}</td>
-                  <td className={r.pnl >= 0 ? 'pos' : 'neg'}>{r.pnl.toFixed(2)}</td>
-                </tr>
+                <Table.Row key={r.symbol} _hover={{ bg: 'whiteAlpha.100' }}>
+                  <Table.Cell>{r.symbol}</Table.Cell>
+                  <Table.Cell numeric>{r.trades}</Table.Cell>
+                  <Table.Cell numeric color={r.pnl >= 0 ? 'green.400' : 'red.400'}>{r.pnl.toFixed(2)}</Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="panel">
-        <h3>Por sesión</h3>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Sesión</th>
-                <th>Trades</th>
-                <th>PNL</th>
-              </tr>
-            </thead>
-            <tbody>
+            </Table.Body>
+          </Table.Root>
+        </Box>
+      </Box>
+
+      <Box>
+        <Heading size="xs" mb={3} color="gray.400" textTransform="uppercase">Por sesión</Heading>
+        <Box overflowX="auto">
+          <Table.Root size="sm" variant="outline" interactive>
+            <Table.Header>
+              <Table.Row bg="gray.900">
+                <Table.ColumnHeader color="gray.400">Sesión</Table.ColumnHeader>
+                <Table.ColumnHeader color="gray.400" numeric>Trades</Table.ColumnHeader>
+                <Table.ColumnHeader color="gray.400" numeric>PNL</Table.ColumnHeader>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {bySession.map(r => (
-                <tr key={r.session}>
-                  <td>{r.session}</td>
-                  <td>{r.trades}</td>
-                  <td className={r.pnl >= 0 ? 'pos' : 'neg'}>{r.pnl.toFixed(2)}</td>
-                </tr>
+                <Table.Row key={r.session} _hover={{ bg: 'whiteAlpha.100' }}>
+                  <Table.Cell>{r.session}</Table.Cell>
+                  <Table.Cell numeric>{r.trades}</Table.Cell>
+                  <Table.Cell numeric color={r.pnl >= 0 ? 'green.400' : 'red.400'}>{r.pnl.toFixed(2)}</Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+            </Table.Body>
+          </Table.Root>
+        </Box>
+      </Box>
+    </SimpleGrid>
   )
 }
