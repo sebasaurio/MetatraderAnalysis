@@ -4,6 +4,13 @@ import { fmtCurrency, buildDayHistogram } from './utils'
 export default function EventWithTooltip({ event }) {
   const breakdown = event?.resource?.breakdown || []
   const items = event?.resource?.items || []
+  const pnl = event?.resource?.pnl || 0
+  const count = event?.resource?.count || 0
+  
+  // Calcular Win Rate
+  const wins = items.filter(t => (t.netProfit || 0) > 0).length
+  const winRate = count > 0 ? (wins / count) * 100 : 0
+
   const bySymbol = new Map()
   for (const t of items) {
     const k = t.symbol || '—'
@@ -16,8 +23,15 @@ export default function EventWithTooltip({ event }) {
   const histData = buildDayHistogram(items)
 
   return (
-    <div className='event-tooltip'>
-      <span>{event.title}</span>
+    <div className='event-tooltip' style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 500, opacity: 0.8 }}>{count} ops</span>
+        <span style={{ fontSize: '0.7rem', fontWeight: 600, opacity: 0.8 }}>{winRate.toFixed(0)}% WR</span>
+      </div>
+      <div style={{ fontSize: '0.9rem', fontWeight: 700, lineHeight: 1.2 }}>
+        {pnl >= 0 ? '+' : ''}{fmtCurrency(pnl)}
+      </div>
+      
       <div className='event-tooltip-content'>
         <div style={{ fontWeight: 600, marginBottom: 6 }}>Estrategias</div>
         {breakdown.map(b => (

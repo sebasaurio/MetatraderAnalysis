@@ -9,7 +9,7 @@ import Toolbar from './calendar/Toolbar'
 import WeekSidebar from './calendar/WeekSidebar'
 import DayDetailModal from './calendar/DayDetailModal'
 import WeekDetailModal from './calendar/WeekDetailModal'
-import { buildDailyEvents, buildWeekSummaries } from './calendar/utils'
+import { buildDailyEvents, buildWeekSummaries, fmtCurrency } from './calendar/utils'
 
 const locales = { es: esLocale }
 const localizer = dateFnsLocalizer({
@@ -41,13 +41,20 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
   const monthSummary = useMemo(() => {
     const m = getMonth(date)
     const y = getYear(date)
-    return events
-      .filter(e => getMonth(e.start) === m && getYear(e.start) === y)
-      .reduce((acc, e) => {
-        acc.count += e?.resource?.count || 0
-        acc.pnl += e?.resource?.pnl || 0
-        return acc
-      }, { count: 0, pnl: 0 })
+    const monthEvents = events.filter(e => getMonth(e.start) === m && getYear(e.start) === y)
+    
+    let count = 0
+    let pnl = 0
+    let wins = 0
+    
+    for (const e of monthEvents) {
+        const items = e?.resource?.items || []
+        count += items.length
+        pnl += e?.resource?.pnl || 0
+        wins += items.filter(t => (t.netProfit || 0) > 0).length
+    }
+    
+    return { count, pnl, wins }
   }, [events, date])
 
   const eventPropGetter = (event) => {
@@ -66,10 +73,25 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
       style: {
         backgroundColor: bg,
         border: `1px solid ${pnl >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'}`,
-        color: '#111',
+        color: 'var(--text)',
         borderRadius: 8,
         padding: '2px 6px',
       }
+    }
+  }
+
+  const handleNavigateDay = (direction) => {
+    if (!detailEvent) return
+    const currentStart = detailEvent.start.getTime()
+    // Find previous or next event
+    // Sort events by date just in case
+    const sortedEvents = [...events].sort((a, b) => a.start.getTime() - b.start.getTime())
+    const idx = sortedEvents.findIndex(e => e.start.getTime() === currentStart)
+    if (idx === -1) return
+
+    const nextIdx = idx + direction
+    if (nextIdx >= 0 && nextIdx < sortedEvents.length) {
+      setDetailEvent(sortedEvents[nextIdx])
     }
   }
 
@@ -80,7 +102,7 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
         <div>
           <strong>Resumen mensual:</strong>
           <span style={{ marginLeft: 8 }}>
-            {format(date, 'LLLL yyyy', { locale: esLocale })} · {monthSummary.count} operaciones · {monthSummary.pnl >= 0 ? '+' : ''}{monthSummary.pnl.toFixed(2)}
+            {format(date, 'LLLL yyyy', { locale: esLocale })} · {monthSummary.count} operaciones · {monthSummary.count > 0 ? ((monthSummary.wins / monthSummary.count) * 100).toFixed(0) : 0}% WR · {monthSummary.pnl >= 0 ? '+' : ''}{fmtCurrency(monthSummary.pnl)}
           </span>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -131,6 +153,7 @@ export default function MonthlyTradesCalendar({ trades = [], onFilterByDate }) {
           setHighlightStrategy={setHighlightStrategy}
           onClose={() => setDetailEvent(null)}
           onFilterByDate={onFilterByDate}
+          onNavigateDay={handleNavigateDay}
         />
       )}
       {weekDetail && (

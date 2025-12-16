@@ -13,234 +13,246 @@ export default function DayDetailModal({
   setHighlightStrategy,
   onClose,
   onFilterByDate,
+  onNavigateDay,
 }) {
   if (!detailEvent) return null
 
+  // Calculate stats
+  const items = detailEvent?.resource?.items || []
+  const total = items.length
+  const winsArr = items.filter(t => Number(t.netProfit || 0) > 0)
+  const lossesArr = items.filter(t => Number(t.netProfit || 0) < 0)
+  const wins = winsArr.length
+  const losses = lossesArr.length
+  const sumWins = winsArr.reduce((a, b) => a + Number(b.netProfit || 0), 0)
+  const sumLosses = lossesArr.reduce((a, b) => a + Number(b.netProfit || 0), 0)
+  const totalNet = items.reduce((a, b) => a + Number(b.netProfit || 0), 0)
+  const winRate = total ? wins / total : 0
+  const profitFactor = losses ? sumWins / Math.abs(sumLosses) : Infinity
+  const expectancy = total ? totalNet / total : 0
+  const sumDuration = items.reduce((acc, t) => {
+    const dh = Number(t.durationHours || 0)
+    if (Number.isFinite(dh) && dh > 0) return acc + dh
+    const o = t.openTime, c = t.closeTime
+    const calc = (o && c && o.getTime && c.getTime) ? Math.max(0, (c.getTime() - o.getTime()) / 3600000) : 0
+    return acc + calc
+  }, 0)
+  const avgDurationHours = total ? (sumDuration / total) : 0
+  const totalFees = items.reduce((a, b) => a + Number(b.commission || 0) + Number(b.swap || 0), 0)
+  const totalLots = items.reduce((a, b) => a + Number(b.lots || 0), 0)
+  const totalPips = items.reduce((a, b) => a + Number(b.pips || 0), 0)
+  const bestTrade = items.reduce((best, t) => (best == null || Number(t.netProfit || 0) > Number(best.netProfit || 0)) ? t : best, null)
+  const worstTrade = items.reduce((worst, t) => (worst == null || Number(t.netProfit || 0) < Number(worst.netProfit || 0)) ? t : worst, null)
+  const bySymbol = items.reduce((m, t) => { const k = t.symbol || '—'; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())
+  const byStrategy = items.reduce((m, t) => { const k = t.strategy || '—'; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())
+  const topSymbols = Array.from(bySymbol.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
+  const topStrategies = Array.from(byStrategy.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
+
   return (
     <div className="calendar-modal-overlay" onClick={onClose}>
-      <div className="calendar-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="calendar-modal-header" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <strong style={{ fontSize: 16 }}>{format(detailEvent.start, 'PPP', { locale: esLocale })}</strong>
-          <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-            <span className="chip chip-muted">
-              {(detailEvent.resource?.count || 0)} operaciones
-            </span>
-            <span className={`chip ${Number(detailEvent.resource?.pnl || 0) >= 0 ? 'chip-pnl-pos' : 'chip-pnl-neg'}`}>
-              {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{Number(detailEvent.resource?.pnl || 0).toFixed(2)} P/L
-            </span>
-          </div>
-          <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>
-            <div className="btn-group small" style={{ gap: 4 }}>
-              <button className="btn small" onClick={() => setIsCompact(true)} style={{ background: isCompact ? '#f3f4f6' : 'transparent', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: isCompact?600:400 }}>
-                Compacta
-              </button>
-              <button className="btn small" onClick={() => setIsCompact(false)} style={{ background: !isCompact ? '#f3f4f6' : 'transparent', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: !isCompact?600:400 }}>
-                Extendida
-              </button>
+      <div className="calendar-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 900, width: '95%' }}>
+        {/* Header */}
+        <div className="calendar-modal-header" style={{ padding: '16px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div className="btn-group" style={{ gap: 0 }}>
+              {onNavigateDay && (
+                <button className="btn-secondary small" style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }} onClick={() => onNavigateDay(-1)} title="Día anterior">◀</button>
+              )}
+              {onNavigateDay && (
+                <button className="btn-secondary small" style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: 0 }} onClick={() => onNavigateDay(1)} title="Día siguiente">▶</button>
+              )}
             </div>
-            <button
-              className="btn-secondary"
-              onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds) } catch (e) { /* noop */ } } }}
-            >
-              Filtrar tabla por este día
-            </button>
-            <button onClick={onClose}>Cerrar</button>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.25rem', lineHeight: 1.2 }}>{format(detailEvent.start, 'PPP', { locale: esLocale })}</h3>
+              <div style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 8, alignItems: 'center' }}>
+                 <span>{detailEvent.resource?.count || 0} operaciones</span>
+                 <span style={{ width: 4, height: 4, background: 'var(--border)', borderRadius: '50%' }} />
+                 <span>{(winRate*100).toFixed(0)}% Win Rate</span>
+              </div>
+            </div>
+          </div>
+          
+          <div style={{ textAlign: 'right' }}>
+             <div style={{ fontSize: '1.75rem', fontWeight: 700, color: Number(detailEvent.resource?.pnl || 0) >= 0 ? '#10b981' : '#ef4444', lineHeight: 1 }}>
+                {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{fmtCurrency(Number(detailEvent.resource?.pnl || 0))}
+             </div>
+             <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
+                <button 
+                  className="btn-text small" 
+                  style={{ color: 'var(--muted)', fontSize: 12 }}
+                  onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds); onClose(); } catch (e) { /* noop */ } } }}
+                >
+                  Filtrar tabla
+                </button>
+                <button className="btn-text small" style={{ color: 'var(--muted)', fontSize: 12 }} onClick={onClose}>Cerrar</button>
+             </div>
           </div>
         </div>
-        <div className="calendar-modal-body">
-          {(() => {
-            const items = detailEvent?.resource?.items || []
-            const total = items.length
-            const winsArr = items.filter(t => Number(t.netProfit || 0) > 0)
-            const lossesArr = items.filter(t => Number(t.netProfit || 0) < 0)
-            const wins = winsArr.length
-            const losses = lossesArr.length
-            const sumWins = winsArr.reduce((a, b) => a + Number(b.netProfit || 0), 0)
-            const sumLosses = lossesArr.reduce((a, b) => a + Number(b.netProfit || 0), 0)
-            const totalNet = items.reduce((a, b) => a + Number(b.netProfit || 0), 0)
-            const winRate = total ? wins / total : 0
-            const profitFactor = losses ? sumWins / Math.abs(sumLosses) : Infinity
-            const expectancy = total ? totalNet / total : 0
-            const sumDuration = items.reduce((acc, t) => {
-              const dh = Number(t.durationHours || 0)
-              if (Number.isFinite(dh) && dh > 0) return acc + dh
-              const o = t.openTime, c = t.closeTime
-              const calc = (o && c && o.getTime && c.getTime) ? Math.max(0, (c.getTime() - o.getTime()) / 3600000) : 0
-              return acc + calc
-            }, 0)
-            const avgDurationHours = total ? (sumDuration / total) : 0
-            const totalFees = items.reduce((a, b) => a + Number(b.commission || 0) + Number(b.swap || 0), 0)
-            const totalLots = items.reduce((a, b) => a + Number(b.lots || 0), 0)
-            const totalPips = items.reduce((a, b) => a + Number(b.pips || 0), 0)
-            const bestTrade = items.reduce((best, t) => (best == null || Number(t.netProfit || 0) > Number(best.netProfit || 0)) ? t : best, null)
-            const worstTrade = items.reduce((worst, t) => (worst == null || Number(t.netProfit || 0) < Number(worst.netProfit || 0)) ? t : worst, null)
-            const bySymbol = items.reduce((m, t) => { const k = t.symbol || '—'; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())
-            const byStrategy = items.reduce((m, t) => { const k = t.strategy || '—'; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())
-            const topSymbols = Array.from(bySymbol.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
-            const topStrategies = Array.from(byStrategy.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
-            return (
-              <div className="metrics-card" style={{ marginBottom: 12 }}>
-                <div style={{ fontWeight: 600, marginBottom: 8 }}>Resumen del día</div>
-                <div className="metrics-grid">
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg> Tasa de aciertos (WR)</div>
-                    <div className="metric-value">{(winRate*100).toFixed(2)}%</div>
+
+        <div className="calendar-modal-body" style={{ padding: '20px 24px', background: 'var(--bg)' }}>
+          
+          {/* Key Metrics Row */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 20 }}>
+             <div className="metric-card-simple">
+                <div className="label">Profit Factor</div>
+                <div className="value">{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
+             </div>
+             <div className="metric-card-simple">
+                <div className="label">Expectativa</div>
+                <div className="value" style={{ color: expectancy >= 0 ? '#065f46' : '#7f1d1d' }}>{fmtCurrency(expectancy)}</div>
+             </div>
+             <div className="metric-card-simple">
+                <div className="label">Comisiones</div>
+                <div className="value text-muted">{fmtCurrency(totalFees)}</div>
+             </div>
+             <div className="metric-card-simple">
+                <div className="label">Lotes</div>
+                <div className="value text-muted">{(totalLots || 0).toFixed(2)}</div>
+             </div>
+             <div className="metric-card-simple">
+                <div className="label">Duración Media</div>
+                <div className="value text-muted">{(avgDurationHours || 0).toFixed(1)}h</div>
+             </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20, marginBottom: 20 }}>
+            {/* Chart Section */}
+            <div className="panel" style={{ padding: 16, margin: 0, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>Distribución Intradía</div>
+                  <div className="btn-group small" style={{ gap: 0 }}>
+                    <button className={`btn small ${chartMode==='hist'?'active':''}`} onClick={() => setChartMode && setChartMode('hist')} style={{ borderRadius: '4px 0 0 4px', borderRight: 0, background: chartMode==='hist'?'#e5e7eb':'transparent' }}>
+                      Histograma
+                    </button>
+                    <button className={`btn small ${chartMode==='spark'?'active':''}`} onClick={() => setChartMode && setChartMode('spark')} style={{ borderRadius: '0 4px 4px 0', background: chartMode==='spark'?'#e5e7eb':'transparent' }}>
+                      Curva
+                    </button>
                   </div>
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/><path d="M12 8v8"/></svg> Factor de beneficio (PF)</div>
-                    <div className="metric-value">{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
+                </div>
+                {chartMode === 'hist' ? (
+                  <div style={{ width: '100%', height: 120 }}>
+                    <ResponsiveContainer>
+                      <BarChart data={buildDayHistogram(items)} margin={{ top: 4, right: 12, bottom: 0, left: 12 }}>
+                        <XAxis dataKey='bin' hide />
+                        <YAxis hide />
+                        <Tooltip cursor={{fill: 'rgba(0,0,0,0.03)'}} formatter={(val) => [val, 'Trades']} labelFormatter={(label, payload) => {
+                          const p = payload && payload[0] && payload[0].payload
+                          if (!p) return ''
+                          return `${fmtCurrency(p.start)} – ${fmtCurrency(p.end)}`
+                        }} />
+                        <Bar dataKey='count' barSize={12} radius={[2, 2, 0, 0]}>
+                          {buildDayHistogram(items).map((d, i) => (
+                            <Cell key={`m-${i}`} fill={d.center >= 0 ? '#10b981' : '#ef4444'} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
                   </div>
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3 7h7l-5.5 4 2.5 7-6-4-6 4 2.5-7L2 9h7z"/></svg> Expectativa</div>
-                    <div className="metric-value" style={{ color: expectancy >= 0 ? '#065f46' : '#7f1d1d' }}>{fmtCurrency(expectancy)}</div>
+                ) : (
+                  <div style={{ width: '100%', height: 120 }}>
+                    <ResponsiveContainer>
+                      <LineChart data={buildSparklineData(items)} margin={{ top: 4, right: 12, bottom: 0, left: 12 }}>
+                        <XAxis dataKey='idx' hide />
+                        <YAxis hide />
+                        <Tooltip formatter={(val) => [fmtCurrency(val), 'P/L']} labelFormatter={(label, payload) => {
+                          const p = payload && payload[0] && payload[0].payload
+                          if (!p) return ''
+                          return format(p.time, 'HH:mm')
+                        }} />
+                        <Line type='monotone' dataKey='pnl' stroke='#3b82f6' strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
                   </div>
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Duración media (h)</div>
-                    <div className="metric-value">{(avgDurationHours || 0).toFixed(2)}</div>
-                  </div>
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 12c0 2.21-1.79 4-4 4s-4-1.79-4-4"/></svg> Comisión + Swap</div>
-                    <div className="metric-value" style={{ color: totalFees >= 0 ? '#7f1d1d' : '#065f46' }}>{fmtCurrency(totalFees)}</div>
-                  </div>
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16"/><path d="M12 4v16"/></svg> Lotes · Pips</div>
-                    <div className="metric-value">{(totalLots || 0).toFixed(2)} · {(totalPips || 0).toFixed(2)}</div>
-                  </div>
-                  {bestTrade && (
-                    <div className="metric">
-                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3 7h7l-5.5 4 2.5 7-6-4-6 4 2.5-7L2 9h7z"/></svg> Mejor operación</div>
-                      <div className="metric-value" style={{ color: '#065f46' }}>
-                        <span style={{ display: 'inline-block', marginRight: 6, padding: '2px 8px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb', color: '#374151' }}>#{String(bestTrade.ticket || '')}</span>
-                        {fmtCurrency(Number(bestTrade.netProfit || 0))}
-                      </div>
-                    </div>
-                  )}
-                  {worstTrade && (
-                    <div className="metric">
-                      <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3 7h7l-5.5 4 2.5 7-6-4-6 4 2.5-7L2 9h7z"/></svg> Peor operación</div>
-                      <div className="metric-value" style={{ color: '#7f1d1d' }}>
-                        <span style={{ display: 'inline-block', marginRight: 6, padding: '2px 8px', borderRadius: 999, background: '#f3f4f6', border: '1px solid #e5e7eb', color: '#374151' }}>#{String(worstTrade.ticket || '')}</span>
-                        {fmtCurrency(Number(worstTrade.netProfit || 0))}
-                      </div>
-                    </div>
-                  )}
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg> Símbolos más utilizados</div>
-                    <div className="metric-value" style={{ fontSize: 12 }}>
-                      {topSymbols.map(([s, c]) => (
-                        <span key={s} className="chip chip-muted" style={{ marginRight: 6, marginBottom: 4 }}>{s} · {c}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="metric">
-                    <div className="metric-label"><svg className="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8l4 4-4 4-4-4 4-4z"/></svg> Estrategias más utilizadas</div>
-                    <div className="metric-value" style={{ fontSize: 12 }}>
+                )}
+            </div>
+
+            {/* Top Stats Section */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="panel" style={{ padding: 12, margin: 0, flex: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Estrategias</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {topStrategies.map(([s, c]) => (
                         <span
                           key={s}
-                          className={`chip chip-muted ${highlightStrategy === s ? 'chip-active' : ''}`}
+                          className={`chip ${highlightStrategy === s ? 'chip-active' : ''}`}
                           onClick={() => setHighlightStrategy && setHighlightStrategy(prev => (prev === s ? '' : s))}
-                          style={{ marginRight: 6, marginBottom: 4, cursor: 'pointer', userSelect: 'none' }}
-                          title={highlightStrategy === s ? 'Quitar destacado' : 'Destacar en la tabla'}
+                          style={{ cursor: 'pointer', fontSize: 11, background: highlightStrategy === s ? 'rgba(99,102,241,0.2)' : 'var(--border)', color: highlightStrategy === s ? 'var(--accent)' : 'var(--text)' }}
                         >
-                          {s} · {c}
+                          {s} <span style={{ opacity: 0.6, marginLeft: 3 }}>{c}</span>
                         </span>
                       ))}
                     </div>
-                  </div>
                 </div>
-              </div>
-            )
-          })()}
-          <div className="mini-chart-wrap" style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>Distribución P/L del día</div>
-              <div className="btn-group small" style={{ gap: 4 }}>
-                <button className="btn small" onClick={() => setChartMode && setChartMode('hist')} style={{ background: '#f3f4f6', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: chartMode==='hist'?600:400 }}>
-                  Histograma
-                </button>
-                <button className="btn small" onClick={() => setChartMode && setChartMode('spark')} style={{ background: '#f3f4f6', border: '1px solid #e5e7eb', padding: '2px 6px', borderRadius: 4, fontSize: 12, fontWeight: chartMode==='spark'?600:400 }}>
-                  Sparkline
-                </button>
-              </div>
+                 <div className="panel" style={{ padding: 12, margin: 0, flex: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Mejor / Peor</div>
+                    {bestTrade && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                            <span style={{ color: '#10b981', fontWeight: 600 }}>Mejor</span>
+                            <span>{fmtCurrency(Number(bestTrade.netProfit || 0))}</span>
+                        </div>
+                    )}
+                    {worstTrade && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                            <span style={{ color: '#ef4444', fontWeight: 600 }}>Peor</span>
+                            <span>{fmtCurrency(Number(worstTrade.netProfit || 0))}</span>
+                        </div>
+                    )}
+                </div>
             </div>
-            {chartMode === 'hist' ? (
-              <div style={{ width: '100%', height: 80 }}>
-                <ResponsiveContainer>
-                  <BarChart data={buildDayHistogram(detailEvent.resource?.items || [])} margin={{ top: 4, right: 12, bottom: 0, left: 12 }}>
-                    <XAxis dataKey='bin' hide />
-                    <YAxis hide />
-                    <Tooltip formatter={(val) => [val, 'Trades']} labelFormatter={(label, payload) => {
-                      const p = payload && payload[0] && payload[0].payload
-                      if (!p) return ''
-                      return `${fmtCurrency(p.start)} – ${fmtCurrency(p.end)}`
-                    }} />
-                    <Bar dataKey='count' barSize={8}>
-                      {(buildDayHistogram(detailEvent.resource?.items || [])).map((d, i) => (
-                        <Cell key={`m-${i}`} fill={d.center >= 0 ? '#10b981' : '#ef4444'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div style={{ width: '100%', height: 80 }}>
-                <ResponsiveContainer>
-                  <LineChart data={buildSparklineData(detailEvent.resource?.items || [])} margin={{ top: 4, right: 12, bottom: 0, left: 12 }}>
-                    <XAxis dataKey='idx' hide />
-                    <YAxis hide />
-                    <Tooltip formatter={(val) => [fmtCurrency(val), 'P/L']} labelFormatter={(label, payload) => {
-                      const p = payload && payload[0] && payload[0].payload
-                      if (!p) return ''
-                      return format(p.time, 'HH:mm')
-                    }} />
-                    <Line type='monotone' dataKey='pnl' stroke='#3b82f6' strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
           </div>
-          <div className="table-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
-            <svg className="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-            <div style={{ fontWeight: 600 }}>Detalle de operaciones</div>
-            {isCompact && (detailEvent?.resource?.items?.length || 0) > 10 && (
-              <button className="btn-secondary small" style={{ marginLeft: 'auto' }} onClick={() => setIsCompact(false)}>Expandir ({detailEvent.resource.items.length})</button>
-            )}
-            {!isCompact && (
-              <button className="btn-secondary small" style={{ marginLeft: 'auto' }} onClick={() => setIsCompact(true)}>Compactar</button>
-            )}
-          </div>
-          <table className="table small" style={{ display: isCompact ? 'table' : 'table' }}>
-            <thead>
-              <tr>
-                <th>Símbolo</th>
-                <th>Estrategia</th>
-                <th>Tipo</th>
-                <th>Apertura</th>
-                <th>Cierre</th>
-                <th>P/L</th>
-              </tr>
-            </thead>
-            <tbody>
-              {((detailEvent.resource?.items || []).slice(0, isCompact ? 10 : (detailEvent.resource?.items?.length || 0))).map((t, idx) => (
-                <tr key={t.ticket || idx} className={(highlightStrategy && t.strategy === highlightStrategy) ? 'row-highlight' : ''}>
-                  <td>{t.symbol}</td>
-                  <td>{t.strategy}</td>
-                  <td>{t.operationType === 'buy' ? 'Compra' : t.operationType === 'sell' ? 'Venta' : 'Todos'}</td>
-                  <td>{t.openTime ? format(t.openTime, 'dd/MM HH:mm') : ''}</td>
-                  <td>{t.closeTime ? format(t.closeTime, 'dd/MM HH:mm') : ''}</td>
-                  <td style={{ color: Number(t.netProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
-                    {Number(t.netProfit || 0).toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {isCompact && (detailEvent?.resource?.items?.length || 0) > 10 && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-              <button className="btn-secondary small" onClick={() => setIsCompact(false)}>Expandir</button>
+
+          {/* Trade List */}
+          <div className="panel" style={{ padding: 0, margin: 0, overflow: 'hidden', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)' }}>
+                <div style={{ fontWeight: 600 }}>Operaciones ({items.length})</div>
+                <div className="btn-group small" style={{ gap: 0 }}>
+                     <button className={`btn small`} onClick={() => setIsCompact(!isCompact)} style={{ background: 'transparent', border: '1px solid var(--border)', borderRadius: 4 }}>
+                        {isCompact ? 'Expandir' : 'Compactar'}
+                     </button>
+                </div>
             </div>
-          )}
+            <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+                <table className="table small" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead style={{ position: 'sticky', top: 0, background: 'var(--panel)', zIndex: 10 }}>
+                    <tr>
+                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Símbolo</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Estrategia</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Tipo</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Hora</th>
+                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>P/L</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {items.slice(0, isCompact ? 10 : items.length).map((t, idx) => (
+                        <tr key={t.ticket || idx} className={(highlightStrategy && t.strategy === highlightStrategy) ? 'row-highlight' : ''} style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '8px 16px' }}>
+                            <span style={{ fontWeight: 500 }}>{t.symbol}</span>
+                            <div style={{ fontSize: 10, color: 'var(--muted)' }}>#{t.ticket}</div>
+                        </td>
+                        <td style={{ padding: '8px 16px' }}>{t.strategy}</td>
+                        <td style={{ padding: '8px 16px' }}>
+                            <span className={`chip small ${t.operationType === 'buy' ? 'chip-blue' : 'chip-red'}`} style={{ padding: '2px 6px', fontSize: 10 }}>
+                                {t.operationType === 'buy' ? 'BUY' : 'SELL'}
+                            </span>
+                        </td>
+                        <td style={{ padding: '8px 16px', textAlign: 'right', fontFamily: 'monospace' }}>
+                            {t.closeTime ? format(t.closeTime, 'HH:mm') : '-'}
+                        </td>
+                        <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 600, color: Number(t.netProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                            {fmtCurrency(Number(t.netProfit || 0))}
+                        </td>
+                        </tr>
+                    ))}
+                    </tbody>
+                </table>
+                {isCompact && items.length > 10 && (
+                    <div style={{ padding: 12, textAlign: 'center', borderTop: '1px solid var(--border)' }}>
+                        <button className="btn-text small" onClick={() => setIsCompact(false)}>Ver {items.length - 10} más</button>
+                    </div>
+                )}
+            </div>
+          </div>
+          
         </div>
       </div>
     </div>

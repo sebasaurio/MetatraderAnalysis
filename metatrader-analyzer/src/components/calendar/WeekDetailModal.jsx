@@ -23,21 +23,21 @@ export default function WeekDetailModal({
       <div className="calendar-modal" onClick={(e) => e.stopPropagation()}>
         <div className="calendar-modal-header">
           <strong>Semana {weekDetail.index} · {format(weekDetail.start, 'dd MMM', { locale: esLocale })} – {format(weekDetail.end, 'dd MMM', { locale: esLocale })}</strong>
-          <span style={{ marginLeft: 8, color: '#6b7280' }}>
+          <span style={{ marginLeft: 8, color: 'var(--muted)' }}>
             {weekDetail.trades} operaciones · {weekDetail.days} días · {weekDetail.pnl >= 0 ? '+' : ''}{fmtCurrency(weekDetail.pnl)}
           </span>
           <button onClick={onClose}>Cerrar</button>
         </div>
         <div className="calendar-modal-body">
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-            <label style={{ fontSize: 12, color: '#6b7280' }}>Símbolo</label>
+            <label style={{ fontSize: 12, color: 'var(--muted)' }}>Símbolo</label>
             <select value={weekFilter?.symbol || ''} onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), symbol: e.target.value })} style={{ fontSize: 12, padding: '4px 6px' }}>
               <option value="">Todos</option>
               {Array.from(new Set((weekDetail.items || []).map(t => t.symbol).filter(Boolean))).map(s => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <label style={{ fontSize: 12, color: '#6b7280', marginLeft: 8 }}>Estrategia</label>
+            <label style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>Estrategia</label>
             <select value={weekFilter?.strategy || ''} onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), strategy: e.target.value })} style={{ fontSize: 12, padding: '4px 6px' }}>
               <option value="">Todas</option>
               {Array.from(new Set((weekDetail.items || []).map(t => t.strategy).filter(Boolean))).map(s => (
@@ -98,7 +98,7 @@ export default function WeekDetailModal({
               <div style={{ width: '100%', height: 100 }}>
                 {weekChartMode === 'daily' && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 6px' }}>
-                    <span style={{ fontSize: 12, color: '#6b7280' }}>Apilar</span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>Apilar</span>
                     <div className="btn-group small" style={{ gap: 4 }}>
                       <button className="btn-secondary small" onClick={() => setWeekStackMode && setWeekStackMode('none')} style={{ fontSize: 12, fontWeight: (weekStackMode==='none')?600:400 }}>Ninguno</button>
                       <button className="btn-secondary small" onClick={() => setWeekStackMode && setWeekStackMode('symbol')} style={{ fontSize: 12, fontWeight: (weekStackMode==='symbol')?600:400 }}>Símbolo</button>
