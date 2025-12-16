@@ -9,7 +9,7 @@ import { selectFilteredTrades } from '../features/trades/selectors'
 import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
 import FilterBar from '../components/FilterBar'
 import { Box, Flex, Heading, Text, Button, Input, SimpleGrid, Stat, Icon } from '@chakra-ui/react'
-import { toaster } from '../components/ui/Toaster'
+import { toaster } from '../components/ui/toaster'
 import { FaUpload } from 'react-icons/fa'
 
 export default function Dashboard() {
