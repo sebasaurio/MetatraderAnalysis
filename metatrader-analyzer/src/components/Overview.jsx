@@ -3,6 +3,7 @@ import Card from './ui/Card'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { formatCurrency } from '../shared/config/format'
 import { buildEquitySeries, buildDailyPnl } from '../shared/utils/series'
+import { Box, SimpleGrid, Stat, Heading, Text, Flex } from '@chakra-ui/react'
 
 function useOverall(trades) {
   return useMemo(() => {
@@ -35,19 +36,21 @@ function useOverall(trades) {
 function RecentlyClosed({ trades }) {
   const last = useMemo(() => trades.slice().sort((a,b)=>new Date(b.closeTime||b.openTime||0)-new Date(a.closeTime||a.openTime||0)).slice(0,8), [trades])
   return (
-    <div>
-      <div style={{ display: 'grid', gap: 8 }}>
+    <Box>
+      <Box display="grid" gap={2}>
         {last.map((t, idx) => (
-          <div key={t.ticket || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <strong>{t.symbol}</strong>
-              <span style={{ color: '#9CA3AF', fontSize: 12 }}>{t.side || t.type || ''}</span>
-            </div>
-            <div style={{ color: Number(t.netProfit||0) >= 0 ? '#10b981' : '#ef4444' }}>{Number(t.netProfit||0).toFixed(2)}</div>
-          </div>
+          <Flex key={t.ticket || idx} justify="space-between" align="center" p={2} bg="gray.900" borderRadius="md">
+            <Flex direction="column">
+              <Text fontWeight="bold" fontSize="sm">{t.symbol}</Text>
+              <Text color="gray.500" fontSize="xs">{t.side || t.type || ''}</Text>
+            </Flex>
+            <Text color={Number(t.netProfit||0) >= 0 ? 'green.400' : 'red.400'} fontWeight="medium">
+              {Number(t.netProfit||0).toFixed(2)}
+            </Text>
+          </Flex>
         ))}
-      </div>
-    </div>
+      </Box>
+    </Box>
   )
 }
 
@@ -58,86 +61,99 @@ export default function Overview({ trades }) {
   
 
   return (
-    <section className="overview-section" id="overview">
-      <div className="section-title">Resumen</div>
-      <div className="cards">
+    <Box id="overview" mt={10}>
+      <Heading size="md" mb={6} color="gray.200">Resumen</Heading>
+      
+      <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap={8} mb={10}>
         <Card title="PNL Realizado">
-          <div className="metric">
-            <div className="metric-label">PNL</div>
-            <div className={`metric-value ${overall.totalNet >= 0 ? 'pos' : 'neg'}`}>{formatCurrency(overall.totalNet)}</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">PNL</Stat.Label>
+            <Stat.ValueText color={overall.totalNet >= 0 ? 'green.400' : 'red.400'}>
+              {formatCurrency(overall.totalNet)}
+            </Stat.ValueText>
+          </Stat.Root>
         </Card>
         <Card title="Win rate">
-          <div className="metric">
-            <div className="metric-label">Ganadores</div>
-            <div className="metric-value">{(overall.winRate*100).toFixed(2)}%</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">Ganadores</Stat.Label>
+            <Stat.ValueText>{(overall.winRate*100).toFixed(2)}%</Stat.ValueText>
+          </Stat.Root>
         </Card>
         <Card title="Average RR">
-          <div className="metric">
-            <div className="metric-label">Payoff ratio</div>
-            <div className="metric-value">{Number.isFinite(overall.payoffRatio) ? overall.payoffRatio.toFixed(2) : '∞'}</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">Payoff ratio</Stat.Label>
+            <Stat.ValueText>{Number.isFinite(overall.payoffRatio) ? overall.payoffRatio.toFixed(2) : '∞'}</Stat.ValueText>
+          </Stat.Root>
         </Card>
         <Card title="Profit factor">
-          <div className="metric">
-            <div className="metric-label">PF</div>
-            <div className="metric-value">{Number.isFinite(overall.profitFactor) ? overall.profitFactor.toFixed(2) : '∞'}</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">PF</Stat.Label>
+            <Stat.ValueText>{Number.isFinite(overall.profitFactor) ? overall.profitFactor.toFixed(2) : '∞'}</Stat.ValueText>
+          </Stat.Root>
         </Card>
         <Card title="Expectancy">
-          <div className="metric">
-            <div className="metric-label">Por trade</div>
-            <div className={`metric-value ${overall.expectancy >= 0 ? 'pos' : 'neg'}`}>{formatCurrency(overall.expectancy)}</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">Por trade</Stat.Label>
+            <Stat.ValueText color={overall.expectancy >= 0 ? 'green.400' : 'red.400'}>
+              {formatCurrency(overall.expectancy)}
+            </Stat.ValueText>
+          </Stat.Root>
         </Card>
         <Card title="Duración media">
-          <div className="metric">
-            <div className="metric-label">Horas</div>
-            <div className="metric-value">{(overall.avgDurationHours || 0).toFixed(2)}</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">Horas</Stat.Label>
+            <Stat.ValueText>{(overall.avgDurationHours || 0).toFixed(2)}</Stat.ValueText>
+          </Stat.Root>
         </Card>
         <Card title="Total fees">
-          <div className="metric">
-            <div className="metric-label">Comisión + Swap</div>
-            <div className={`metric-value ${overall.totalFees >= 0 ? 'pos' : 'neg'}`}>{formatCurrency(overall.totalFees)}</div>
-          </div>
+          <Stat.Root>
+            <Stat.Label color="gray.400">Comisión + Swap</Stat.Label>
+            <Stat.ValueText color={overall.totalFees >= 0 ? 'green.400' : 'red.400'}>
+              {formatCurrency(overall.totalFees)}
+            </Stat.ValueText>
+          </Stat.Root>
         </Card>
-      </div>
+      </SimpleGrid>
 
-      <div className="charts-rows">
+      <SimpleGrid columns={{ base: 1, lg: 2 }} gap={8}>
         <Card title="Finished Trades PNL">
-          <div style={{ width: '100%', height: '40vh' }}>
+          <Box h="300px">
             <ResponsiveContainer>
               <LineChart data={equitySeries} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="time" tick={{ fontSize: 12 }} hide />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                <XAxis dataKey="time" tick={{ fontSize: 12, fill: '#9CA3AF' }} hide />
+                <YAxis tick={{ fontSize: 12, fill: '#9CA3AF' }} />
+                <Tooltip 
+                  contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
+                  itemStyle={{ color: '#f3f4f6' }}
+                />
                 <Line type="monotone" dataKey="equity" stroke="#34d399" strokeWidth={2} dot={false} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
-          </div>
+          </Box>
         </Card>
 
         <Card title="Daily PNL">
-          <div style={{ width: '100%', height: '40vh' }}>
+          <Box h="300px">
             <ResponsiveContainer>
               <BarChart data={daily} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#9CA3AF' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#9CA3AF' }} />
+                <Tooltip 
+                   contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
+                   itemStyle={{ color: '#f3f4f6' }}
+                />
                 <Bar dataKey="pnl" barSize={10} fill="#22c55e" />
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </Box>
         </Card>
 
         <Card title="Recently Closed">
           <RecentlyClosed trades={trades} />
         </Card>
-      </div>
-    </section>
+      </SimpleGrid>
+    </Box>
   )
 }

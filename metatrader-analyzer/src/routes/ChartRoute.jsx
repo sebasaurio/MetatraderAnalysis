@@ -8,6 +8,7 @@ import MetricsSummary from '../components/MetricsSummary'
 import StrategyReport from '../components/StrategyReport'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import StrategyBenchmark from '../components/StrategyBenchmark'
+import { Box, Flex, Heading, Text, SimpleGrid } from '@chakra-ui/react'
 import {
   EquityChart,
   UnderwaterChart,
@@ -39,38 +40,41 @@ export default function ChartRoute() {
   const {
     trades,
     filters,
-    headers,
-    rawByTicket,
     selectedStrategies,
     setFilters,
     setSelectedStrategies,
   } = useStore()
 
-  // Símbolos los maneja internamente FilterBar
-
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
   if (!cfg) {
-  return <div className="panel panel--flat"><h2>Gráfico no encontrado</h2><p>Revisa el menú de Gráficos.</p></div>
+    return (
+      <Box p={6} textAlign="center">
+        <Heading size="md">Gráfico no encontrado</Heading>
+        <Text>Revisa el menú de Gráficos.</Text>
+      </Box>
+    )
   }
 
   const { title, Comp } = cfg
 
   return (
-    <>
-      <header className="header">
-        <h1>Gráficos · {title}</h1>
+    <Box p={6}>
+      <Flex direction="column" gap={4} mb={6}>
+        <Heading size="lg" color="white">Gráficos · {title}</Heading>
         <FilterBar />
-      </header>
+      </Flex>
 
       <StrategyKpiCards
         trades={filteredTrades}
         selectedStrategies={selectedStrategies}
         onSelectStrategies={setSelectedStrategies}
       />
-      <MetricsSummary trades={filteredTrades} />
+      <Box mt={6}>
+        <MetricsSummary trades={filteredTrades} />
+      </Box>
 
-      <div className="charts-rows">
+      <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6} mt={6}>
         <Card title="Reporte por Estrategia">
           <StrategyReport
             trades={filteredTrades}
@@ -82,7 +86,7 @@ export default function ChartRoute() {
         <Card title={title}>
           <Comp trades={filteredTrades} selectedStrategies={selectedStrategies} />
         </Card>
-      </div>
-    </>
+      </SimpleGrid>
+    </Box>
   )
 }

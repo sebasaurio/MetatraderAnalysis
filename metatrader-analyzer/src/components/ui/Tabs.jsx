@@ -1,38 +1,39 @@
+import { Tabs as ChakraTabs, Box } from '@chakra-ui/react'
 import { useState } from 'react'
 
 export default function Tabs({ tabs = [], initial }) {
-  const defaultId = initial || (tabs[0]?.id || '')
-  const [active, setActive] = useState(defaultId)
+  const validInitial = tabs.some(t => t.id === initial) ? initial : null
+  const defaultValue = validInitial || (tabs[0]?.id)
+  const [value, setValue] = useState(defaultValue)
 
   if (!tabs.length) return null
 
   return (
-    <div className="tabs">
-      <div className="tab-list" role="tablist">
+    <ChakraTabs.Root 
+      value={value} 
+      onValueChange={(e) => setValue(e.value)} 
+      variant="line" 
+      colorPalette="blue"
+      width="full"
+    >
+      <ChakraTabs.List borderBottomColor="gray.700">
         {tabs.map(t => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={active === t.id}
-            className={`tab ${active === t.id ? 'active' : ''}`}
-            onClick={() => setActive(t.id)}
+          <ChakraTabs.Trigger 
+            key={t.id} 
+            value={t.id}
+            _selected={{ color: 'blue.400', borderColor: 'blue.400' }} 
+            color="gray.400"
+            _hover={{ color: 'gray.200' }}
           >
             {t.label}
-          </button>
+          </ChakraTabs.Trigger>
         ))}
-      </div>
-      <div className="tab-panels">
-        {tabs.map(t => (
-          <div
-            key={t.id}
-            role="tabpanel"
-            className="tab-panel"
-            style={{ display: active === t.id ? 'block' : 'none' }}
-          >
-            {t.node}
-          </div>
-        ))}
-      </div>
-    </div>
+      </ChakraTabs.List>
+      {tabs.map(t => (
+        <ChakraTabs.Content key={t.id} value={t.id} px={0} py={4}>
+          {t.node}
+        </ChakraTabs.Content>
+      ))}
+    </ChakraTabs.Root>
   )
 }

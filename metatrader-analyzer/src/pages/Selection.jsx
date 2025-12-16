@@ -100,6 +100,8 @@ function dominantGatingReason(s, trades, TH) {
   return candidates[0]?.text || 'OK'
 }
 
+import { Box, Flex, Heading } from '@chakra-ui/react'
+
 export default function Selection() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
   const TH = useMemo(() => getAlertThresholds(), [])
@@ -150,11 +152,11 @@ export default function Selection() {
   }
 
   return (
-    <>
-      <header className="header">
-        <h1>Selección de Estrategias</h1>
+    <Box p={6}>
+      <Flex direction="column" gap={4} mb={6}>
+        <Heading size="lg" color="white">Selección de Estrategias</Heading>
         <FilterBar />
-      </header>
+      </Flex>
       <div className="charts-rows">
         <ThresholdEditor />
         <section className="panel">
@@ -308,6 +310,6 @@ export default function Selection() {
           onClose={()=>setDetail(null)}
         />
       )}
-    </>
+    </Box>
   )
 }

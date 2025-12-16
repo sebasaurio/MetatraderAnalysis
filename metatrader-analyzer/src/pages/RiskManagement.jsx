@@ -2,6 +2,7 @@ import React from 'react'
 import Tabs from '../components/ui/Tabs'
 import PersonalRiskForm from './risk/PersonalRiskForm'
 import FundedAccountForm from './risk/FundedAccountForm'
+import { Box, Heading } from '@chakra-ui/react'
 
 export default function RiskManagement() {
   const tabs = [
@@ -10,11 +11,9 @@ export default function RiskManagement() {
   ]
 
   return (
-    <>
-      <header className="header">
-        <h1>Gestión de Riesgo</h1>
-      </header>
+    <Box p={6}>
+      <Heading size="lg" color="white" mb={6}>Gestión de Riesgo</Heading>
       <Tabs tabs={tabs} initial="personal" />
-    </>
+    </Box>
   )
 }

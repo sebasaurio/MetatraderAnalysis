@@ -90,6 +90,8 @@ button:focus-visible {
 .overview-section { padding: 0 0 8px; }
 .overview-section .section-title { margin: 4px 16px 0; color: var(--muted); }
 
+
+
 /* Variante sin fondo para paneles cuando se requiere uniformidad */
 .panel.panel--flat {
   margin-top: 0;

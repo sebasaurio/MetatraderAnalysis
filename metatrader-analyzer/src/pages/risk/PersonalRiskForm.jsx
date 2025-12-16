@@ -69,7 +69,7 @@ export default function PersonalRiskForm() {
     <div className="panel">
       <Box>
         <Card title="Perfil">
-          <SimpleGrid columns={2} spacing={6}>
+          <SimpleGrid columns={2} gap={6}>
             <FormControl>
               <FormLabel>Seleccionar perfil</FormLabel>
               <NativeSelect.Root>
@@ -94,9 +94,9 @@ export default function PersonalRiskForm() {
         </Card>
       </Box>
 
-      <Box mt={3}>
+      <Box mt={6}>
         <Card title="Instrumento">
-          <SimpleGrid columns={2} spacing={6}>
+          <SimpleGrid columns={2} gap={6}>
             <FormControl>
               <FormLabel>Símbolo</FormLabel>
               <NativeSelect.Root>

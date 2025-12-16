@@ -1,14 +1,16 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useRef } from 'react'
 import { useStore } from '../store/useStore'
 import { parseCsvFile, parseCsvText } from '../services/csv'
 import Overview from '../components/Overview'
 import Card from '../components/ui/Card'
 import { formatCurrency } from '../shared/config/format'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, BarChart, Bar, Tooltip } from 'recharts'
-import { useEffect } from 'react'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
 import FilterBar from '../components/FilterBar'
+import { Box, Flex, Heading, Text, Button, Input, SimpleGrid, Stat, Icon } from '@chakra-ui/react'
+import { toaster } from '../components/ui/Toaster'
+import { FaUpload } from 'react-icons/fa'
 
 export default function Dashboard() {
   const {
@@ -20,9 +22,8 @@ export default function Dashboard() {
     setError,
   } = useStore()
   const [fileName, setFileName] = useState('')
-  const { filters, setFilters, selectedStrategies } = useStore()
-
-  // Símbolos y estrategias ahora los maneja FilterBar internamente
+  const { filters, selectedStrategies } = useStore()
+  const fileInputRef = useRef(null)
 
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
@@ -32,10 +33,6 @@ export default function Dashboard() {
   const daily = useMemo(() => buildDailyPnl(filteredTrades), [filteredTrades])
   const bestDay = daily.length ? Math.max(...daily.map(d => d.pnl)) : 0
   const worstDay = daily.length ? Math.min(...daily.map(d => d.pnl)) : 0
-
-  // Presets y limpieza ahora los maneja FilterBar
-
-  // Persistencia de filtros gestionada por Zustand (useStore con persist)
 
   async function handleFile(e) {
     const file = e.target.files?.[0]
@@ -56,113 +53,119 @@ export default function Dashboard() {
     }
   }
 
-  async function loadSample() {
-    setError('')
-    try {
-      let res = await fetch('/QuantAnalyzer1.csv')
-      if (!res.ok) {
-        res = await fetch('QuantAnalyzer1.csv')
-      }
-      if (!res.ok) throw new Error('No se encontró QuantAnalyzer1.csv en /public')
-      const text = await res.text()
-      const { normalized, fields, rawByTicket, missing } = await parseCsvText(text)
-      if (missing.length) {
-        setError(`Faltan columnas requeridas: ${missing.join(', ')}`)
-        return
-      }
-      setHeaders(fields)
-      setRawByTicket(rawByTicket)
-      setTrades(normalized)
-      setFileName('QuantAnalyzer1.csv')
-    } catch (e) {
-      setError(String(e.message || e))
-    }
-  }
-
   return (
-    <>
-      <header className="header">
-        <h1>Dashboard</h1>
-        <div className="actions">
-          <div className="file-upload">
-            <input id="upload-csv" type="file" accept=".csv" onChange={handleFile} />
-            <label htmlFor="upload-csv" className="file-label btn-secondary">Subir CSV</label>
-            {fileName && <span className="file-name">{fileName}</span>}
-          </div>
-        </div>
+    <Box p={6}>
+      <Flex direction="column" gap={6} mb={10}>
+        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
+          <Heading size="lg" color="white">Dashboard</Heading>
+          <Flex align="center" gap={3}>
+             <input 
+               type="file" 
+               accept=".csv" 
+               ref={fileInputRef} 
+               onChange={handleFile} 
+               style={{ display: 'none' }} 
+             />
+             <Button 
+               leftIcon={<Icon as={FaUpload} />} 
+               colorScheme="blue" 
+               onClick={() => fileInputRef.current?.click()}
+               size="sm"
+             >
+               Subir CSV
+             </Button>
+             {fileName && <Text fontSize="sm" color="gray.400">{fileName}</Text>}
+          </Flex>
+        </Flex>
+        
         <FilterBar />
-        {error && <div className="error">{error}</div>}
-      </header>
+        
+        {error && (
+          <Box bg="red.900" color="red.200" p={3} borderRadius="md" borderWidth="1px" borderColor="red.700">
+            {error}
+          </Box>
+        )}
+      </Flex>
+
       {filteredTrades && filteredTrades.length > 0 && (
-        <section className="kpi-section">
-          <div className="cards">
+        <Box mb={10}>
+          <SimpleGrid columns={{ base: 1, md: 2, lg: 3, xl: 5 }} gap={8}>
             <Card title="Balance">
-              <div className="metric">
-                <div className="metric-label">Acumulado</div>
-                <div className={`metric-value ${balance >= 0 ? 'pos' : 'neg'}`}>{formatCurrency(balance)}</div>
-              </div>
-              <div style={{ width: '100%', height: 60 }}>
+              <Stat.Root>
+                <Stat.Label color="gray.400">Acumulado</Stat.Label>
+                <Stat.ValueText color={balance >= 0 ? 'green.400' : 'red.400'}>{formatCurrency(balance)}</Stat.ValueText>
+              </Stat.Root>
+              <Box h="60px" mt={2}>
                 <ResponsiveContainer>
                   <LineChart data={equitySeries} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="time" hide />
-                    <YAxis hide />
                     <Line type="monotone" dataKey="equity" stroke="#7c83ff" strokeWidth={2} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
-              </div>
+              </Box>
             </Card>
+
             <Card title="Max Drawdown">
-              <div className="metric">
-                <div className="metric-label">Peak→Trough</div>
-                <div className="metric-value neg">{formatCurrency(-Math.abs(maxDD))}</div>
-              </div>
-              <div style={{ width: '100%', height: 60 }}>
+              <Stat.Root>
+                <Stat.Label color="gray.400">Peak→Trough</Stat.Label>
+                <Stat.ValueText color="red.400">{formatCurrency(-Math.abs(maxDD))}</Stat.ValueText>
+              </Stat.Root>
+              <Box h="60px" mt={2}>
                 <ResponsiveContainer>
                   <LineChart data={equitySeries.map(p=>({ ...p, equity:-p.equity }))} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="time" hide />
-                    <YAxis hide />
                     <Line type="monotone" dataKey="equity" stroke="#ef4444" strokeWidth={2} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
-              </div>
+              </Box>
             </Card>
+
             <Card title="Best Day PNL">
-              <div className="metric">
-                <div className="metric-label">Máximo diario</div>
-                <div className="metric-value pos">{formatCurrency(bestDay)}</div>
-              </div>
+              <Stat.Root>
+                <Stat.Label color="gray.400">Máximo diario</Stat.Label>
+                <Stat.ValueText color="green.400">{formatCurrency(bestDay)}</Stat.ValueText>
+              </Stat.Root>
             </Card>
+
             <Card title="Worst Day PNL">
-              <div className="metric">
-                <div className="metric-label">Mínimo diario</div>
-                <div className="metric-value neg">{formatCurrency(worstDay)}</div>
-              </div>
+              <Stat.Root>
+                <Stat.Label color="gray.400">Mínimo diario</Stat.Label>
+                <Stat.ValueText color="red.400">{formatCurrency(worstDay)}</Stat.ValueText>
+              </Stat.Root>
             </Card>
+
             <Card title="Daily PNL (mini)">
-              <div className="metric">
-                <div className="metric-label">Por día</div>
-              </div>
-              <div style={{ width: '100%', height: 60 }}>
+              <Stat.Root>
+                <Stat.Label color="gray.400">Por día</Stat.Label>
+              </Stat.Root>
+              <Box h="60px" mt={2}>
                 <ResponsiveContainer>
                   <BarChart data={daily} margin={{ top: 2, right: 6, left: 6, bottom: 2 }}>
-                    <XAxis dataKey="day" hide />
-                    <YAxis hide />
-                    <Tooltip formatter={(value)=>[formatCurrency(value),'PNL']} cursor={{ fill: 'rgba(255,255,255,0.06)' }} />
+                    <Tooltip formatter={(value)=>[formatCurrency(value),'PNL']} cursor={{ fill: 'rgba(255,255,255,0.06)' }} contentStyle={{ backgroundColor: '#1f2937', border: 'none' }} />
                     <Bar dataKey="pnl" barSize={6} fill="#7c83ff" />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </Box>
             </Card>
-          </div>
-        </section>
+          </SimpleGrid>
+        </Box>
       )}
+
       {filteredTrades && filteredTrades.length > 0 ? (
         <Overview trades={filteredTrades} />
       ) : (
-        <section className="panel panel--flat">
-          <p>Sube o carga un CSV para ver el dashboard con métricas, tarjetas y gráficos.</p>
-        </section>
+        <Box 
+          p={8} 
+          bg="gray.800" 
+          borderRadius="lg" 
+          textAlign="center" 
+          borderWidth="1px" 
+          borderColor="gray.700"
+          borderStyle="dashed"
+        >
+          <Text color="gray.400" fontSize="lg">
+            Sube o carga un CSV para ver el dashboard con métricas, tarjetas y gráficos.
+          </Text>
+        </Box>
       )}
-    </>
+    </Box>
   )
 }

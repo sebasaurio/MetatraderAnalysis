@@ -122,9 +122,9 @@ export default function FundedAccountForm() {
     <div className="panel">
       <h2>Cuenta de Fondeo</h2>
 
-      <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
+      <SimpleGrid columns={{ base: 1, md: 2 }} gap={6}>
         <Card title="Perfil">
-          <SimpleGrid columns={2} spacing={6}>
+          <SimpleGrid columns={2} gap={6}>
             <FormControl>
               <FormLabel>Seleccionar perfil</FormLabel>
               <NativeSelect.Root>
@@ -149,7 +149,7 @@ export default function FundedAccountForm() {
         </Card>
 
         <Card title="Instrumento">
-          <SimpleGrid columns={2} spacing={6}>
+          <SimpleGrid columns={2} gap={6}>
             <FormControl>
               <FormLabel>Símbolo</FormLabel>
               <NativeSelect.Root>
@@ -174,7 +174,7 @@ export default function FundedAccountForm() {
 
       <Box mt={3}>
         <Card title="Presets de reglas">
-          <SimpleGrid columns={3} spacing={6}>
+          <SimpleGrid columns={3} gap={6}>
             <FormControl>
               <FormLabel>Preset</FormLabel>
               <NativeSelect.Root>

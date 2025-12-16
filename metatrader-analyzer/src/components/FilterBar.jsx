@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import Select from 'react-select'
 import { useStore } from '../store/useStore'
+import { Flex, Box, Input, Button, NativeSelect, Text, VStack, HStack } from '@chakra-ui/react'
 
 export default function FilterBar() {
   const { trades, filters, setFilters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -21,6 +22,7 @@ export default function FilterBar() {
 
   const strategyOptions = useMemo(() => strategies.map(st => ({ value: st, label: stripBrackets(st) })), [strategies])
   const symbolOptions = useMemo(() => symbols.map(sb => ({ value: sb, label: stripBrackets(sb) })), [symbols])
+
   const selectStyles = {
     menuPortal: (base) => ({ ...base, zIndex: 9999 }),
     menu: (base) => ({
@@ -105,71 +107,107 @@ export default function FilterBar() {
   }
 
   return (
-    <div className="actions-inline" style={{ marginTop: 8 }}>
-      <label>
-        Inicio
-        <input type="date" value={filters.start} onChange={(e)=>setFilters({ ...filters, start: e.target.value })} />
-      </label>
-      <label>
-        Fin
-        <input type="date" value={filters.end} onChange={(e)=>setFilters({ ...filters, end: e.target.value })} />
-      </label>
-      <label>
-        Símbolo
-        <Select
-          isClearable
-          className="react-select"
-          classNamePrefix="rs"
-          placeholder="Selecciona símbolo…"
-          options={symbolOptions}
-          value={filters.symbol ? { value: filters.symbol, label: filters.symbol } : null}
-          onChange={(opt) => setFilters({ ...filters, symbol: opt?.value || '' })}
-          menuPortalTarget={document.body}
-          styles={selectStyles}
-          theme={selectTheme}
-          menuPlacement="auto"
-          menuShouldScrollIntoView
+    <Flex wrap="wrap" gap={4} mt={2} alignItems="flex-end" bg="gray.900" p={4} borderRadius="md" borderWidth="1px" borderColor="gray.700">
+      <VStack align="start" spacing={0}>
+        <Text fontSize="xs" color="gray.400" mb={1}>Inicio</Text>
+        <Input 
+          type="date" 
+          size="sm"
+          value={filters.start} 
+          onChange={(e)=>setFilters({ ...filters, start: e.target.value })} 
+          borderColor="gray.700"
+          _hover={{ borderColor: "blue.500" }}
+          w="140px"
         />
-      </label>
-      <label>
-        Estrategias
-        <Select
-          isMulti
-          isClearable
-          className="react-select"
-          classNamePrefix="rs"
-          placeholder="Selecciona estrategias…"
-          options={strategyOptions}
-          value={strategyOptions.filter(o => selectedStrategies.includes(o.value))}
-          onChange={(vals) => setSelectedStrategies((vals || []).map(v => v.value))}
-          menuPortalTarget={document.body}
-          styles={selectStyles}
-          theme={selectTheme}
-          menuPlacement="auto"
-          menuShouldScrollIntoView
+      </VStack>
+      <VStack align="start" spacing={0}>
+        <Text fontSize="xs" color="gray.400" mb={1}>Fin</Text>
+        <Input 
+          type="date" 
+          size="sm"
+          value={filters.end} 
+          onChange={(e)=>setFilters({ ...filters, end: e.target.value })} 
+          borderColor="gray.700"
+          _hover={{ borderColor: "blue.500" }}
+          w="140px"
         />
-      </label>
-      <label>
-        Comentario
-        <input type="search" placeholder="Contiene…" value={filters.comment} onChange={(e)=>setFilters({ ...filters, comment: e.target.value })} />
-      </label>
-      <label>
-        Tipo de operación
-        <select 
-          value={filters.operationType || 'all'} 
-          onChange={(e)=>setFilters({ ...filters, operationType: e.target.value })}
-          style={{ backgroundColor: '#111827', border: '1px solid var(--border)', borderRadius: '8px', padding: '5px 10px' }}
+      </VStack>
+      <VStack align="start" spacing={0} w="200px">
+        <Text fontSize="xs" color="gray.400" mb={1}>Símbolo</Text>
+        <Box w="100%">
+          <Select
+            isClearable
+            className="react-select"
+            classNamePrefix="rs"
+            placeholder="Selecciona..."
+            options={symbolOptions}
+            value={filters.symbol ? { value: filters.symbol, label: filters.symbol } : null}
+            onChange={(opt) => setFilters({ ...filters, symbol: opt?.value || '' })}
+            menuPortalTarget={document.body}
+            styles={selectStyles}
+            theme={selectTheme}
+            menuPlacement="auto"
+            menuShouldScrollIntoView
+          />
+        </Box>
+      </VStack>
+      <VStack align="start" spacing={0} w="240px">
+        <Text fontSize="xs" color="gray.400" mb={1}>Estrategias</Text>
+        <Box w="100%">
+          <Select
+            isMulti
+            isClearable
+            className="react-select"
+            classNamePrefix="rs"
+            placeholder="Selecciona..."
+            options={strategyOptions}
+            value={strategyOptions.filter(o => selectedStrategies.includes(o.value))}
+            onChange={(vals) => setSelectedStrategies((vals || []).map(v => v.value))}
+            menuPortalTarget={document.body}
+            styles={selectStyles}
+            theme={selectTheme}
+            menuPlacement="auto"
+            menuShouldScrollIntoView
+          />
+        </Box>
+      </VStack>
+      <VStack align="start" spacing={0}>
+        <Text fontSize="xs" color="gray.400" mb={1}>Comentario</Text>
+        <Input 
+          type="search" 
+          size="sm"
+          placeholder="Contiene..." 
+          value={filters.comment} 
+          onChange={(e)=>setFilters({ ...filters, comment: e.target.value })}
+          borderColor="gray.700"
+          _hover={{ borderColor: "blue.500" }}
+          w="150px"
+        />
+      </VStack>
+      <VStack align="start" gap={0}>
+        <Text fontSize="xs" color="gray.400" mb={1}>Tipo</Text>
+        <NativeSelect.Root 
+          size="sm"
+          w="120px"
         >
-          <option value="all">Todos</option>
-          <option value="buy">Compra</option>
-          <option value="sell">Venta</option>
-        </select>
-      </label>
-      <div className="actions-inline" style={{ gap: 6 }}>
-        <button className="btn-secondary" onClick={()=>setPreset(7)}>Últimos 7</button>
-        <button className="btn-secondary" onClick={()=>setPreset(30)}>Últimos 30</button>
-      </div>
-      <button className="btn-secondary" onClick={clearFilters}>Limpiar</button>
-    </div>
+          <NativeSelect.Field
+            value={filters.operationType || 'all'} 
+            onChange={(e)=>setFilters({ ...filters, operationType: e.target.value })}
+            borderColor="gray.700"
+            _hover={{ borderColor: "blue.500" }}
+          >
+            <option value="all">Todos</option>
+            <option value="buy">Compra</option>
+            <option value="sell">Venta</option>
+          </NativeSelect.Field>
+          <NativeSelect.Indicator />
+        </NativeSelect.Root>
+      </VStack>
+      <HStack gap={2} pb={0.5}>
+        <Button size="sm" variant="outline" onClick={()=>setPreset(7)} colorScheme="gray">7D</Button>
+        <Button size="sm" variant="outline" onClick={()=>setPreset(30)} colorScheme="gray">30D</Button>
+        <Button size="sm" colorScheme="red" variant="ghost" onClick={clearFilters}>Limpiar</Button>
+      </HStack>
+    </Flex>
   )
 }
