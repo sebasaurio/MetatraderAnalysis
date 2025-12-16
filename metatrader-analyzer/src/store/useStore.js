@@ -1,7 +1,17 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-const initialFilters = { start: '', end: '', symbol: '', comment: '', operationType: 'all' }
+const initialFilters = { 
+  start: '', 
+  end: '', 
+  symbol: '', 
+  comment: '', 
+  operationType: 'all',
+  daysOfWeek: [], // [0,1,2,3,4,5,6] (0=Sun)
+  hoursOfDay: [], // [0..23]
+  minDuration: '', // Minutes
+  maxDuration: ''  // Minutes
+}
 
 export const useStore = create(persist((set) => ({
   trades: [],

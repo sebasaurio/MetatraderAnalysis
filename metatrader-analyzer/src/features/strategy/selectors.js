@@ -145,6 +145,19 @@ export function computeStats(trades) {
     const sortinoLike = downsideStd > 0 ? (expectancy / Math.abs(downsideStd)) : Infinity
     const calmarRatio = recoveryFactor // alias de recuperación (retorno acumulado / max drawdown)
 
+    // SQN (System Quality Number) - Van Tharp
+    // SQN = (Expectancy / StdDev) * Sqrt(N)
+    const sqn = (stdDevProfit > 0 && total > 0) 
+      ? (expectancy / stdDevProfit) * Math.sqrt(total) 
+      : 0
+
+    // Kelly Criterion % (Full Kelly)
+    // K = W - (1-W)/R
+    // R = AvgWin / AvgLoss
+    const kellyPct = (payoffRatio > 0 && Number.isFinite(payoffRatio))
+      ? (winRate - (1 - winRate) / payoffRatio)
+      : 0
+
     items.push({
       strategy,
       total,
@@ -174,6 +187,8 @@ export function computeStats(trades) {
       sortinoLike,
       calmarRatio,
       daysSinceHigh,
+      sqn,
+      kellyPct
     })
   }
   return items.sort((a, b) => (b.profitFactor === a.profitFactor ? b.totalNet - a.totalNet : (b.profitFactor - a.profitFactor)))

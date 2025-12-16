@@ -23,6 +23,16 @@ export default function FilterBar() {
   const strategyOptions = useMemo(() => strategies.map(st => ({ value: st, label: stripBrackets(st) })), [strategies])
   const symbolOptions = useMemo(() => symbols.map(sb => ({ value: sb, label: stripBrackets(sb) })), [symbols])
 
+  const dayOptions = [
+    { value: 1, label: 'Lun' },
+    { value: 2, label: 'Mar' },
+    { value: 3, label: 'Mié' },
+    { value: 4, label: 'Jue' },
+    { value: 5, label: 'Vie' },
+    { value: 6, label: 'Sáb' },
+    { value: 0, label: 'Dom' },
+  ]
+
   const selectStyles = {
     menuPortal: (base) => ({ ...base, zIndex: 9999 }),
     menu: (base) => ({
@@ -203,6 +213,52 @@ export default function FilterBar() {
           <NativeSelect.Indicator />
         </NativeSelect.Root>
       </VStack>
+
+      <VStack align="start" spacing={0} w="180px">
+        <Text fontSize="xs" color="gray.400" mb={1}>Días Semana</Text>
+        <Box w="100%">
+          <Select
+            isMulti
+            isClearable
+            className="react-select"
+            classNamePrefix="rs"
+            placeholder="Todos"
+            options={dayOptions}
+            value={dayOptions.filter(o => (filters.daysOfWeek || []).includes(o.value))}
+            onChange={(vals) => setFilters({ ...filters, daysOfWeek: (vals || []).map(v => v.value) })}
+            menuPortalTarget={document.body}
+            styles={selectStyles}
+            theme={selectTheme}
+            menuPlacement="auto"
+          />
+        </Box>
+      </VStack>
+
+      <VStack align="start" spacing={0}>
+        <Text fontSize="xs" color="gray.400" mb={1}>Duración (min)</Text>
+        <HStack gap={1}>
+           <Input 
+             size="sm" 
+             placeholder="Min" 
+             w="60px" 
+             type="number"
+             value={filters.minDuration || ''}
+             onChange={(e) => setFilters({ ...filters, minDuration: e.target.value })}
+             borderColor="gray.700"
+           />
+           <Text color="gray.500">-</Text>
+           <Input 
+             size="sm" 
+             placeholder="Max" 
+             w="60px" 
+             type="number"
+             value={filters.maxDuration || ''}
+             onChange={(e) => setFilters({ ...filters, maxDuration: e.target.value })}
+             borderColor="gray.700"
+           />
+        </HStack>
+      </VStack>
+
       <HStack gap={2} pb={0.5}>
         <Button size="sm" variant="outline" onClick={()=>setPreset(7)} colorScheme="gray">7D</Button>
         <Button size="sm" variant="outline" onClick={()=>setPreset(30)} colorScheme="gray">30D</Button>

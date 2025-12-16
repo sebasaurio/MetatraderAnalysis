@@ -13,6 +13,7 @@ import TooltipIcon from '../components/ui/TooltipIcon'
 import RegimeSegmentation from '../components/RegimeSegmentation'
 import StrategyGatingDetails from '../components/StrategyGatingDetails'
 import LiveOpsSimulator from '../components/LiveOpsSimulator'
+import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
 import WeekHourPerformance from '../components/charts/WeekHourPerformance'
 import Card from '../components/ui/Card'
 
@@ -147,6 +148,7 @@ export default function Selection() {
     if (sortBy === 'pf') return arr.sort((a,b)=> (Number.isFinite(b.profitFactor) ? b.profitFactor : -Infinity) - (Number.isFinite(a.profitFactor) ? a.profitFactor : -Infinity))
     if (sortBy === 'wr') return arr.sort((a,b)=> (b.winRate - a.winRate))
     if (sortBy === 'exp') return arr.sort((a,b)=> (b.expectancy - a.expectancy))
+    if (sortBy === 'sqn') return arr.sort((a,b)=> (b.sqn - a.sqn))
     return arr.sort((a,b)=> (b.score - a.score))
   }, [withScores, sortBy])
 
@@ -197,6 +199,8 @@ export default function Selection() {
             <Table.ColumnHeader color="gray.400">Sel</Table.ColumnHeader>
             <Table.ColumnHeader color="gray.400">Estrategia</Table.ColumnHeader>
             <Table.ColumnHeader color="gray.400" numeric>Score</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>SQN</Table.ColumnHeader>
+            <Table.ColumnHeader color="gray.400" numeric>Kelly %</Table.ColumnHeader>
             <Table.ColumnHeader color="gray.400" numeric>PF</Table.ColumnHeader>
             <Table.ColumnHeader color="gray.400" numeric>WR</Table.ColumnHeader>
             <Table.ColumnHeader color="gray.400" numeric>Expectancy</Table.ColumnHeader>
@@ -331,6 +335,8 @@ export default function Selection() {
 
         <LiveOpsSimulator trades={selectedTrades} selectedStrategies={selectedStrategies} />
         
+        <MonteCarloAnalysis trades={selectedTrades} />
+
         <Card title="Segmentación">
           <Flex align="center" mb={4}>
              <Checkbox.Root checked={showSegmentation} onCheckedChange={(e) => setShowSegmentation(e.checked === true)}>
