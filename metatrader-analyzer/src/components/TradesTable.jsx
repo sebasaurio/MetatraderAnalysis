@@ -96,6 +96,49 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
 
   const currentHeaders = (visibleHeaders?.length ? visibleHeaders : headers)
 
+  const groupMap = useMemo(() => {
+    const map = new Map()
+    for (const t of filteredSorted) {
+      const key = normalizeComment(t.comment || '')
+      const arr = map.get(key) || []
+      arr.push(t)
+      map.set(key, arr)
+    }
+    return map
+  }, [filteredSorted])
+
+  const groupAggregatedRaw = useMemo(() => {
+    const agg = new Map()
+    for (const [key, arr] of groupMap.entries()) {
+      const acc = {}
+      for (const h of currentHeaders) {
+        const vals = arr.map(t => {
+          const raw = rawByTicket[t.ticket] || {}
+          return raw[h]
+        })
+        if (isCommentHeader(h)) {
+          const firstLabel = stripBrackets(vals.find(v => String(v ?? '').trim().length > 0) ?? '')
+          acc[h] = firstLabel
+          continue
+        }
+        const nums = vals
+          .map(v => {
+            const n = parseFloat(v)
+            return Number.isFinite(n) ? n : null
+          })
+          .filter(n => n !== null)
+        if (nums.length > 0) {
+          acc[h] = nums.reduce((a, b) => a + b, 0)
+          continue
+        }
+        const uniq = Array.from(new Set(vals.map(v => String(v ?? '').trim()))).filter(s => s.length > 0)
+        acc[h] = uniq.length === 1 ? uniq[0] : 'Mixto'
+      }
+      agg.set(key, acc)
+    }
+    return agg
+  }, [groupMap, currentHeaders, rawByTicket])
+
   const exportCsv = () => {
     const cols = currentHeaders
     const escape = (v) => {
@@ -216,16 +259,21 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
             </tr>
           )}
           itemContent={(index, t) => {
-            const raw = rawByTicket[t.ticket] || {}
-            return currentHeaders.map(h => {
-              if (groupByComment && isCommentHeader(h)) {
-                const norm = normalizeComment(t.comment || raw[h] || '')
-                const cnt = commentCounts.get(norm) || 1
-                const label = stripBrackets(t.comment || raw[h] || '')
-                return <td key={h}>{`${label} (${cnt})`}</td>
-              }
-              return <td key={h}>{raw[h]}</td>
-            })
+            if (groupByComment) {
+              const key = normalizeComment(t.comment || '')
+              const acc = groupAggregatedRaw.get(key) || {}
+              return currentHeaders.map(h => {
+                if (isCommentHeader(h)) {
+                  const cnt = commentCounts.get(key) || 1
+                  const label = String(acc[h] ?? '')
+                  return <td key={h}>{`${label} (${cnt})`}</td>
+                }
+                return <td key={h}>{acc[h]}</td>
+              })
+            } else {
+              const raw = rawByTicket[t.ticket] || {}
+              return currentHeaders.map(h => <td key={h}>{raw[h]}</td>)
+            }
           }}
         />
       </div>

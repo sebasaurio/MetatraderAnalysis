@@ -11,10 +11,15 @@ export function validateHeaders(fields = []) {
 }
 
 export function extractStrategy(comment) {
-  if (!comment) return 'Unknown'
-  const m = String(comment).match(/Strategy_\d+(?:_\d+)+/)
+  const s = stripBrackets(comment)
+  if (!s) return 'Unknown'
+  const m = String(s).match(/Strategy_\d+(?:_\d+)+/)
   if (m) return m[0]
-  return String(comment).trim() || 'Unknown'
+  return String(s).trim() || 'Unknown'
+}
+
+function stripBrackets(s) {
+  return String(s ?? '').replace(/\[[^\]]*\]/g, '').trim()
 }
 
 export function toNumber(v) {
@@ -44,6 +49,8 @@ export function normalizeRow(row) {
   // Determinar operationType basado en Buy/sell
   const buySell = String(row['Buy/sell'] || '').toLowerCase()
   const operationType = buySell === 'buy' ? 'buy' : buySell === 'sell' ? 'sell' : 'all'
+  const commentRaw = row['Order comment']
+  const commentClean = stripBrackets(commentRaw)
 
   return {
     type: row['Type'],
@@ -67,8 +74,9 @@ export function normalizeRow(row) {
     result: row['Result'],
     durationHours,
     magic: row['Magic number'],
-    comment: row['Order comment'],
-    strategy: extractStrategy(row['Order comment']),
+    comment: commentClean,
+    commentRaw: commentRaw,
+    strategy: extractStrategy(commentClean),
     account: row['Account'],
     operationType: operationType,
   }
@@ -88,7 +96,13 @@ export async function parseCsvFile(file) {
           const fields = results.meta?.fields || (rows[0] ? Object.keys(rows[0]) : [])
           const { missing } = validateHeaders(fields)
           const map = {}
-          for (const r of rows) { if (r.Ticket) map[r.Ticket] = r }
+          for (const r of rows) {
+            if (r.Ticket) {
+              const copy = { ...r }
+              copy['Order comment'] = stripBrackets(copy['Order comment'])
+              map[r.Ticket] = copy
+            }
+          }
           resolve({ normalized, fields, rawByTicket: map, missing })
         } catch (e) {
           reject(e)
@@ -108,6 +122,12 @@ export async function parseCsvText(text) {
   const fields = parsed.meta?.fields || (rows[0] ? Object.keys(rows[0]) : [])
   const { missing } = validateHeaders(fields)
   const map = {}
-  for (const r of rows) { if (r.Ticket) map[r.Ticket] = r }
+  for (const r of rows) {
+    if (r.Ticket) {
+      const copy = { ...r }
+      copy['Order comment'] = stripBrackets(copy['Order comment'])
+      map[r.Ticket] = copy
+    }
+  }
   return { normalized, fields, rawByTicket: map, missing }
 }
