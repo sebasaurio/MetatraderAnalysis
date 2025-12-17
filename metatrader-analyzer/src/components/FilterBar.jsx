@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import Select from 'react-select'
 import { useStore } from '../store/useStore'
 import { Flex, Box, Input, Button, NativeSelect, Text, VStack, HStack } from '@chakra-ui/react'
+import FancyNumberInput from './ui/FancyNumberInput'
 
 export default function FilterBar() {
   const { trades, filters, setFilters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -237,24 +238,20 @@ export default function FilterBar() {
       <VStack align="start" spacing={0}>
         <Text fontSize="xs" color="gray.400" mb={1}>Duración (min)</Text>
         <HStack gap={1}>
-           <Input 
+           <FancyNumberInput 
              size="sm" 
              placeholder="Min" 
-             w="60px" 
-             type="number"
+             w="70px" 
              value={filters.minDuration || ''}
-             onChange={(e) => setFilters({ ...filters, minDuration: e.target.value })}
-             borderColor="gray.700"
+             onChange={(val) => setFilters({ ...filters, minDuration: val })}
            />
            <Text color="gray.500">-</Text>
-           <Input 
+           <FancyNumberInput 
              size="sm" 
              placeholder="Max" 
-             w="60px" 
-             type="number"
+             w="70px" 
              value={filters.maxDuration || ''}
-             onChange={(e) => setFilters({ ...filters, maxDuration: e.target.value })}
-             borderColor="gray.700"
+             onChange={(val) => setFilters({ ...filters, maxDuration: val })}
            />
         </HStack>
       </VStack>
