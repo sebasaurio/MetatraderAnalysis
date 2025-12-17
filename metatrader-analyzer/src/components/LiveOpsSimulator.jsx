@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react'
 import { 
-  Box, Flex, Text, Table, Badge, Input, Checkbox, 
+  Box, Flex, Text, Table, Badge, Checkbox, 
   HStack, VStack, SimpleGrid
 } from '@chakra-ui/react'
 import TooltipIcon from './ui/TooltipIcon'
 import Card from './ui/Card'
+import FancyNumberInput from './ui/FancyNumberInput'
 
 function toDateKey(d) {
   if (!d) return 'Unknown'
@@ -163,23 +164,23 @@ export default function LiveOpsSimulator({ trades = [], selectedStrategies = [] 
        <Flex gap={4} wrap="wrap" align="center" mb={6}>
           <HStack gap={2}>
              <Text fontSize="sm" color="gray.400">Daily DD:</Text>
-             <Input size="sm" width="80px" type="number" value={dailyLimit} onChange={(e)=>setDailyLimit(Number(e.target.value))} borderColor="gray.700" />
+             <FancyNumberInput size="sm" width="80px" value={dailyLimit} onChange={(val)=>setDailyLimit(Number(val))} />
           </HStack>
           <HStack gap={2}>
              <Text fontSize="sm" color="gray.400">Weekly DD:</Text>
-             <Input size="sm" width="80px" type="number" value={weeklyLimit} onChange={(e)=>setWeeklyLimit(Number(e.target.value))} borderColor="gray.700" />
+             <FancyNumberInput size="sm" width="80px" value={weeklyLimit} onChange={(val)=>setWeeklyLimit(Number(val))} />
           </HStack>
           <HStack gap={2}>
              <Text fontSize="sm" color="gray.400">Racha:</Text>
-             <Input size="sm" width="60px" type="number" value={lossStreak} onChange={(e)=>setLossStreak(Number(e.target.value))} borderColor="gray.700" />
+             <FancyNumberInput size="sm" width="60px" value={lossStreak} onChange={(val)=>setLossStreak(Number(val))} />
           </HStack>
           <HStack gap={2}>
              <Text fontSize="sm" color="gray.400">Pausar:</Text>
-             <Input size="sm" width="60px" type="number" value={pauseTrades} onChange={(e)=>setPauseTrades(Number(e.target.value))} borderColor="gray.700" />
+             <FancyNumberInput size="sm" width="60px" value={pauseTrades} onChange={(val)=>setPauseTrades(Number(val))} />
           </HStack>
           <HStack gap={2}>
              <Text fontSize="sm" color="gray.400">Sostenidos:</Text>
-             <Input size="sm" width="60px" type="number" value={sustainedThreshold} onChange={(e)=>setSustainedThreshold(Number(e.target.value))} borderColor="gray.700" />
+             <FancyNumberInput size="sm" width="60px" value={sustainedThreshold} onChange={(val)=>setSustainedThreshold(Number(val))} />
           </HStack>
           
           <Checkbox.Root checked={applyGlobal} onCheckedChange={(e)=>setApplyGlobal(e.checked === true)}>

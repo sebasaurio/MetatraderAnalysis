@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react'
 import { Input, Checkbox, Button, SimpleGrid, Text, Box, Flex, Stack, NativeSelect } from '@chakra-ui/react'
-import { NumberInput, NumberInputField, NumberInputStepper, NumberIncrementStepper, NumberDecrementStepper } from '@chakra-ui/number-input'
 
 import Card from '../../components/ui/Card'
+import FancyNumberInput from '../../components/ui/FancyNumberInput'
 import { formatCurrency } from '../../shared/config/format'
 import { useRiskStore } from '../../store/useRiskStore'
 import { INSTRUMENTS, FUNDED_PRESETS, getPipValuePerLot } from '../../shared/config/risk'
@@ -183,13 +183,7 @@ export default function FundedAccountForm({ onClose }) {
             </Box>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Valor por pip (por 1 lote)</Text>
-              <NumberInput size="sm" value={pipValuePerLot} min={0} step={0.01} onChange={(val)=> setPipValuePerLot(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={pipValuePerLot} min={0} step={0.01} onChange={(val)=> setPipValuePerLot(val)} />
             </Box>
           </SimpleGrid>
           <Text fontSize="sm" color="gray.400" mt={2}>
@@ -237,63 +231,27 @@ export default function FundedAccountForm({ onClose }) {
           <SimpleGrid columns={2} spacing={6}>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Balance de la cuenta</Text>
-              <NumberInput size="sm" value={balance} min={0} step={10} onChange={(val)=> setBalance(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={balance} min={0} step={10} onChange={(val)=> setBalance(val)} />
             </Box>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Pérdida diaria máxima (%)</Text>
-              <NumberInput size="sm" value={dailyLossPct} min={0} max={100} step={0.1} onChange={(val)=> setDailyLossPct(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={dailyLossPct} min={0} max={100} step={0.1} onChange={(val)=> setDailyLossPct(val)} />
             </Box>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Drawdown total máximo (%)</Text>
-              <NumberInput size="sm" value={totalDdPct} min={0} max={100} step={0.1} onChange={(val)=> setTotalDdPct(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={totalDdPct} min={0} max={100} step={0.1} onChange={(val)=> setTotalDdPct(val)} />
             </Box>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Operaciones planificadas por día</Text>
-              <NumberInput size="sm" value={tradesPerDay} min={1} step={1} onChange={(val)=> setTradesPerDay(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={tradesPerDay} min={1} step={1} onChange={(val)=> setTradesPerDay(val)} />
             </Box>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Riesgo por operación planificado (%)</Text>
-              <NumberInput size="sm" value={riskPct} min={0} max={100} step={0.1} onChange={(val)=> setRiskPct(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={riskPct} min={0} max={100} step={0.1} onChange={(val)=> setRiskPct(val)} />
             </Box>
             <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Stop Loss (pips)</Text>
-              <NumberInput size="sm" value={stopPips} min={0} step={1} onChange={(val)=> setStopPips(val)}>
-                <NumberInputField />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
+              <FancyNumberInput size="sm" value={stopPips} min={0} step={1} onChange={(val)=> setStopPips(val)} />
             </Box>
           </SimpleGrid>
         </Card>

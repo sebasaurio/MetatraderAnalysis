@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { 
-  Box, Table, Input, Button, HStack, Text
+  Box, Table, Button, HStack, Text
 } from '@chakra-ui/react'
 import Card from './ui/Card'
+import FancyNumberInput from './ui/FancyNumberInput'
 import { DEFAULT_ALERT_THRESHOLDS, getAlertThresholds, setAlertThresholds } from '../shared/config/alerts'
 
 export default function ThresholdEditor() {
@@ -49,40 +50,40 @@ export default function ThresholdEditor() {
             <Table.Row _hover={{ bg: 'whiteAlpha.100' }}>
               <Table.Cell>Profit Factor</Table.Cell>
               <Table.Cell>
-                <Input size="sm" type="number" step="0.1" value={th.profitFactor.warning}
-                  onChange={(e) => handleChange('profitFactor.warning', Number(e.target.value))}
-                  width="100px" borderColor="gray.700" />
+                <FancyNumberInput size="sm" step={0.1} value={th.profitFactor.warning}
+                  onChange={(val) => handleChange('profitFactor.warning', Number(val))}
+                  width="100px" />
               </Table.Cell>
               <Table.Cell>
-                <Input size="sm" type="number" step="0.1" value={th.profitFactor.critical}
-                  onChange={(e) => handleChange('profitFactor.critical', Number(e.target.value))}
-                  width="100px" borderColor="gray.700" />
+                <FancyNumberInput size="sm" step={0.1} value={th.profitFactor.critical}
+                  onChange={(val) => handleChange('profitFactor.critical', Number(val))}
+                  width="100px" />
               </Table.Cell>
             </Table.Row>
             <Table.Row _hover={{ bg: 'whiteAlpha.100' }}>
               <Table.Cell>Win Rate (%)</Table.Cell>
               <Table.Cell>
-                 <Input size="sm" type="number" step="1" value={th.winRatePct.warning}
-                  onChange={(e) => handleChange('winRatePct.warning', Number(e.target.value))}
-                  width="100px" borderColor="gray.700" />
+                 <FancyNumberInput size="sm" step={1} value={th.winRatePct.warning}
+                  onChange={(val) => handleChange('winRatePct.warning', Number(val))}
+                  width="100px" />
               </Table.Cell>
               <Table.Cell>
-                 <Input size="sm" type="number" step="1" value={th.winRatePct.critical}
-                  onChange={(e) => handleChange('winRatePct.critical', Number(e.target.value))}
-                  width="100px" borderColor="gray.700" />
+                 <FancyNumberInput size="sm" step={1} value={th.winRatePct.critical}
+                  onChange={(val) => handleChange('winRatePct.critical', Number(val))}
+                  width="100px" />
               </Table.Cell>
             </Table.Row>
             <Table.Row _hover={{ bg: 'whiteAlpha.100' }}>
               <Table.Cell>DD × mediana beneficio abs</Table.Cell>
               <Table.Cell>
-                 <Input size="sm" type="number" step="1" value={th.drawdownMultipleOfMedianProfitAbs.warning}
-                  onChange={(e) => handleChange('drawdownMultipleOfMedianProfitAbs.warning', Number(e.target.value))}
-                  width="100px" borderColor="gray.700" />
+                 <FancyNumberInput size="sm" step={1} value={th.drawdownMultipleOfMedianProfitAbs.warning}
+                  onChange={(val) => handleChange('drawdownMultipleOfMedianProfitAbs.warning', Number(val))}
+                  width="100px" />
               </Table.Cell>
               <Table.Cell>
-                 <Input size="sm" type="number" step="1" value={th.drawdownMultipleOfMedianProfitAbs.critical}
-                  onChange={(e) => handleChange('drawdownMultipleOfMedianProfitAbs.critical', Number(e.target.value))}
-                  width="100px" borderColor="gray.700" />
+                 <FancyNumberInput size="sm" step={1} value={th.drawdownMultipleOfMedianProfitAbs.critical}
+                  onChange={(val) => handleChange('drawdownMultipleOfMedianProfitAbs.critical', Number(val))}
+                  width="100px" />
               </Table.Cell>
             </Table.Row>
           </Table.Body>
