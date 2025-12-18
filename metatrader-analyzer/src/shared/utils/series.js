@@ -8,6 +8,23 @@ export function buildEquitySeries(list = []) {
   })
 }
 
+export function buildUnderwater(list = []) {
+  const ordered = list.slice().sort((a, b) => new Date(a.closeTime || a.openTime || 0) - new Date(b.closeTime || b.openTime || 0))
+  let cum = 0
+  let peak = -Infinity
+  return ordered.map(t => {
+    cum += Number(t.netProfit || 0)
+    if (cum > peak) peak = cum
+    const dd = peak - cum // Absolute Drawdown
+    // To be safer with 0 balance starts, we often use relative % if balance is known.
+    // For now, let's stick to Absolute Drawdown if we don't know starting balance, 
+    // OR we can just return the negative value.
+    // Let's return the absolute negative value (distance from peak).
+    const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
+    return { time, drawdown: -dd }
+  })
+}
+
 export function computeMaxDrawdown(series = []) {
   let peak = -Infinity
   let maxDD = 0

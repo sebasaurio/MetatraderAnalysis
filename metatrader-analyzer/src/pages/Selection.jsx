@@ -16,6 +16,8 @@ import StrategyGatingDetails from '../components/StrategyGatingDetails'
 import LiveOpsSimulator from '../components/LiveOpsSimulator'
 import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
 import WeekHourPerformance from '../components/charts/WeekHourPerformance'
+import CorrelationMatrix from '../components/charts/CorrelationMatrix'
+import CalendarHeatmap from '../components/charts/CalendarHeatmap'
 import Card from '../components/ui/Card'
 import WeightEditor, { DEFAULT_WEIGHTS } from '../components/WeightEditor'
 import StrategyScatterChart from '../components/charts/StrategyScatterChart'
@@ -374,6 +376,10 @@ export default function Selection() {
           {/* TAB 2: Análisis Visual */}
           <Tabs.Content value="visual" px={0}>
              <VStack gap={6} align="stretch">
+                <Card title="Correlación de Estrategias (PnL Diario)">
+                   <CorrelationMatrix trades={selectedTrades} selectedStrategies={selectedStrategies} />
+                </Card>
+
                 <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6}>
                   <StrategyScatterChart stats={withScores} />
                   <StrategyRadarChart stats={withScores} selectedStrategies={selectedStrategies} />
@@ -394,6 +400,10 @@ export default function Selection() {
           {/* TAB 4: Segmentación */}
           <Tabs.Content value="segmentation" px={0}>
              <VStack gap={6} align="stretch">
+                <Card title="Mapa de Calor Diario (PnL Combinado)">
+                   <CalendarHeatmap trades={selectedTrades} />
+                </Card>
+
                 <Card title="Segmentación por Hora y Día">
                   <Flex align="center" mb={4}>
                      <Checkbox.Root checked={showSegmentation} onCheckedChange={(e) => setShowSegmentation(e.checked === true)}>
