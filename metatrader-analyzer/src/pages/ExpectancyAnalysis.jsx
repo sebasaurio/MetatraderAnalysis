@@ -1,0 +1,607 @@
+import React, { useMemo, useState } from 'react'
+import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, Legend, CartesianGrid, ReferenceLine, BarChart, Bar, Cell, LineChart, Line } from 'recharts'
+import { Box, Flex, Text, SimpleGrid, VStack, HStack, Checkbox, Stack, Badge, Slider, Input, Table } from '@chakra-ui/react'
+import Card from '../components/ui/Card'
+import { useStore } from '../store/useStore'
+import { selectFilteredTrades } from '../features/trades/selectors'
+import { computeStats } from '../features/strategy/selectors'
+import { formatCurrency } from '../shared/config/format'
+import { COLORS } from '../shared/constants/colors'
+import FilterBar from '../components/FilterBar'
+import ProbabilityConeChart from '../components/charts/ProbabilityConeChart'
+import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
+
+export default function ExpectancyAnalysis() {
+  const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
+  const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
+  
+  // We compute stats for ALL strategies to allow selection, regardless of current global filter if needed, 
+  // but usually we want to analyze what's in the current view. 
+  // However, for "Portfolio Builder" we might want to see all available strategies.
+  // Let's use the filtered trades but grouped by strategy.
+  const stats = useMemo(() => computeStats(filteredTrades), [filteredTrades])
+
+  // State for the portfolio builder section
+  const [portfolioSelection, setPortfolioSelection] = useState(new Set(selectedStrategies))
+  
+  // State for What-If Analysis
+  const [extraSlippage, setExtraSlippage] = useState(0)
+  const [extraCommission, setExtraCommission] = useState(0)
+
+  // Update portfolio selection when global selection changes
+  useMemo(() => {
+    if (selectedStrategies.length > 0) {
+        setPortfolioSelection(new Set(selectedStrategies))
+    }
+  }, [selectedStrategies])
+
+  const toggleStrategy = (strategy) => {
+    const newSet = new Set(portfolioSelection)
+    if (newSet.has(strategy)) {
+      newSet.delete(strategy)
+    } else {
+      newSet.add(strategy)
+    }
+    setPortfolioSelection(newSet)
+  }
+
+  // --- Portfolio Calculations ---
+  const portfolioStats = useMemo(() => {
+    // Filter trades based on portfolio selection
+    const selectedList = Array.from(portfolioSelection)
+    if (selectedList.length === 0) return null
+
+    const portfolioTrades = filteredTrades.filter(t => portfolioSelection.has(t.strategy))
+    
+    // Calculate aggregate metrics
+    const totalTrades = portfolioTrades.length
+    const totalNet = portfolioTrades.reduce((acc, t) => acc + (t.netProfit || 0), 0)
+    const expectancy = totalTrades > 0 ? totalNet / totalTrades : 0
+    
+    // Calculate Win Rate & Profit Factor
+    const wins = portfolioTrades.filter(t => (t.netProfit || 0) > 0)
+    const losses = portfolioTrades.filter(t => (t.netProfit || 0) < 0)
+    const winRate = totalTrades > 0 ? wins.length / totalTrades : 0
+    const sumWins = wins.reduce((acc, t) => acc + (t.netProfit || 0), 0)
+    const sumLosses = Math.abs(losses.reduce((acc, t) => acc + (t.netProfit || 0), 0))
+    const profitFactor = sumLosses > 0 ? sumWins / sumLosses : Infinity
+
+    // Calculate streaks
+    // Sort by close time for accurate streak calculation
+    const timeSortedTrades = [...portfolioTrades].sort((a, b) => (a.closeTime?.getTime() || 0) - (b.closeTime?.getTime() || 0))
+    let currentWinStreak = 0
+    let currentLossStreak = 0
+    let maxWinStreak = 0
+    let maxLossStreak = 0
+
+    // Calculate streaks
+    for (const t of timeSortedTrades) {
+        const pnl = t.netProfit || 0
+        if (pnl > 0) {
+            currentWinStreak++
+            currentLossStreak = 0
+            if (currentWinStreak > maxWinStreak) maxWinStreak = currentWinStreak
+        } else if (pnl < 0) {
+            currentLossStreak++
+            currentWinStreak = 0
+            if (currentLossStreak > maxLossStreak) maxLossStreak = currentLossStreak
+        }
+    }
+
+    // Calculate Drawdown (simplified for quick view)
+    let peak = 0
+    let currentEquity = 0
+    let maxDd = 0
+    for (const t of timeSortedTrades) {
+        currentEquity += (t.netProfit || 0)
+        if (currentEquity > peak) peak = currentEquity
+        const dd = peak - currentEquity
+        if (dd > maxDd) maxDd = dd
+    }
+
+    // Calculate SQN (System Quality Number)
+    // SQN = (Expectancy / StdDev) * sqrt(N)
+    let sqn = 0
+    let stdDev = 0
+    let kellyPct = 0
+
+    if (totalTrades > 0) {
+        const profits = portfolioTrades.map(t => t.netProfit || 0)
+        const variance = profits.reduce((sum, p) => sum + Math.pow(p - expectancy, 2), 0) / totalTrades
+        stdDev = Math.sqrt(variance)
+        if (stdDev > 0) {
+            sqn = (expectancy / stdDev) * Math.sqrt(totalTrades)
+        }
+
+        // Calculate Kelly Criterion
+        // K% = W - (1-W)/R
+        // Where W = Win Probability, R = Win/Loss Ratio (Avg Win / Avg Loss)
+        const avgWin = wins.length > 0 ? sumWins / wins.length : 0
+        const avgLoss = losses.length > 0 ? sumLosses / losses.length : 0 // sumLosses is absolute
+        
+        if (avgLoss > 0) {
+            const R = avgWin / avgLoss
+            kellyPct = winRate - ((1 - winRate) / R)
+        }
+    }
+
+    return {
+      count: selectedList.length,
+      totalTrades,
+      expectancy,
+      totalNet,
+      winRate,
+      profitFactor,
+      maxDd,
+      sqn,
+      stdDev,
+      kellyPct,
+      maxWinStreak,
+      maxLossStreak,
+      sortedTrades: timeSortedTrades 
+    }
+  }, [portfolioSelection, filteredTrades])
+
+  // --- Rolling Expectancy Data ---
+  const rollingData = useMemo(() => {
+    if (!portfolioStats || !portfolioStats.sortedTrades || portfolioStats.totalTrades < 50) return []
+    
+    const trades = portfolioStats.sortedTrades
+    const windowSize = 50
+    const data = []
+
+    for (let i = windowSize; i <= trades.length; i++) {
+        const windowTrades = trades.slice(i - windowSize, i)
+        const windowNet = windowTrades.reduce((acc, t) => acc + (t.netProfit || 0), 0)
+        const windowExpectancy = windowNet / windowSize
+        data.push({
+            index: i,
+            expectancy: windowExpectancy
+        })
+    }
+    return data
+  }, [portfolioStats])
+
+
+  // --- What-If Stats ---
+  const whatIfStats = useMemo(() => {
+    // Filter trades based on portfolio selection
+    const selectedList = Array.from(portfolioSelection)
+    if (selectedList.length === 0) return null
+
+    const portfolioTrades = filteredTrades.filter(t => portfolioSelection.has(t.strategy))
+    
+    // Apply What-If adjustments
+    // We assume slippage and commission are per trade cost
+    const adjustedTrades = portfolioTrades.map(t => {
+        const adjustedNet = (t.netProfit || 0) - extraSlippage - extraCommission
+        return { ...t, netProfit: adjustedNet }
+    })
+    
+    // Calculate aggregate metrics for adjusted trades
+    const totalTrades = adjustedTrades.length
+    const totalNet = adjustedTrades.reduce((acc, t) => acc + t.netProfit, 0)
+    const expectancy = totalTrades > 0 ? totalNet / totalTrades : 0
+    
+    // Calculate Win Rate & Profit Factor
+    const wins = adjustedTrades.filter(t => t.netProfit > 0)
+    const losses = adjustedTrades.filter(t => t.netProfit < 0)
+    const sumWins = wins.reduce((acc, t) => acc + t.netProfit, 0)
+    const sumLosses = Math.abs(losses.reduce((acc, t) => acc + t.netProfit, 0))
+    const profitFactor = sumLosses > 0 ? sumWins / sumLosses : Infinity
+
+    // Calculate SQN
+    let sqn = 0
+    if (totalTrades > 0) {
+        const profits = adjustedTrades.map(t => t.netProfit)
+        const variance = profits.reduce((sum, p) => sum + Math.pow(p - expectancy, 2), 0) / totalTrades
+        const stdDev = Math.sqrt(variance)
+        if (stdDev > 0) {
+            sqn = (expectancy / stdDev) * Math.sqrt(totalTrades)
+        }
+    }
+
+    return {
+      expectancy,
+      totalNet,
+      profitFactor,
+      sqn
+    }
+  }, [portfolioSelection, filteredTrades, extraSlippage, extraCommission])
+
+
+  // --- Scatter Data (Expectancy vs Frequency) ---
+  const scatterData = useMemo(() => {
+    return stats.map(s => ({
+      name: s.strategy,
+      x: s.total, // Frequency
+      y: s.expectancy, // Expectancy
+      z: s.profitFactor, // Bubble size context (or could be Total Net)
+      net: s.totalNet,
+      selected: portfolioSelection.has(s.strategy)
+    }))
+  }, [stats, portfolioSelection])
+
+  // --- Distribution Data ---
+  const distributionData = useMemo(() => {
+    // Histogram of expectancies
+    const buckets = {}
+    const bucketSize = 10 // Adjust based on data range?
+    // Let's do simple bar chart of Expectancy per Strategy sorted
+    return stats
+      .map(s => ({
+        strategy: s.strategy,
+        expectancy: s.expectancy,
+        selected: portfolioSelection.has(s.strategy)
+      }))
+      .sort((a, b) => b.expectancy - a.expectancy)
+  }, [stats, portfolioSelection])
+
+  return (
+    <div className="page-container">
+      <div className="header-actions">
+        <h1 className="page-title">Análisis de Esperanza Matemática</h1>
+        <FilterBar />
+      </div>
+
+      <VStack spacing={6} align="stretch">
+        
+        {/* --- Top Section: Scatter & Explanation --- */}
+        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
+          <Card title="Esperanza vs Frecuencia">
+            <Box height="400px" width="100%">
+              <ResponsiveContainer>
+                <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis type="number" dataKey="x" name="Trades" unit="" label={{ value: 'Cantidad de Trades', position: 'bottom', offset: 0 }} />
+                  <YAxis type="number" dataKey="y" name="Expectancy" unit="$" label={{ value: 'Esperanza ($)', angle: -90, position: 'insideLeft' }} />
+                  <ZAxis type="number" dataKey="z" range={[50, 400]} name="Profit Factor" />
+                  <Tooltip 
+                    cursor={{ strokeDasharray: '3 3' }}
+                    content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                            const data = payload[0].payload;
+                            return (
+                                <div className="custom-tooltip" style={{ backgroundColor: 'var(--panel)', padding: '10px', border: '1px solid var(--border)', borderRadius: '8px' }}>
+                                    <p className="label" style={{ fontWeight: 'bold', marginBottom: '5px'}}>{data.name}</p>
+                                    <p>Esperanza: <span style={{ color: data.y >= 0 ? '#4ade80' : '#f87171'}}>{formatCurrency(data.y)}</span></p>
+                                    <p>Trades: {data.x}</p>
+                                    <p>Profit Factor: {data.z.toFixed(2)}</p>
+                                    <p>Neto: {formatCurrency(data.net)}</p>
+                                </div>
+                            );
+                        }
+                        return null;
+                    }}
+                  />
+                  <Legend />
+                  <ReferenceLine y={0} stroke="#666" strokeDasharray="3 3" />
+                  <Scatter name="Estrategias" data={scatterData} fill="#8884d8">
+                    {scatterData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.selected ? '#818cf8' : '#4b5563'} fillOpacity={entry.selected ? 1 : 0.4} />
+                    ))}
+                  </Scatter>
+                </ScatterChart>
+              </ResponsiveContainer>
+            </Box>
+            <Text fontSize="xs" color="gray.500" mt={2}>
+              * El tamaño de la burbuja representa el Profit Factor. Las estrategias en la zona superior derecha son las más robustas (Alta esperanza, alta frecuencia).
+            </Text>
+          </Card>
+
+          <Card title="Ranking de Esperanza por Estrategia">
+            <Box height="400px" width="100%">
+                <ResponsiveContainer>
+                    <BarChart
+                        layout="vertical"
+                        data={distributionData.slice(0, 15)} // Top 15 to fit
+                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                    >
+                        <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.2}/>
+                        <XAxis type="number" />
+                        <YAxis dataKey="strategy" type="category" width={100} tick={{fontSize: 11}} />
+                        <Tooltip 
+                             contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                             formatter={(value) => formatCurrency(value)}
+                        />
+                        <ReferenceLine x={0} stroke="#666" />
+                        <Bar dataKey="expectancy" name="Esperanza ($)">
+                            {distributionData.slice(0, 15).map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.expectancy >= 0 ? (entry.selected ? '#4ade80' : '#22c55e') : '#f87171'} opacity={entry.selected ? 1 : 0.5} />
+                            ))}
+                        </Bar>
+                    </BarChart>
+                </ResponsiveContainer>
+            </Box>
+          </Card>
+        </SimpleGrid>
+
+        {/* --- Probability Cone Projection --- */}
+        {portfolioStats && portfolioStats.expectancy > 0 && (
+            <Card title="Proyección de Cono de Probabilidad (Próximos 100 Trades)">
+                <ProbabilityConeChart 
+                    expectancy={portfolioStats.expectancy} 
+                    stdDev={portfolioStats.stdDev} 
+                    startBalance={0} 
+                    numTrades={100}
+                />
+                <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
+                    Proyección de equity basada en la Esperanza y Desviación Estándar actual. El cono muestra el rango probable de resultados (68% y 95% de confianza). 
+                    Si tu curva real se sale del cono inferior, el sistema podría estar roto.
+                </Text>
+            </Card>
+        )}
+
+        {/* --- Rolling Expectancy Chart --- */}
+        {rollingData.length > 0 && (
+            <Card title="Evolución de la Esperanza (Rolling 50 trades)">
+                <Box height="300px" width="100%">
+                    <ResponsiveContainer>
+                        <LineChart data={rollingData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                            <XAxis dataKey="index" tick={false} label={{ value: 'Trades (Secuencia Temporal)', position: 'bottom', offset: 0 }} />
+                            <YAxis domain={['auto', 'auto']} />
+                            <Tooltip 
+                                contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                                formatter={(value) => formatCurrency(value)}
+                                labelFormatter={(label) => `Trade #${label}`}
+                            />
+                            <ReferenceLine y={0} stroke="#666" strokeDasharray="3 3" />
+                            <Line type="monotone" dataKey="expectancy" stroke="var(--accent)" dot={false} strokeWidth={2} />
+                        </LineChart>
+                    </ResponsiveContainer>
+                </Box>
+                <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
+                    Muestra cómo cambia la esperanza matemática del portafolio seleccionado en una ventana móvil de 50 operaciones. Una tendencia bajista indica degradación del sistema.
+                </Text>
+            </Card>
+        )}
+
+        {/* --- Monte Carlo Simulation --- */}
+        {portfolioStats && portfolioStats.totalTrades > 0 && (
+            <MonteCarloAnalysis trades={portfolioStats.sortedTrades} />
+        )}
+
+        {/* --- Portfolio Builder Section --- */}
+        <Card title="Simulador de Portafolio: Selección y Resultado Combinado">
+            <SimpleGrid columns={{ base: 1, md: 3 }} spacing={8}>
+                {/* Selection List */}
+                <Box gridColumn={{ base: "span 1", md: "span 2" }}>
+                    <Text mb={4} fontSize="sm" color="gray.400">Selecciona las estrategias para ver su Esperanza combinada:</Text>
+                    <SimpleGrid columns={{ base: 2, sm: 3, md: 4 }} spacing={2} maxHeight="300px" overflowY="auto" css={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { background: '#333' } }}>
+                        {stats.map(s => (
+                            <HStack 
+                                key={s.strategy} 
+                                as="button" 
+                                onClick={() => toggleStrategy(s.strategy)}
+                                p={2} 
+                                borderRadius="md" 
+                                bg={portfolioSelection.has(s.strategy) ? 'rgba(99,102,241,0.2)' : 'transparent'} 
+                                border="1px solid"
+                                borderColor={portfolioSelection.has(s.strategy) ? 'var(--accent)' : 'var(--border)'}
+                                _hover={{ borderColor: 'var(--accent)' }}
+                                justifyContent="space-between"
+                            >
+                                <Text fontSize="xs" isTruncated title={s.strategy} fontWeight={portfolioSelection.has(s.strategy) ? "bold" : "normal"}>
+                                    {s.strategy}
+                                </Text>
+                                <Badge colorScheme={s.expectancy > 0 ? 'green' : 'red'} fontSize="xx-small">
+                                    {formatCurrency(s.expectancy)}
+                                </Badge>
+                            </HStack>
+                        ))}
+                    </SimpleGrid>
+                </Box>
+
+                {/* Result Panel */}
+                <Box bg="rgba(0,0,0,0.2)" p={6} borderRadius="xl" border="1px solid var(--border)">
+                    <Text fontSize="lg" fontWeight="bold" mb={4} color="var(--accent)">Resultado Combinado</Text>
+                    
+                    {portfolioStats ? (
+                        <VStack align="stretch" spacing={4}>
+                            <Flex justify="space-between">
+                                <Text color="gray.400">Estrategias</Text>
+                                <Text fontWeight="bold">{portfolioStats.count}</Text>
+                            </Flex>
+                            <Flex justify="space-between">
+                                <Text color="gray.400">Trades Totales</Text>
+                                <Text fontWeight="bold">{portfolioStats.totalTrades}</Text>
+                            </Flex>
+                            <Box h="1px" bg="var(--border)" />
+                            <Flex justify="space-between" align="center">
+                                <Text color="gray.300" fontWeight="medium">Esperanza (Expectancy)</Text>
+                                <Text fontSize="xl" fontWeight="bold" color={portfolioStats.expectancy >= 0 ? '#4ade80' : '#f87171'}>
+                                    {formatCurrency(portfolioStats.expectancy)}
+                                </Text>
+                            </Flex>
+                            <Flex justify="space-between">
+                                <Text color="gray.400">Net Profit</Text>
+                                <Text color={portfolioStats.totalNet >= 0 ? '#4ade80' : '#f87171'}>{formatCurrency(portfolioStats.totalNet)}</Text>
+                            </Flex>
+                            <SimpleGrid columns={2} spacing={2} pt={2}>
+                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500">Win Rate</Text>
+                                    <Text fontWeight="bold">{(portfolioStats.winRate * 100).toFixed(1)}%</Text>
+                                </Box>
+                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500">Profit Factor</Text>
+                                    <Text fontWeight="bold">{portfolioStats.profitFactor.toFixed(2)}</Text>
+                                </Box>
+                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500">SQN</Text>
+                                    <Text fontWeight="bold" color={portfolioStats.sqn >= 2 ? (portfolioStats.sqn >= 3 ? '#4ade80' : '#fbbf24') : '#f87171'}>
+                                        {portfolioStats.sqn.toFixed(2)}
+                                    </Text>
+                                </Box>
+                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500">Kelly %</Text>
+                                    <Text fontWeight="bold" color={portfolioStats.kellyPct > 0 ? '#4ade80' : '#f87171'}>
+                                        {(portfolioStats.kellyPct * 100).toFixed(1)}%
+                                    </Text>
+                                </Box>
+                                <Box bg="rgba(239, 68, 68, 0.1)" p={2} borderRadius="md" textAlign="center" border="1px solid rgba(239, 68, 68, 0.2)" gridColumn="span 2">
+                                    <Text fontSize="xs" color="#f87171">Max Drawdown</Text>
+                                    <Text fontWeight="bold" color="#f87171">{formatCurrency(portfolioStats.maxDd)}</Text>
+                                </Box>
+                            </SimpleGrid>
+
+                            <Box mt={4} pt={4} borderTop="1px solid var(--border)">
+                                <Text fontSize="xs" color="gray.400" mb={2}>Análisis de Rachas (Streaks)</Text>
+                                <SimpleGrid columns={2} spacing={2}>
+                                    <Box bg="rgba(16, 185, 129, 0.1)" p={2} borderRadius="md" textAlign="center">
+                                        <Text fontSize="xs" color="green.400">Racha Ganadora Max</Text>
+                                        <Text fontWeight="bold" color="green.400">{portfolioStats.maxWinStreak} trades</Text>
+                                    </Box>
+                                    <Box bg="rgba(239, 68, 68, 0.1)" p={2} borderRadius="md" textAlign="center">
+                                        <Text fontSize="xs" color="red.400">Racha Perdedora Max</Text>
+                                        <Text fontWeight="bold" color="red.400">{portfolioStats.maxLossStreak} trades</Text>
+                                        <Text fontSize="xx-small" color="gray.500">
+                                            Prob. Teórica: {(Math.pow(1 - portfolioStats.winRate, portfolioStats.maxLossStreak) * 100).toPrecision(2)}%
+                                        </Text>
+                                    </Box>
+                                </SimpleGrid>
+                            </Box>
+                        </VStack>
+                    ) : (
+                        <Text color="gray.500" textAlign="center" py={10}>Selecciona estrategias para ver el análisis</Text>
+                    )}
+                </Box>
+            </SimpleGrid>
+          </Card>
+
+          {/* --- What-If Analysis Section --- */}
+          <Card title="Análisis de Sensibilidad (What-If)">
+            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={8}>
+                <VStack align="stretch" spacing={6}>
+                    <Text fontSize="sm" color="gray.400">
+                        Simula cómo afectarían costos adicionales (Slippage o Comisiones) a la esperanza matemática de tu portafolio actual.
+                    </Text>
+                    
+                    <Box>
+                        <Text mb={2} fontSize="sm">Slippage Adicional por Trade ($)</Text>
+                        <HStack>
+                            <Slider.Root 
+                                flex="1" 
+                                min={0} 
+                                max={50} 
+                                step={0.5} 
+                                value={[extraSlippage]} 
+                                onValueChange={(e) => setExtraSlippage(e.value[0])}
+                            >
+                                <Slider.Track bg="var(--border)">
+                                    <Slider.Range bg="var(--accent)" />
+                                </Slider.Track>
+                                <Slider.Thumb index={0} boxSize={4} />
+                            </Slider.Root>
+                            <Input 
+                                type="number"
+                                maxW="80px" 
+                                mr="2rem" 
+                                value={extraSlippage} 
+                                onChange={(e) => setExtraSlippage(parseFloat(e.target.value) || 0)}
+                                min={0}
+                                max={100}
+                                size="sm"
+                            />
+                        </HStack>
+                    </Box>
+
+                    <Box>
+                        <Text mb={2} fontSize="sm">Comisión Adicional por Trade ($)</Text>
+                        <HStack>
+                            <Slider.Root 
+                                flex="1" 
+                                min={0} 
+                                max={20} 
+                                step={0.1} 
+                                value={[extraCommission]} 
+                                onValueChange={(e) => setExtraCommission(e.value[0])}
+                            >
+                                <Slider.Track bg="var(--border)">
+                                    <Slider.Range bg="var(--accent)" />
+                                </Slider.Track>
+                                <Slider.Thumb index={0} boxSize={4} />
+                            </Slider.Root>
+                            <Input 
+                                type="number"
+                                maxW="80px" 
+                                mr="2rem" 
+                                value={extraCommission} 
+                                onChange={(e) => setExtraCommission(parseFloat(e.target.value) || 0)}
+                                min={0}
+                                max={50}
+                                size="sm"
+                            />
+                        </HStack>
+                    </Box>
+                </VStack>
+
+                <Box overflowX="auto">
+                    <Table.Root variant="simple" size="sm">
+                        <Table.Header>
+                            <Table.Row>
+                                <Table.ColumnHeader>Métrica</Table.ColumnHeader>
+                                <Table.ColumnHeader numeric>Actual</Table.ColumnHeader>
+                                <Table.ColumnHeader numeric>Simulado</Table.ColumnHeader>
+                                <Table.ColumnHeader numeric>Diferencia</Table.ColumnHeader>
+                            </Table.Row>
+                        </Table.Header>
+                        <Table.Body>
+                            <Table.Row>
+                                <Table.Cell>Esperanza</Table.Cell>
+                                <Table.Cell numeric color={portfolioStats?.expectancy >= 0 ? 'green.400' : 'red.400'}>
+                                    {portfolioStats ? formatCurrency(portfolioStats.expectancy) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric fontWeight="bold" color={whatIfStats?.expectancy >= 0 ? 'green.400' : 'red.400'}>
+                                    {whatIfStats ? formatCurrency(whatIfStats.expectancy) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric color="red.300">
+                                    {whatIfStats && portfolioStats ? formatCurrency(whatIfStats.expectancy - portfolioStats.expectancy) : '-'}
+                                </Table.Cell>
+                            </Table.Row>
+                            <Table.Row>
+                                <Table.Cell>Net Profit</Table.Cell>
+                                <Table.Cell numeric color={portfolioStats?.totalNet >= 0 ? 'green.400' : 'red.400'}>
+                                    {portfolioStats ? formatCurrency(portfolioStats.totalNet) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric fontWeight="bold" color={whatIfStats?.totalNet >= 0 ? 'green.400' : 'red.400'}>
+                                    {whatIfStats ? formatCurrency(whatIfStats.totalNet) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric color="red.300">
+                                    {whatIfStats && portfolioStats ? formatCurrency(whatIfStats.totalNet - portfolioStats.totalNet) : '-'}
+                                </Table.Cell>
+                            </Table.Row>
+                            <Table.Row>
+                                <Table.Cell>SQN</Table.Cell>
+                                <Table.Cell numeric>
+                                    {portfolioStats ? portfolioStats.sqn.toFixed(2) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric fontWeight="bold" color={whatIfStats?.sqn >= 2 ? (whatIfStats.sqn >= 3 ? 'green.400' : 'yellow.400') : 'red.400'}>
+                                    {whatIfStats ? whatIfStats.sqn.toFixed(2) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric color="red.300">
+                                    {whatIfStats && portfolioStats ? (whatIfStats.sqn - portfolioStats.sqn).toFixed(2) : '-'}
+                                </Table.Cell>
+                            </Table.Row>
+                            <Table.Row>
+                                <Table.Cell>Profit Factor</Table.Cell>
+                                <Table.Cell numeric>
+                                    {portfolioStats ? portfolioStats.profitFactor.toFixed(2) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric fontWeight="bold">
+                                    {whatIfStats ? whatIfStats.profitFactor.toFixed(2) : '-'}
+                                </Table.Cell>
+                                <Table.Cell numeric color="red.300">
+                                    {whatIfStats && portfolioStats ? (whatIfStats.profitFactor - portfolioStats.profitFactor).toFixed(2) : '-'}
+                                </Table.Cell>
+                            </Table.Row>
+                        </Table.Body>
+                    </Table.Root>
+                </Box>
+            </SimpleGrid>
+          </Card>
+
+      </VStack>
+    </div>
+  )
+}

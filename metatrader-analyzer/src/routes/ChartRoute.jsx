@@ -8,6 +8,7 @@ import MetricsSummary from '../components/MetricsSummary'
 import StrategyReport from '../components/StrategyReport'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import StrategyBenchmark from '../components/StrategyBenchmark'
+import ExpectancyAnalysis from '../pages/ExpectancyAnalysis'
 import { Box, Flex, Heading, Text, SimpleGrid } from '@chakra-ui/react'
 import {
   EquityChart,

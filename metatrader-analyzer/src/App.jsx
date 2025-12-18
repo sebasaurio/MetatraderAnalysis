@@ -7,6 +7,7 @@ import ChartRoute from './routes/ChartRoute'
 import Trades from './pages/Trades'
 import Selection from './pages/Selection'
 import RiskManagement from './pages/RiskManagement'
+import ExpectancyAnalysis from './pages/ExpectancyAnalysis'
 import { Toaster } from './components/ui/toaster'
 import './index.css'
 import './App.css'
@@ -20,6 +21,7 @@ function App() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/overview" element={<OverviewPage />} />
+          <Route path="/expectancy" element={<ExpectancyAnalysis />} />
           <Route path="/selection" element={<Selection />} />
           <Route path="/charts/:section" element={<ChartRoute />} />
           <Route path="/trades" element={<Trades />} />
