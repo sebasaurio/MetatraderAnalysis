@@ -110,28 +110,28 @@ export default function CorrelationMatrix({ trades, selectedStrategies }) {
   const gridSize = strategies.length + 1
   
   const getCellColor = (val) => {
-    if (val === 1) return 'gray.700' // Diagonal
-    // Correlation: -1 (Green) to +1 (Red)
-    // -1 -> 0 (Good/Green)
-    // 0 -> White/Gray
-    // +1 -> Red (Bad/correlated)
+    if (val === 1) return 'whiteAlpha.50' // Diagonal (Same strategy)
     
-    // Simpler: 
-    // > 0.7: High Red
-    // > 0.3: Light Red
-    // > -0.3: Gray
-    // < -0.3: Light Green
-    // < -0.7: High Green
+    // Continuous Gradient
+    // 0 -> Transparent
+    // +1 -> Red (Danger/Correlated)
+    // -1 -> Green (Hedge/Inverse)
     
-    if (val > 0.7) return 'red.600'
-    if (val > 0.3) return 'red.900' // Darker/Subtle red
-    if (val < -0.7) return 'green.600'
-    if (val < -0.3) return 'green.900'
-    return 'transparent'
+    if (val > 0) {
+        // Red Gradient
+        // 0 -> 0 opacity
+        // 1 -> 0.8 opacity
+        const opacity = Math.max(0.1, val * 0.9)
+        return `rgba(239, 68, 68, ${opacity})` // red.500
+    } else {
+        // Green Gradient
+        const opacity = Math.max(0.1, Math.abs(val) * 0.9)
+        return `rgba(16, 185, 129, ${opacity})` // emerald.500
+    }
   }
 
   const getTextColor = (val) => {
-      if (Math.abs(val) > 0.5) return 'white'
+      if (Math.abs(val) > 0.4) return 'white'
       return 'gray.400'
   }
 
@@ -155,8 +155,8 @@ export default function CorrelationMatrix({ trades, selectedStrategies }) {
                     </Flex>
                     {/* Cells */}
                     {matrixData[i].map((val, j) => (
-                         <Tooltip.Root key={`${i}-${j}`}>
-                           <Tooltip.Trigger>
+                         <Tooltip.Root key={`${i}-${j}`} openDelay={0} closeDelay={0}>
+                           <Tooltip.Trigger asChild>
                               <Flex 
                                   justify="center" 
                                   align="center" 
@@ -164,12 +164,16 @@ export default function CorrelationMatrix({ trades, selectedStrategies }) {
                                   border="1px solid" 
                                   borderColor="whiteAlpha.100"
                                   h="40px"
+                                  cursor="pointer"
+                                  transition="all 0.2s"
+                                  _hover={{ zIndex: 10, boxShadow: '0 0 8px rgba(0,0,0,0.5)' }}
+                                  title={`${strategies[i]} vs ${strategies[j]}: ${val.toFixed(2)}`}
                               >
                                   <Text fontSize="xs" color={getTextColor(val)}>{val.toFixed(2)}</Text>
                               </Flex>
                            </Tooltip.Trigger>
                            <Tooltip.Positioner>
-                              <Tooltip.Content>
+                              <Tooltip.Content bg="gray.900" color="white" px={3} py={2} borderRadius="md" fontSize="xs" border="1px solid" borderColor="whiteAlpha.300">
                                   <Tooltip.Arrow />
                                   {`${strategies[i]} vs ${strategies[j]}: ${val.toFixed(2)}`}
                               </Tooltip.Content>
@@ -179,6 +183,13 @@ export default function CorrelationMatrix({ trades, selectedStrategies }) {
                 </React.Fragment>
             ))}
         </Box>
+        
+        {/* Legend */}
+        <Flex mt={4} align="center" justify="flex-end" gap={3}>
+            <Text fontSize="xs" color="gray.400">-1 (Hedge)</Text>
+            <Box w="100px" h="8px" borderRadius="full" background="linear-gradient(to right, #10b981, transparent, #ef4444)" />
+            <Text fontSize="xs" color="gray.400">+1 (Correlacionado)</Text>
+        </Flex>
     </Box>
   )
 }

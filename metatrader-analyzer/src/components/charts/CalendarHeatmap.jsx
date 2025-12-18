@@ -10,9 +10,18 @@ export default function CalendarHeatmap({ trades }) {
     let maxAbs = 0
     const yearsSet = new Set()
 
+    if (!trades || !Array.isArray(trades)) return { years: [], yearData: map, maxAbsVal: 0 }
+
     trades.forEach(t => {
-      const d = t.closeTime || t.openTime
-      if (!d) return
+      // Robust date parsing
+      const rawDate = t.closeTime || t.openTime
+      let d = rawDate
+      if (typeof rawDate === 'string') {
+        d = new Date(rawDate)
+      }
+      
+      if (!d || isNaN(d.getTime())) return
+
       const y = d.getFullYear()
       const m = d.getMonth() // 0-11
       const day = d.getDate() // 1-31
@@ -46,7 +55,13 @@ export default function CalendarHeatmap({ trades }) {
     return `rgba(${baseColor}, ${alpha})`
   }
 
-  if (!trades || trades.length === 0) return null
+  if (!trades || trades.length === 0 || years.length === 0) {
+    return (
+      <Flex justify="center" align="center" h="100px" bg="gray.900" borderRadius="md">
+        <Text color="gray.500">No hay datos de trading disponibles para el mapa de calor.</Text>
+      </Flex>
+    )
+  }
 
   return (
     <Box>
@@ -85,21 +100,22 @@ export default function CalendarHeatmap({ trades }) {
                     }
 
                     return (
-                      <Tooltip.Root key={day}>
-                        <Tooltip.Trigger>
+                      <Tooltip.Root key={day} openDelay={0} closeDelay={0}>
+                        <Tooltip.Trigger asChild>
                           <Box 
                             flex={1} 
                             h="20px" 
                             m="1px" 
                             borderRadius="sm"
                             bg={pnl !== undefined ? getColor(pnl) : 'whiteAlpha.50'}
-                            cursor="default"
+                            cursor="pointer"
                             transition="all 0.2s"
-                            _hover={{ transform: 'scale(1.2)', zIndex: 10 }}
+                            _hover={{ transform: 'scale(1.2)', zIndex: 10, boxShadow: '0 0 8px rgba(0,0,0,0.5)' }}
+                            title={`${day} ${monthName} ${year}: ${pnl !== undefined ? formatCurrency(pnl) : 'Sin trades'}`}
                           />
                         </Tooltip.Trigger>
                         <Tooltip.Positioner>
-                          <Tooltip.Content>
+                          <Tooltip.Content bg="gray.900" color="white" px={3} py={2} borderRadius="md" fontSize="xs" border="1px solid" borderColor="whiteAlpha.300">
                             <Tooltip.Arrow />
                             {`${day} ${monthName} ${year}: ${pnl !== undefined ? formatCurrency(pnl) : 'Sin trades'}`}
                           </Tooltip.Content>
@@ -113,6 +129,13 @@ export default function CalendarHeatmap({ trades }) {
           </Box>
         </Box>
       ))}
+      
+      {/* Legend */}
+      <Flex mt={4} justify="flex-end" align="center" gap={3}>
+         <Text fontSize="xs" color="gray.400">Pérdida (Rojo)</Text>
+         <Box w="100px" h="8px" borderRadius="full" background="linear-gradient(to right, #ef4444, transparent, #10b981)" />
+         <Text fontSize="xs" color="gray.400">Ganancia (Verde)</Text>
+      </Flex>
     </Box>
   )
 }

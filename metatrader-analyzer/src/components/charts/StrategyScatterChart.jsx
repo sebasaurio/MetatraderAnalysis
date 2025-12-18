@@ -6,8 +6,8 @@ import Card from '../ui/Card'
 export default function StrategyScatterChart({ stats = [] }) {
   // const theme = useTheme()
 
-  const data = useMemo(() => {
-    return stats.map(s => ({
+  const { data, avgReturn, avgRisk } = useMemo(() => {
+    const points = stats.map(s => ({
       x: s.maxDdAbs, // Riesgo
       y: s.totalNet, // Retorno
       z: s.sqn,      // Calidad (tamaño)
@@ -15,6 +15,11 @@ export default function StrategyScatterChart({ stats = [] }) {
       pf: s.profitFactor,
       wr: s.winRate
     }))
+
+    const avgRet = points.reduce((acc, p) => acc + p.y, 0) / (points.length || 1)
+    const avgRsk = points.reduce((acc, p) => acc + p.x, 0) / (points.length || 1)
+
+    return { data: points, avgReturn: avgRet, avgRisk: avgRsk }
   }, [stats])
 
   const CustomTooltip = ({ active, payload }) => {
@@ -44,6 +49,10 @@ export default function StrategyScatterChart({ stats = [] }) {
             <ZAxis type="number" dataKey="z" range={[50, 400]} name="SQN" />
             <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />
             
+            {/* Quadrants */}
+            <ReferenceLine x={avgRisk} stroke="#555" strokeDasharray="3 3" label={{ position: 'top', value: 'Avg Risk', fill: '#555', fontSize: 10 }} />
+            <ReferenceLine y={avgReturn} stroke="#555" strokeDasharray="3 3" label={{ position: 'right', value: 'Avg Return', fill: '#555', fontSize: 10 }} />
+
             {/* Estrategias 'Buenas' (SQN > 2) */}
             <Scatter name="SQN > 2 (Excelentes)" data={data.filter(d => d.z >= 2)} fill="#48BB78" shape="circle" />
             {/* Estrategias 'Regulares' (1 < SQN < 2) */}

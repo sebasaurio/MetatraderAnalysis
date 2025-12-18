@@ -185,15 +185,22 @@ export default function Overview({ trades }) {
             <Box h="250px">
                 <ResponsiveContainer>
                     <AreaChart data={underwaterSeries} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                        <XAxis dataKey="time" tick={{ fontSize: 12, fill: '#9CA3AF' }} hide />
-                        <YAxis tick={{ fontSize: 12, fill: '#9CA3AF' }} width={60} />
+                        <defs>
+                            <linearGradient id="colorUnderwater" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.5}/>
+                                <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                            </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.5} />
+                        <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#9CA3AF' }} minTickGap={50} />
+                        <YAxis tick={{ fontSize: 10, fill: '#9CA3AF' }} width={60} />
                         <Tooltip 
                             contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
                             itemStyle={{ color: '#ef4444' }}
                             formatter={(val) => formatCurrency(val)}
+                            labelStyle={{ color: '#9CA3AF' }}
                         />
-                        <Area type="stepAfter" dataKey="drawdown" stroke="#ef4444" fill="#7f1d1d" strokeWidth={1} isAnimationActive={false} />
+                        <Area type="stepAfter" dataKey="drawdown" stroke="#ef4444" fill="url(#colorUnderwater)" strokeWidth={1} isAnimationActive={false} />
                     </AreaChart>
                 </ResponsiveContainer>
             </Box>
