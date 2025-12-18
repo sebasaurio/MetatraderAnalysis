@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react'
-import { Box, Button, Heading, Text, SimpleGrid, VStack, HStack, Spinner, Badge, Flex } from '@chakra-ui/react'
+import { Box, Button, Heading, Text, SimpleGrid, VStack, HStack, Spinner, Badge, Flex, Input } from '@chakra-ui/react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import Card from './ui/Card'
 
@@ -32,7 +32,7 @@ function computeEquity(pnls) {
 export default function MonteCarloAnalysis({ trades = [] }) {
   const [simulations, setSimulations] = useState(null)
   const [running, setRunning] = useState(false)
-  const [numSims] = useState(500) // 500 simulaciones por defecto
+  const [numSims, setNumSims] = useState(500) // 500 simulaciones por defecto
 
   const originalPnLs = useMemo(() => trades.map(t => Number(t.netProfit || 0)), [trades])
 
@@ -94,16 +94,31 @@ export default function MonteCarloAnalysis({ trades = [] }) {
   return (
     <Card title="Análisis de Monte Carlo">
       <VStack align="stretch" gap={6}>
-        <Flex justify="space-between" align="center">
-          <Text fontSize="sm" color="gray.400">
-            Simula {numSims} reordenamientos aleatorios de los trades para estimar la robustez y riesgo (Drawdown) probable.
-          </Text>
+        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
+          <Box flex="1">
+            <Text fontSize="sm" color="gray.400" mb={2}>
+              Simulaciones
+            </Text>
+            <Input 
+              type="number" 
+              value={numSims} 
+              onChange={(e) => setNumSims(Number(e.target.value))}
+              min={100} 
+              max={10000} 
+              step={100}
+              placeholder="Ej: 500"
+            />
+            <Text fontSize="xs" color="gray.500" mt={1}>
+                Reordenamientos aleatorios para estimar robustez y riesgo (100 - 10000).
+            </Text>
+          </Box>
           <Button 
             size="sm" 
             colorScheme="blue" 
             onClick={runSimulation} 
             isLoading={running}
             loadingText="Simulando..."
+            minW="150px"
           >
             Ejecutar Simulación
           </Button>

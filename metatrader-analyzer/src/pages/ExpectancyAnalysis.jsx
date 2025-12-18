@@ -9,7 +9,10 @@ import { formatCurrency } from '../shared/config/format'
 import { COLORS } from '../shared/constants/colors'
 import FilterBar from '../components/FilterBar'
 import ProbabilityConeChart from '../components/charts/ProbabilityConeChart'
+import StreakDistributionChart from '../components/charts/StreakDistributionChart'
+import RMultipleChart from '../components/charts/RMultipleChart'
 import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
+import ExpectancyBreakdown from '../components/charts/ExpectancyBreakdown'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -190,19 +193,30 @@ export default function ExpectancyAnalysis() {
     const sumLosses = Math.abs(losses.reduce((acc, t) => acc + t.netProfit, 0))
     const profitFactor = sumLosses > 0 ? sumWins / sumLosses : Infinity
 
-    // Calculate SQN
+    // Calculate SQN and CI
     let sqn = 0
+    let stdDev = 0
+    let ci95 = 0
+
     if (totalTrades > 0) {
         const profits = adjustedTrades.map(t => t.netProfit)
         const variance = profits.reduce((sum, p) => sum + Math.pow(p - expectancy, 2), 0) / totalTrades
-        const stdDev = Math.sqrt(variance)
+        stdDev = Math.sqrt(variance)
+        
         if (stdDev > 0) {
             sqn = (expectancy / stdDev) * Math.sqrt(totalTrades)
         }
+
+        // Confidence Interval (95%)
+        // Margin of Error = 1.96 * (stdDev / sqrt(N))
+        const stdError = stdDev / Math.sqrt(totalTrades)
+        ci95 = 1.96 * stdError
     }
 
     return {
       expectancy,
+      ci95,
+      stdDev,
       totalNet,
       profitFactor,
       sqn
@@ -244,17 +258,17 @@ export default function ExpectancyAnalysis() {
         <FilterBar />
       </div>
 
-      <VStack spacing={6} align="stretch">
+      <VStack spacing={8} align="stretch" pb={10}>
         
         {/* --- Top Section: Scatter & Explanation --- */}
-        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
-          <Card title="Esperanza vs Frecuencia">
+        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={8}>
+          <Card title="Esperanza vs Frecuencia" minH="450px">
             <Box height="400px" width="100%">
               <ResponsiveContainer>
-                <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 10 }}>
+                <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis type="number" dataKey="x" name="Trades" unit="" label={{ value: 'Cantidad de Trades', position: 'bottom', offset: 0 }} />
-                  <YAxis type="number" dataKey="y" name="Expectancy" unit="$" label={{ value: 'Esperanza ($)', angle: -90, position: 'insideLeft' }} />
+                  <XAxis type="number" dataKey="x" name="Trades" unit="" label={{ value: 'Cantidad de Trades', position: 'bottom', offset: 0, fill: '#718096', fontSize: 12 }} stroke="#718096" fontSize={12} />
+                  <YAxis type="number" dataKey="y" name="Expectancy" unit="$" label={{ value: 'Esperanza ($)', angle: -90, position: 'insideLeft', fill: '#718096', fontSize: 12 }} stroke="#718096" fontSize={12} />
                   <ZAxis type="number" dataKey="z" range={[50, 400]} name="Profit Factor" />
                   <Tooltip 
                     cursor={{ strokeDasharray: '3 3' }}
@@ -262,50 +276,54 @@ export default function ExpectancyAnalysis() {
                         if (active && payload && payload.length) {
                             const data = payload[0].payload;
                             return (
-                                <div className="custom-tooltip" style={{ backgroundColor: 'var(--panel)', padding: '10px', border: '1px solid var(--border)', borderRadius: '8px' }}>
-                                    <p className="label" style={{ fontWeight: 'bold', marginBottom: '5px'}}>{data.name}</p>
-                                    <p>Esperanza: <span style={{ color: data.y >= 0 ? '#4ade80' : '#f87171'}}>{formatCurrency(data.y)}</span></p>
-                                    <p>Trades: {data.x}</p>
-                                    <p>Profit Factor: {data.z.toFixed(2)}</p>
-                                    <p>Neto: {formatCurrency(data.net)}</p>
+                                <div className="custom-tooltip" style={{ backgroundColor: 'var(--panel)', padding: '12px', border: '1px solid var(--border)', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' }}>
+                                    <p className="label" style={{ fontWeight: 'bold', marginBottom: '8px', borderBottom: '1px solid var(--border)', paddingBottom: '4px'}}>{data.name}</p>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '4px 12px', fontSize: '0.85rem' }}>
+                                      <span style={{ color: 'gray' }}>Esperanza:</span> <span style={{ color: data.y >= 0 ? '#4ade80' : '#f87171', fontWeight: 'bold'}}>{formatCurrency(data.y)}</span>
+                                      <span style={{ color: 'gray' }}>Trades:</span> <span>{data.x}</span>
+                                      <span style={{ color: 'gray' }}>Profit Factor:</span> <span>{data.z.toFixed(2)}</span>
+                                      <span style={{ color: 'gray' }}>Neto:</span> <span>{formatCurrency(data.net)}</span>
+                                    </div>
                                 </div>
                             );
                         }
                         return null;
                     }}
                   />
-                  <Legend />
+                  <Legend wrapperStyle={{ paddingTop: '10px' }} />
                   <ReferenceLine y={0} stroke="#666" strokeDasharray="3 3" />
                   <Scatter name="Estrategias" data={scatterData} fill="#8884d8">
                     {scatterData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.selected ? '#818cf8' : '#4b5563'} fillOpacity={entry.selected ? 1 : 0.4} />
+                      <Cell key={`cell-${index}`} fill={entry.selected ? '#818cf8' : '#4b5563'} fillOpacity={entry.selected ? 1 : 0.4} stroke={entry.selected ? '#fff' : 'none'} strokeWidth={1} />
                     ))}
                   </Scatter>
                 </ScatterChart>
               </ResponsiveContainer>
             </Box>
-            <Text fontSize="xs" color="gray.500" mt={2}>
+            <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
               * El tamaño de la burbuja representa el Profit Factor. Las estrategias en la zona superior derecha son las más robustas (Alta esperanza, alta frecuencia).
             </Text>
           </Card>
 
-          <Card title="Ranking de Esperanza por Estrategia">
+          <Card title="Ranking de Esperanza por Estrategia" minH="450px">
             <Box height="400px" width="100%">
                 <ResponsiveContainer>
                     <BarChart
                         layout="vertical"
                         data={distributionData.slice(0, 15)} // Top 15 to fit
-                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                        margin={{ top: 10, right: 30, left: 40, bottom: 5 }}
                     >
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.2}/>
-                        <XAxis type="number" />
-                        <YAxis dataKey="strategy" type="category" width={100} tick={{fontSize: 11}} />
+                        <XAxis type="number" stroke="#718096" fontSize={12} tickFormatter={(val) => `$${val}`} />
+                        <YAxis dataKey="strategy" type="category" width={100} tick={{fontSize: 11, fill: '#A0AEC0'}} stroke="#718096" />
                         <Tooltip 
-                             contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                             formatter={(value) => formatCurrency(value)}
+                             cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                             contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)', borderRadius: '8px' }}
+                             formatter={(value) => [formatCurrency(value), 'Esperanza']}
+                             labelStyle={{ color: 'var(--accent)', fontWeight: 'bold', marginBottom: '4px' }}
                         />
                         <ReferenceLine x={0} stroke="#666" />
-                        <Bar dataKey="expectancy" name="Esperanza ($)">
+                        <Bar dataKey="expectancy" name="Esperanza ($)" radius={[0, 4, 4, 0]} barSize={20}>
                             {distributionData.slice(0, 15).map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={entry.expectancy >= 0 ? (entry.selected ? '#4ade80' : '#22c55e') : '#f87171'} opacity={entry.selected ? 1 : 0.5} />
                             ))}
@@ -357,9 +375,22 @@ export default function ExpectancyAnalysis() {
             </Card>
         )}
 
+        {/* --- Advanced Distribution Analysis --- */}
+        {portfolioStats && portfolioStats.totalTrades > 0 && (
+            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
+                <StreakDistributionChart trades={portfolioStats.sortedTrades} />
+                <RMultipleChart trades={portfolioStats.sortedTrades} />
+            </SimpleGrid>
+        )}
+
         {/* --- Monte Carlo Simulation --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
             <MonteCarloAnalysis trades={portfolioStats.sortedTrades} />
+        )}
+
+        {/* --- Expectancy Breakdown --- */}
+        {portfolioStats && portfolioStats.totalTrades > 0 && (
+            <ExpectancyBreakdown trades={portfolioStats.sortedTrades} />
         )}
 
         {/* --- Portfolio Builder Section --- */}
@@ -409,7 +440,12 @@ export default function ExpectancyAnalysis() {
                             </Flex>
                             <Box h="1px" bg="var(--border)" />
                             <Flex justify="space-between" align="center">
-                                <Text color="gray.300" fontWeight="medium">Esperanza (Expectancy)</Text>
+                                <Box>
+                                    <Text color="gray.300" fontWeight="medium">Esperanza (Expectancy)</Text>
+                                    <Text fontSize="xs" color="gray.500">
+                                        ± {formatCurrency(portfolioStats.ci95)} (95% CI)
+                                    </Text>
+                                </Box>
                                 <Text fontSize="xl" fontWeight="bold" color={portfolioStats.expectancy >= 0 ? '#4ade80' : '#f87171'}>
                                     {formatCurrency(portfolioStats.expectancy)}
                                 </Text>
@@ -439,9 +475,17 @@ export default function ExpectancyAnalysis() {
                                         {(portfolioStats.kellyPct * 100).toFixed(1)}%
                                     </Text>
                                 </Box>
-                                <Box bg="rgba(239, 68, 68, 0.1)" p={2} borderRadius="md" textAlign="center" border="1px solid rgba(239, 68, 68, 0.2)" gridColumn="span 2">
-                                    <Text fontSize="xs" color="#f87171">Max Drawdown</Text>
-                                    <Text fontWeight="bold" color="#f87171">{formatCurrency(portfolioStats.maxDd)}</Text>
+                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500">Max DD</Text>
+                                    <Text fontWeight="bold" color="#f87171">
+                                        {formatCurrency(portfolioStats.maxDd)}
+                                    </Text>
+                                </Box>
+                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500">Max Loss Streak</Text>
+                                    <Text fontWeight="bold" color="#f87171">
+                                        {portfolioStats.maxLossStreak}
+                                    </Text>
                                 </Box>
                             </SimpleGrid>
 
