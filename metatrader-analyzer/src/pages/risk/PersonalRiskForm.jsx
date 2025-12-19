@@ -17,6 +17,7 @@ export default function PersonalRiskForm({ onClose }) {
 
   const [instrument, setInstrument] = useState('EURUSD')
   const [balance, setBalance] = useState(10000)
+  const [leverage, setLeverage] = useState(100)
   const [riskPct, setRiskPct] = useState(1)
   const [stopPips, setStopPips] = useState(50)
   const [pipValuePerLot, setPipValuePerLot] = useState(getPipValuePerLot(instrument))
@@ -33,6 +34,7 @@ export default function PersonalRiskForm({ onClose }) {
             setProfileName(p.name || '')
             setInstrument(p.instrument || 'EURUSD')
             setBalance(p.balance ?? 10000)
+            setLeverage(p.leverage ?? 100)
             setRiskPct(p.riskPct ?? 1)
             setStopPips(p.stopPips ?? 50)
             setPipValuePerLot(p.pipValuePerLot ?? getPipValuePerLot(p.instrument || 'EURUSD'))
@@ -61,6 +63,11 @@ export default function PersonalRiskForm({ onClose }) {
   const kelly = useMemo(() => kellyFraction({ winRatePct, avgWin: number(avgWin), avgLoss: number(avgLoss) }), [winRatePct, avgWin, avgLoss])
   const halfKellyPct = (kelly * 50)
   const kellyPct = (kelly * 100)
+
+  const marginRequired = useMemo(() => {
+    if (!lotSize || !leverage) return 0
+    return (lotSize * 100000) / leverage
+  }, [lotSize, leverage])
 
   function handleSaveProfile() {
     const data = {
@@ -153,6 +160,11 @@ export default function PersonalRiskForm({ onClose }) {
               <Box>
                 <Text fontSize="sm" color="gray.400" mb={1}>Balance de Cuenta</Text>
                 <FancyNumberInput size="lg" value={balance} min={0} step={100} onChange={(val)=> setBalance(val)} fieldProps={{ fontSize: 'lg', fontWeight: 'bold' }} />
+              </Box>
+
+              <Box>
+                <Text fontSize="sm" color="gray.400" mb={1}>Apalancamiento (1:X)</Text>
+                <FancyNumberInput value={leverage} min={1} max={1000} step={1} onChange={(val)=> setLeverage(val)} />
               </Box>
 
               <Box>
@@ -257,6 +269,9 @@ export default function PersonalRiskForm({ onClose }) {
                                 <Text fontSize="sm" color="blue.100">
                                     Con un balance de <strong>{formatCurrency(balance)}</strong> y un stop de <strong>{stopPips} pips</strong>, 
                                     operar con <strong>{lotSize.toFixed(2)} lotes</strong> arriesgará exactamente <strong>{formatCurrency(riskAmount)}</strong>.
+                                </Text>
+                                <Text fontSize="xs" color="blue.200" mt={2}>
+                                    Margen requerido aprox: <strong>{marginRequired.toFixed(2)}</strong> (Unidades Base)
                                 </Text>
                             </Box>
                         </Flex>

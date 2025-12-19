@@ -54,6 +54,10 @@ export default function RiskProfileCard({ profile, type, onEdit, onDelete, onDup
             <Text fontSize="xs" color="gray.500">Stop Loss</Text>
             <Text>{profile.stopPips} pips</Text>
         </Box>
+        <Box>
+            <Text fontSize="xs" color="gray.500">Apalancamiento</Text>
+            <Text>1:{profile.leverage || 100}</Text>
+        </Box>
         {isFunded && (
              <Box>
              <Text fontSize="xs" color="gray.500">Max DD</Text>

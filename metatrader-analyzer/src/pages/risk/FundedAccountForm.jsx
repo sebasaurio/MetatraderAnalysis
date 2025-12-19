@@ -14,6 +14,7 @@ export default function FundedAccountForm({ onClose }) {
 
   const [instrument, setInstrument] = useState('EURUSD')
   const [balance, setBalance] = useState(10000)
+  const [leverage, setLeverage] = useState(100)
   const [dailyLossPct, setDailyLossPct] = useState(5) // típico 4–5%
   const [totalDdPct, setTotalDdPct] = useState(10) // típico 8–12%
   const [tradesPerDay, setTradesPerDay] = useState(3)
@@ -37,6 +38,7 @@ export default function FundedAccountForm({ onClose }) {
             setProfileName(p.name || '')
             setInstrument(p.instrument || 'EURUSD')
             setBalance(p.balance ?? 10000)
+            setLeverage(p.leverage ?? 100)
             setDailyLossPct(p.dailyLossPct ?? 5)
             setTotalDdPct(p.totalDdPct ?? 10)
             setTradesPerDay(p.tradesPerDay ?? 3)
@@ -51,6 +53,7 @@ export default function FundedAccountForm({ onClose }) {
         setProfileName('Mi Fondeo')
         setInstrument('EURUSD')
         setBalance(10000)
+        setLeverage(100)
         setDailyLossPct(5)
         setTotalDdPct(10)
         setTradesPerDay(3)
@@ -70,6 +73,7 @@ export default function FundedAccountForm({ onClose }) {
 
   const numbers = {
     balance: number(balance),
+    leverage: number(leverage),
     dailyLossPct: number(dailyLossPct),
     totalDdPct: number(totalDdPct),
     tradesPerDay: Math.max(1, number(tradesPerDay, 1)),
@@ -103,6 +107,12 @@ export default function FundedAccountForm({ onClose }) {
   if (riskAmount > (dailyLossAmount / numbers.tradesPerDay)) {
     warns.push('El riesgo por operación supera el límite diario distribuido por número de operaciones.')
   }
+
+  const marginRequired = useMemo(() => {
+    if (!lotSizeSafe || !numbers.leverage) return 0
+    return (lotSizeSafe * 100000) / numbers.leverage
+  }, [lotSizeSafe, numbers.leverage])
+
   if (ddSharePerTrade > 50) {
     warns.push('Advertencia: una operación consume más del 50% del drawdown total permitido.')
   }
@@ -234,6 +244,10 @@ export default function FundedAccountForm({ onClose }) {
               <FancyNumberInput size="sm" value={balance} min={0} step={10} onChange={(val)=> setBalance(val)} />
             </Box>
             <Box>
+              <Text fontSize="sm" fontWeight="medium" mb={1}>Apalancamiento (1:X)</Text>
+              <FancyNumberInput size="sm" value={leverage} min={1} max={1000} step={1} onChange={(val)=> setLeverage(val)} />
+            </Box>
+            <Box>
               <Text fontSize="sm" fontWeight="medium" mb={1}>Pérdida diaria máxima (%)</Text>
               <FancyNumberInput size="sm" value={dailyLossPct} min={0} max={100} step={0.1} onChange={(val)=> setDailyLossPct(val)} />
             </Box>
@@ -268,6 +282,7 @@ export default function FundedAccountForm({ onClose }) {
         <Card title="Tamaño de posición">
           <p>Tamaño con riesgo planificado: <strong>{lotSizePlanned.toFixed(3)} lotes</strong></p>
           <p>Tamaño seguro (distribución diaria): <strong>{lotSizeSafe.toFixed(3)} lotes</strong></p>
+          <p>Margen requerido aprox: <strong>{marginRequired.toFixed(2)}</strong> (Unidades Base)</p>
           <p style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
             Seguro = min(riesgo%, pérdida diaria%/operaciones) → recalculado en lotes.
           </p>
