@@ -307,7 +307,9 @@ export default function ExpectancyAnalysis() {
               </ResponsiveContainer>
             </Box>
             <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
-              * El tamaño de la burbuja representa el Profit Factor. Las estrategias en la zona superior derecha son las más robustas (Alta esperanza, alta frecuencia).
+              * Eje Y: Esperanza ($/trade) | Eje X: Cantidad de Trades | Burbuja: Profit Factor.
+              <br />
+              Las estrategias en la zona superior derecha son las ideales (Alta esperanza, alta frecuencia). Representa cuánto ganas en promedio por cada operación.
             </Text>
           </Card>
 
@@ -337,6 +339,10 @@ export default function ExpectancyAnalysis() {
                     </BarChart>
                 </ResponsiveContainer>
             </Box>
+            <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
+                Clasificación de estrategias por su Esperanza Matemática (Beneficio promedio neto por trade). 
+                Prioriza las estrategias superiores (barras verdes) para maximizar el retorno por esfuerzo operativo.
+            </Text>
           </Card>
         </SimpleGrid>
 

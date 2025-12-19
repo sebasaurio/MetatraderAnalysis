@@ -117,6 +117,10 @@ export default function ExpectancyMatrix({ currentWinRate, currentRR }) {
           </Text>
         </Flex>
       )}
+      <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
+        Esta matriz muestra la esperanza matemática teórica (en R-múltiplos) según Win Rate y Risk:Reward. 
+        Las celdas verdes son zonas rentables. La celda resaltada indica dónde se sitúa tu sistema actual.
+      </Text>
     </Box>
   )
 }
