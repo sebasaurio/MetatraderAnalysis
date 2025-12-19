@@ -13,6 +13,7 @@ import StreakDistributionChart from '../components/charts/StreakDistributionChar
 import RMultipleChart from '../components/charts/RMultipleChart'
 import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
 import ExpectancyBreakdown from '../components/charts/ExpectancyBreakdown'
+import ExpectancyMatrix from '../components/charts/ExpectancyMatrix'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -68,6 +69,10 @@ export default function ExpectancyAnalysis() {
     const sumWins = wins.reduce((acc, t) => acc + (t.netProfit || 0), 0)
     const sumLosses = Math.abs(losses.reduce((acc, t) => acc + (t.netProfit || 0), 0))
     const profitFactor = sumLosses > 0 ? sumWins / sumLosses : Infinity
+
+    const avgWin = wins.length > 0 ? sumWins / wins.length : 0
+    const avgLoss = losses.length > 0 ? sumLosses / losses.length : 0
+    const riskRewardRatio = avgLoss > 0 ? avgWin / avgLoss : 0
 
     // Calculate streaks
     // Sort by close time for accurate streak calculation
@@ -141,7 +146,8 @@ export default function ExpectancyAnalysis() {
       kellyPct,
       maxWinStreak,
       maxLossStreak,
-      sortedTrades: timeSortedTrades 
+      sortedTrades: timeSortedTrades,
+      riskRewardRatio
     }
   }, [portfolioSelection, filteredTrades])
 
@@ -333,6 +339,15 @@ export default function ExpectancyAnalysis() {
             </Box>
           </Card>
         </SimpleGrid>
+
+        {portfolioStats && (
+          <Card title="Posición en Matriz de Esperanza">
+            <ExpectancyMatrix 
+              currentWinRate={portfolioStats.winRate} 
+              currentRR={portfolioStats.riskRewardRatio} 
+            />
+          </Card>
+        )}
 
         {/* --- Probability Cone Projection --- */}
         {portfolioStats && portfolioStats.expectancy > 0 && (

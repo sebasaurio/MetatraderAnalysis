@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { Alert, Box, Stack, CloseButton } from '@chakra-ui/react'
+import { Alert, Box, Stack, IconButton } from '@chakra-ui/react'
+import { FiX } from 'react-icons/fi'
 import { useRiskStore } from '../../store/useRiskStore'
 
 export default function RiskAlerts() {

@@ -277,7 +277,7 @@ export default function WeekDetailModal({
                       <Tooltip 
                         contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
                         cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                        formatter={(val, name, ctx) => {
+                        formatter={(val) => {
                           return [fmtCurrency(val), `P/L`]
                         }} 
                       />

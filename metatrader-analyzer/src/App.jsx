@@ -7,6 +7,7 @@ import ChartRoute from './routes/ChartRoute'
 import Trades from './pages/Trades'
 import Selection from './pages/Selection'
 import RiskManagement from './pages/RiskManagement'
+import DataCleaner from './pages/DataCleaner'
 import ExpectancyAnalysis from './pages/ExpectancyAnalysis'
 import { Toaster } from './components/ui/toaster'
 import './index.css'
@@ -26,6 +27,7 @@ function App() {
           <Route path="/charts/:section" element={<ChartRoute />} />
           <Route path="/trades" element={<Trades />} />
           <Route path="/risk" element={<RiskManagement />} />
+          <Route path="/cleaner" element={<DataCleaner />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>

@@ -103,7 +103,7 @@ export async function parseCsvFile(file) {
               map[r.Ticket] = copy
             }
           }
-          resolve({ normalized, fields, rawByTicket: map, missing })
+          resolve({ normalized, fields, rawByTicket: map, missing, errors: results.errors, totalParsedRows: results.data.length })
         } catch (e) {
           reject(e)
         }
@@ -111,6 +111,10 @@ export async function parseCsvFile(file) {
       error: (err) => reject(err)
     })
   })
+}
+
+export function unparseCsv(data) {
+  return Papa.unparse(data)
 }
 
 export async function parseCsvText(text) {
@@ -129,5 +133,13 @@ export async function parseCsvText(text) {
       map[r.Ticket] = copy
     }
   }
-  return { normalized, fields, rawByTicket: map, missing }
+  return { 
+    normalized, 
+    fields, 
+    rawByTicket: map, 
+    missing, 
+    errors: parsed.errors, 
+    totalParsedRows: parsed.data.length,
+    rawRows: rows // Return raw rows for editing
+  }
 }
