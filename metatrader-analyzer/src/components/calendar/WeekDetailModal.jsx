@@ -6,7 +6,7 @@ import {
   Box, 
   Flex, 
   Text, 
-  Select, 
+  NativeSelect, 
   Button, 
   ButtonGroup, 
   SimpleGrid, 
@@ -110,35 +110,43 @@ export default function WeekDetailModal({
           <Flex gap={4} mb={6} wrap="wrap">
             <Box>
               <Text fontSize="xs" color="var(--muted)" mb={1}>Símbolo</Text>
-              <Select 
+              <NativeSelect.Root 
                 size="sm" 
-                value={weekFilter?.symbol || ''} 
-                onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), symbol: e.target.value })}
-                bg="var(--panel)"
-                borderColor="var(--border)"
-                borderRadius="md"
                 width="150px"
-                _hover={{ borderColor: 'var(--accent)' }}
               >
-                <option value="">Todos</option>
-                {symbols.map(s => <option key={s} value={s}>{s}</option>)}
-              </Select>
+                <NativeSelect.Field
+                  value={weekFilter?.symbol || ''} 
+                  onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), symbol: e.target.value })}
+                  bg="var(--panel)"
+                  borderColor="var(--border)"
+                  borderRadius="md"
+                  _hover={{ borderColor: 'var(--accent)' }}
+                >
+                  <option value="">Todos</option>
+                  {symbols.map(s => <option key={s} value={s}>{s}</option>)}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
             </Box>
             <Box>
               <Text fontSize="xs" color="var(--muted)" mb={1}>Estrategia</Text>
-              <Select 
+              <NativeSelect.Root 
                 size="sm" 
-                value={weekFilter?.strategy || ''} 
-                onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), strategy: e.target.value })}
-                bg="var(--panel)"
-                borderColor="var(--border)"
-                borderRadius="md"
                 width="200px"
-                _hover={{ borderColor: 'var(--accent)' }}
               >
-                <option value="">Todas</option>
-                {strategies.map(s => <option key={s} value={s}>{s}</option>)}
-              </Select>
+                <NativeSelect.Field
+                  value={weekFilter?.strategy || ''} 
+                  onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), strategy: e.target.value })}
+                  bg="var(--panel)"
+                  borderColor="var(--border)"
+                  borderRadius="md"
+                  _hover={{ borderColor: 'var(--accent)' }}
+                >
+                  <option value="">Todas</option>
+                  {strategies.map(s => <option key={s} value={s}>{s}</option>)}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
             </Box>
           </Flex>
 
@@ -270,7 +278,6 @@ export default function WeekDetailModal({
                         contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
                         cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                         formatter={(val, name, ctx) => {
-                          const p = ctx && ctx.payload
                           return [fmtCurrency(val), `P/L`]
                         }} 
                       />
