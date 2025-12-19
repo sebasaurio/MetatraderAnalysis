@@ -92,11 +92,11 @@ export default function MonteCarloAnalysis({ trades = [] }) {
   if (!trades.length) return null
 
   return (
-    <Card title="Análisis de Monte Carlo">
-      <VStack align="stretch" gap={6}>
+    <Card title="Análisis de Monte Carlo (Robustez)">
+      <VStack spacing={8} align="stretch">
         <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
-          <Box flex="1">
-            <Text fontSize="sm" color="gray.400" mb={2}>
+          <Box>
+            <Text fontWeight="bold" fontSize="md">
               Simulaciones
             </Text>
             <Input 

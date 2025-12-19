@@ -58,7 +58,7 @@ export default function ExpectancyBreakdown({ trades }) {
     if (!stats) return null
 
     return (
-        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
+        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
             {/* Long vs Short Card */}
             <Card title="Long vs Short">
                 <VStack spacing={4} align="stretch">

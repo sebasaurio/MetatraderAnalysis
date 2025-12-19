@@ -258,10 +258,10 @@ export default function ExpectancyAnalysis() {
         <FilterBar />
       </div>
 
-      <VStack spacing={8} align="stretch" pb={10}>
+      <VStack spacing={12} align="stretch" pb={16}>
         
         {/* --- Top Section: Scatter & Explanation --- */}
-        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={8}>
+        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
           <Card title="Esperanza vs Frecuencia" minH="450px">
             <Box height="400px" width="100%">
               <ResponsiveContainer>
@@ -377,7 +377,7 @@ export default function ExpectancyAnalysis() {
 
         {/* --- Advanced Distribution Analysis --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
-            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
+            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
                 <StreakDistributionChart trades={portfolioStats.sortedTrades} />
                 <RMultipleChart trades={portfolioStats.sortedTrades} />
             </SimpleGrid>
@@ -429,77 +429,84 @@ export default function ExpectancyAnalysis() {
                     <Text fontSize="lg" fontWeight="bold" mb={4} color="var(--accent)">Resultado Combinado</Text>
                     
                     {portfolioStats ? (
-                        <VStack align="stretch" spacing={4}>
-                            <Flex justify="space-between">
-                                <Text color="gray.400">Estrategias</Text>
-                                <Text fontWeight="bold">{portfolioStats.count}</Text>
-                            </Flex>
-                            <Flex justify="space-between">
-                                <Text color="gray.400">Trades Totales</Text>
-                                <Text fontWeight="bold">{portfolioStats.totalTrades}</Text>
-                            </Flex>
+                        <VStack align="stretch" spacing={6}>
+                            <Box>
+                                <Flex justify="space-between" mb={2}>
+                                    <Text color="gray.400">Estrategias</Text>
+                                    <Text fontWeight="bold">{portfolioStats.count}</Text>
+                                </Flex>
+                                <Flex justify="space-between">
+                                    <Text color="gray.400">Trades Totales</Text>
+                                    <Text fontWeight="bold">{portfolioStats.totalTrades}</Text>
+                                </Flex>
+                            </Box>
+                            
                             <Box h="1px" bg="var(--border)" />
-                            <Flex justify="space-between" align="center">
-                                <Box>
-                                    <Text color="gray.300" fontWeight="medium">Esperanza (Expectancy)</Text>
-                                    <Text fontSize="xs" color="gray.500">
-                                        ± {formatCurrency(portfolioStats.ci95)} (95% CI)
+                            
+                            <Box>
+                                <Flex justify="space-between" align="center" mb={2}>
+                                    <Box>
+                                        <Text color="gray.300" fontWeight="medium">Esperanza (Expectancy)</Text>
+                                        <Text fontSize="xs" color="gray.500">
+                                            ± {formatCurrency(portfolioStats.ci95)} (95% CI)
+                                        </Text>
+                                    </Box>
+                                    <Text fontSize="xl" fontWeight="bold" color={portfolioStats.expectancy >= 0 ? '#4ade80' : '#f87171'}>
+                                        {formatCurrency(portfolioStats.expectancy)}
                                     </Text>
+                                </Flex>
+                                <Flex justify="space-between">
+                                    <Text color="gray.400">Net Profit</Text>
+                                    <Text color={portfolioStats.totalNet >= 0 ? '#4ade80' : '#f87171'}>{formatCurrency(portfolioStats.totalNet)}</Text>
+                                </Flex>
+                            </Box>
+
+                            <SimpleGrid columns={2} spacing={6} pt={2}>
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>Win Rate</Text>
+                                    <Text fontWeight="bold" fontSize="lg">{(portfolioStats.winRate * 100).toFixed(1)}%</Text>
                                 </Box>
-                                <Text fontSize="xl" fontWeight="bold" color={portfolioStats.expectancy >= 0 ? '#4ade80' : '#f87171'}>
-                                    {formatCurrency(portfolioStats.expectancy)}
-                                </Text>
-                            </Flex>
-                            <Flex justify="space-between">
-                                <Text color="gray.400">Net Profit</Text>
-                                <Text color={portfolioStats.totalNet >= 0 ? '#4ade80' : '#f87171'}>{formatCurrency(portfolioStats.totalNet)}</Text>
-                            </Flex>
-                            <SimpleGrid columns={2} spacing={2} pt={2}>
-                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
-                                    <Text fontSize="xs" color="gray.500">Win Rate</Text>
-                                    <Text fontWeight="bold">{(portfolioStats.winRate * 100).toFixed(1)}%</Text>
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>Profit Factor</Text>
+                                    <Text fontWeight="bold" fontSize="lg">{portfolioStats.profitFactor.toFixed(2)}</Text>
                                 </Box>
-                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
-                                    <Text fontSize="xs" color="gray.500">Profit Factor</Text>
-                                    <Text fontWeight="bold">{portfolioStats.profitFactor.toFixed(2)}</Text>
-                                </Box>
-                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
-                                    <Text fontSize="xs" color="gray.500">SQN</Text>
-                                    <Text fontWeight="bold" color={portfolioStats.sqn >= 2 ? (portfolioStats.sqn >= 3 ? '#4ade80' : '#fbbf24') : '#f87171'}>
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>SQN</Text>
+                                    <Text fontWeight="bold" fontSize="lg" color={portfolioStats.sqn >= 2 ? (portfolioStats.sqn >= 3 ? '#4ade80' : '#fbbf24') : '#f87171'}>
                                         {portfolioStats.sqn.toFixed(2)}
                                     </Text>
                                 </Box>
-                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
-                                    <Text fontSize="xs" color="gray.500">Kelly %</Text>
-                                    <Text fontWeight="bold" color={portfolioStats.kellyPct > 0 ? '#4ade80' : '#f87171'}>
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>Kelly %</Text>
+                                    <Text fontWeight="bold" fontSize="lg" color={portfolioStats.kellyPct > 0 ? '#4ade80' : '#f87171'}>
                                         {(portfolioStats.kellyPct * 100).toFixed(1)}%
                                     </Text>
                                 </Box>
-                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
-                                    <Text fontSize="xs" color="gray.500">Max DD</Text>
-                                    <Text fontWeight="bold" color="#f87171">
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>Max DD</Text>
+                                    <Text fontWeight="bold" fontSize="lg" color="#f87171">
                                         {formatCurrency(portfolioStats.maxDd)}
                                     </Text>
                                 </Box>
-                                <Box bg="var(--bg)" p={2} borderRadius="md" textAlign="center">
-                                    <Text fontSize="xs" color="gray.500">Max Loss Streak</Text>
-                                    <Text fontWeight="bold" color="#f87171">
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>Max Loss Streak</Text>
+                                    <Text fontWeight="bold" fontSize="lg" color="#f87171">
                                         {portfolioStats.maxLossStreak}
                                     </Text>
                                 </Box>
                             </SimpleGrid>
 
-                            <Box mt={4} pt={4} borderTop="1px solid var(--border)">
-                                <Text fontSize="xs" color="gray.400" mb={2}>Análisis de Rachas (Streaks)</Text>
-                                <SimpleGrid columns={2} spacing={2}>
-                                    <Box bg="rgba(16, 185, 129, 0.1)" p={2} borderRadius="md" textAlign="center">
-                                        <Text fontSize="xs" color="green.400">Racha Ganadora Max</Text>
-                                        <Text fontWeight="bold" color="green.400">{portfolioStats.maxWinStreak} trades</Text>
+                            <Box mt={4} pt={6} borderTop="1px solid var(--border)">
+                                <Text fontSize="sm" color="gray.400" mb={4} fontWeight="medium">Análisis de Rachas (Streaks)</Text>
+                                <SimpleGrid columns={2} spacing={6}>
+                                    <Box bg="rgba(16, 185, 129, 0.1)" p={4} borderRadius="md" textAlign="center">
+                                        <Text fontSize="xs" color="green.400" mb={1}>Racha Ganadora Max</Text>
+                                        <Text fontWeight="bold" fontSize="xl" color="green.400">{portfolioStats.maxWinStreak} trades</Text>
                                     </Box>
-                                    <Box bg="rgba(239, 68, 68, 0.1)" p={2} borderRadius="md" textAlign="center">
-                                        <Text fontSize="xs" color="red.400">Racha Perdedora Max</Text>
-                                        <Text fontWeight="bold" color="red.400">{portfolioStats.maxLossStreak} trades</Text>
-                                        <Text fontSize="xx-small" color="gray.500">
+                                    <Box bg="rgba(239, 68, 68, 0.1)" p={4} borderRadius="md" textAlign="center">
+                                        <Text fontSize="xs" color="red.400" mb={1}>Racha Perdedora Max</Text>
+                                        <Text fontWeight="bold" fontSize="xl" color="red.400">{portfolioStats.maxLossStreak} trades</Text>
+                                        <Text fontSize="xx-small" color="gray.500" mt={1}>
                                             Prob. Teórica: {(Math.pow(1 - portfolioStats.winRate, portfolioStats.maxLossStreak) * 100).toPrecision(2)}%
                                         </Text>
                                     </Box>
