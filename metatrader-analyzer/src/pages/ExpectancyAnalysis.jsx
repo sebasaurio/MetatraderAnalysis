@@ -21,6 +21,8 @@ import RiskOfRuinSimulator from '../components/charts/RiskOfRuinSimulator'
 import OutlierAnalysis from '../components/charts/OutlierAnalysis'
 import StabilityAnalysis from '../components/charts/StabilityAnalysis'
 import StagnationAnalysis from '../components/charts/StagnationAnalysis'
+import RobustnessMetrics from '../components/charts/RobustnessMetrics'
+import ScenarioSimulator from '../components/charts/ScenarioSimulator'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -359,6 +361,12 @@ export default function ExpectancyAnalysis() {
         </SimpleGrid>
 
         {portfolioStats && (
+            <Box mb={12}>
+                <RobustnessMetrics trades={portfolioStats.sortedTrades} />
+            </Box>
+        )}
+
+        {portfolioStats && (
             <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
               <Card title="Posición en Matriz de Esperanza">
                 <ExpectancyMatrix 
@@ -436,6 +444,13 @@ export default function ExpectancyAnalysis() {
                     <CalendarHeatmap trades={portfolioStats.sortedTrades} />
                 </Card>
             </>
+        )}
+
+        {/* --- Scenario Simulator --- */}
+        {portfolioStats && portfolioStats.totalTrades > 0 && (
+            <Card title="Simulador de Escenarios Adversos">
+                <ScenarioSimulator trades={portfolioStats.sortedTrades} />
+            </Card>
         )}
 
         {/* --- Robustness Analysis (Monte Carlo & Outliers) --- */}

@@ -1,12 +1,37 @@
 import Papa from 'papaparse'
 import { parse } from 'date-fns'
 
-export const REQUIRED_COLUMNS = [
+export const KNOWN_COLUMNS = [
   'Type','Ticket','Symbol','Lots','Buy/sell','Open Price','Close price','Open time','Close time','Open date','Close date','Profit','Swap','Commission','Net profit','T/P','S/L','Pips','Result','Trade duration (hours)','Magic number','Order comment','Account'
 ]
 
+export const REQUIRED_COLUMNS = [
+  'Ticket','Symbol','Open time','Profit'
+]
+
+export function resolveColumnMapping(fields) {
+  const mapping = {}
+  
+  // Create a map of lowercased field names to actual field names
+  const fieldMap = {}
+  fields.forEach(f => {
+    if (f) fieldMap[f.toLowerCase()] = f
+  })
+  
+  // Map all known columns
+  KNOWN_COLUMNS.forEach(col => {
+    const match = fieldMap[col.toLowerCase()]
+    if (match) {
+      mapping[col] = match
+    }
+  })
+  
+  return mapping
+}
+
 export function validateHeaders(fields = []) {
-  const missing = REQUIRED_COLUMNS.filter(c => !fields.includes(c))
+  const mapping = resolveColumnMapping(fields)
+  const missing = REQUIRED_COLUMNS.filter(req => !mapping[req])
   return { missing }
 }
 
@@ -37,47 +62,63 @@ export function parseDateTime(s) {
   }
 }
 
-export function normalizeRow(row) {
-  const openTime = parseDateTime(row['Open time'])
-  const closeTime = parseDateTime(row['Close time'])
-  const rawDuration = toNumber(row['Trade duration (hours)'])
+export function normalizeRow(row, mapping) {
+  // Helper to get value using mapping or direct access
+  const get = (key) => {
+    const actualKey = mapping ? mapping[key] : key
+    return row[actualKey]
+  }
+
+  const openTime = parseDateTime(get('Open time'))
+  const closeTime = parseDateTime(get('Close time'))
+  const rawDuration = toNumber(get('Trade duration (hours)'))
   const computedDuration = (openTime && closeTime && openTime.getTime && closeTime.getTime)
     ? Math.max(0, (closeTime.getTime() - openTime.getTime()) / 3600000)
     : 0
   const durationHours = (Number.isFinite(rawDuration) && rawDuration > 0) ? rawDuration : computedDuration
   
-  // Determinar operationType basado en Buy/sell
-  const buySell = String(row['Buy/sell'] || '').toLowerCase()
-  const operationType = buySell === 'buy' ? 'buy' : buySell === 'sell' ? 'sell' : 'all'
-  const commentRaw = row['Order comment']
+  // Determinar operationType basado en Buy/sell o Type
+  let rawSide = get('Buy/sell')
+  if (!rawSide) {
+    // Fallback: try 'Type' column if Buy/sell is missing
+    rawSide = get('Type')
+  }
+  
+  const buySell = String(rawSide || '').toLowerCase()
+  // MT4 exports often have Type as "buy" or "sell" directly
+  // StrategyQuant might have "Buy/sell" column
+  
+  const operationType = (buySell.includes('buy')) ? 'buy' : (buySell.includes('sell')) ? 'sell' : 'all'
+  
+  const commentRaw = get('Order comment')
   const commentClean = stripBrackets(commentRaw)
 
   return {
-    type: row['Type'],
-    ticket: row['Ticket'],
-    symbol: String(row['Symbol'] || '').trim(),
-    lots: toNumber(row['Lots']),
-    side: row['Buy/sell'],
-    openPrice: toNumber(row['Open Price']),
-    closePrice: toNumber(row['Close price']),
+    type: get('Type'),
+    ticket: get('Ticket'),
+    symbol: String(get('Symbol') || '').trim(),
+    lots: toNumber(get('Lots')),
+    side: rawSide, // Keep original side string
+    openPrice: toNumber(get('Open Price')),
+    closePrice: toNumber(get('Close price')),
     openTime,
     closeTime,
-    openDate: row['Open date'],
-    closeDate: row['Close date'],
-    profit: toNumber(row['Profit']),
-    swap: toNumber(row['Swap']),
-    commission: toNumber(row['Commission']),
-    netProfit: toNumber(row['Net profit']),
-    tp: row['T/P'],
-    sl: row['S/L'],
-    pips: toNumber(row['Pips']),
-    result: row['Result'],
+    openDate: get('Open date'),
+    closeDate: get('Close date'),
+    profit: toNumber(get('Profit')),
+    swap: toNumber(get('Swap')),
+    commission: toNumber(get('Commission')),
+    netProfit: toNumber(get('Net profit')),
+    tp: get('T/P'),
+    sl: get('S/L'),
+    pips: toNumber(get('Pips')),
+    result: get('Result'),
     durationHours,
-    magic: row['Magic number'],
+    magic: get('Magic number'),
     comment: commentClean,
     commentRaw: commentRaw,
     strategy: extractStrategy(commentClean),
-    account: row['Account'],
+    account: get('Account'),
     operationType: operationType,
   }
 }
@@ -91,16 +132,25 @@ export async function parseCsvFile(file) {
       beforeFirstChunk: (chunk) => chunk.replace(/^sep=.*\r?\n/, ''),
       complete: (results) => {
         try {
-          const rows = results.data.filter(r => r && r.Symbol)
-          const normalized = rows.map(normalizeRow)
+          const rows = results.data.filter(r => r && (r.Symbol || Object.values(r).some(v => v)))
           const fields = results.meta?.fields || (rows[0] ? Object.keys(rows[0]) : [])
+          
+          const mapping = resolveColumnMapping(fields)
           const { missing } = validateHeaders(fields)
+          
+          const normalized = rows.map(r => normalizeRow(r, mapping))
+          
           const map = {}
           for (const r of rows) {
-            if (r.Ticket) {
+            // Need to find Ticket using mapping
+            const ticketKey = mapping['Ticket'] || 'Ticket'
+            if (r[ticketKey]) {
               const copy = { ...r }
-              copy['Order comment'] = stripBrackets(copy['Order comment'])
-              map[r.Ticket] = copy
+              const commentKey = mapping['Order comment'] || 'Order comment'
+              if (copy[commentKey]) {
+                copy[commentKey] = stripBrackets(copy[commentKey])
+              }
+              map[r[ticketKey]] = copy
             }
           }
           resolve({ normalized, fields, rawByTicket: map, missing, errors: results.errors, totalParsedRows: results.data.length })
@@ -121,16 +171,24 @@ export async function parseCsvText(text) {
   // quitar "sep=," si está presente
   const cleaned = text.replace(/^sep=.*\r?\n/, '')
   const parsed = Papa.parse(cleaned, { header: true, skipEmptyLines: true })
-  const rows = parsed.data.filter(r => r && r.Symbol)
-  const normalized = rows.map(normalizeRow)
+  const rows = parsed.data.filter(r => r && (r.Symbol || Object.values(r).some(v => v)))
   const fields = parsed.meta?.fields || (rows[0] ? Object.keys(rows[0]) : [])
+  
+  const mapping = resolveColumnMapping(fields)
   const { missing } = validateHeaders(fields)
+  
+  const normalized = rows.map(r => normalizeRow(r, mapping))
+  
   const map = {}
   for (const r of rows) {
-    if (r.Ticket) {
+    const ticketKey = mapping['Ticket'] || 'Ticket'
+    if (r[ticketKey]) {
       const copy = { ...r }
-      copy['Order comment'] = stripBrackets(copy['Order comment'])
-      map[r.Ticket] = copy
+      const commentKey = mapping['Order comment'] || 'Order comment'
+      if (copy[commentKey]) {
+         copy[commentKey] = stripBrackets(copy[commentKey])
+      }
+      map[r[ticketKey]] = copy
     }
   }
   return { 

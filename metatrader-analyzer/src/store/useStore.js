@@ -33,5 +33,12 @@ export const useStore = create(persist((set) => ({
   resetAll: () => set({ trades: [], headers: [], rawByTicket: {}, filters: initialFilters, selectedStrategies: [], strategyWeights: {}, error: '' }),
 }), {
   name: 'metatrader-analyzer-store',
-  partialize: (state) => ({ filters: state.filters, selectedStrategies: state.selectedStrategies, strategyWeights: state.strategyWeights })
+  partialize: (state) => ({ 
+    trades: state.trades,
+    headers: state.headers,
+    rawByTicket: state.rawByTicket,
+    filters: state.filters, 
+    selectedStrategies: state.selectedStrategies, 
+    strategyWeights: state.strategyWeights 
+  })
 }))
