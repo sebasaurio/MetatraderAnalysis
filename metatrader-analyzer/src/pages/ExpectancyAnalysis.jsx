@@ -19,6 +19,8 @@ import CorrelationMatrix from '../components/charts/CorrelationMatrix'
 import CalendarHeatmap from '../components/charts/CalendarHeatmap'
 import RiskOfRuinSimulator from '../components/charts/RiskOfRuinSimulator'
 import OutlierAnalysis from '../components/charts/OutlierAnalysis'
+import StabilityAnalysis from '../components/charts/StabilityAnalysis'
+import StagnationAnalysis from '../components/charts/StagnationAnalysis'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -441,6 +443,14 @@ export default function ExpectancyAnalysis() {
             <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
                 <MonteCarloAnalysis trades={portfolioStats.sortedTrades} />
                 <OutlierAnalysis trades={portfolioStats.sortedTrades} />
+            </SimpleGrid>
+        )}
+
+        {/* --- Stability & Stagnation (Expert Tools) --- */}
+        {portfolioStats && portfolioStats.totalTrades > 50 && (
+            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+                <StabilityAnalysis trades={portfolioStats.sortedTrades} />
+                <StagnationAnalysis trades={portfolioStats.sortedTrades} />
             </SimpleGrid>
         )}
 
