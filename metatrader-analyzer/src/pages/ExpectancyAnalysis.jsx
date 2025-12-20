@@ -14,6 +14,11 @@ import RMultipleChart from '../components/charts/RMultipleChart'
 import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
 import ExpectancyBreakdown from '../components/charts/ExpectancyBreakdown'
 import ExpectancyMatrix from '../components/charts/ExpectancyMatrix'
+import KellyCriterion from '../components/charts/KellyCriterion'
+import CorrelationMatrix from '../components/charts/CorrelationMatrix'
+import CalendarHeatmap from '../components/charts/CalendarHeatmap'
+import RiskOfRuinSimulator from '../components/charts/RiskOfRuinSimulator'
+import OutlierAnalysis from '../components/charts/OutlierAnalysis'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -107,6 +112,8 @@ export default function ExpectancyAnalysis() {
         if (dd > maxDd) maxDd = dd
     }
 
+    const recoveryFactor = maxDd > 0 ? totalNet / maxDd : totalNet > 0 ? 100 : 0
+
     // Calculate SQN (System Quality Number)
     // SQN = (Expectancy / StdDev) * sqrt(N)
     let sqn = 0
@@ -147,7 +154,10 @@ export default function ExpectancyAnalysis() {
       maxWinStreak,
       maxLossStreak,
       sortedTrades: timeSortedTrades,
-      riskRewardRatio
+      riskRewardRatio,
+      avgWin,
+      avgLoss,
+      recoveryFactor
     }
   }, [portfolioSelection, filteredTrades])
 
@@ -347,28 +357,44 @@ export default function ExpectancyAnalysis() {
         </SimpleGrid>
 
         {portfolioStats && (
-          <Card title="Posición en Matriz de Esperanza">
-            <ExpectancyMatrix 
-              currentWinRate={portfolioStats.winRate} 
-              currentRR={portfolioStats.riskRewardRatio} 
-            />
-          </Card>
+            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+              <Card title="Posición en Matriz de Esperanza">
+                <ExpectancyMatrix 
+                  currentWinRate={portfolioStats.winRate} 
+                  currentRR={portfolioStats.riskRewardRatio} 
+                />
+              </Card>
+              <Card title="Gestión Monetaria (Kelly)">
+                 <KellyCriterion 
+                    winRate={portfolioStats.winRate}
+                    riskRewardRatio={portfolioStats.riskRewardRatio}
+                 />
+              </Card>
+            </SimpleGrid>
         )}
 
-        {/* --- Probability Cone Projection --- */}
+        {/* --- Probability Cone & Risk of Ruin --- */}
         {portfolioStats && portfolioStats.expectancy > 0 && (
-            <Card title="Proyección de Cono de Probabilidad (Próximos 100 Trades)">
-                <ProbabilityConeChart 
-                    expectancy={portfolioStats.expectancy} 
-                    stdDev={portfolioStats.stdDev} 
-                    startBalance={0} 
-                    numTrades={100}
-                />
-                <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
-                    Proyección de equity basada en la Esperanza y Desviación Estándar actual. El cono muestra el rango probable de resultados (68% y 95% de confianza). 
-                    Si tu curva real se sale del cono inferior, el sistema podría estar roto.
-                </Text>
-            </Card>
+            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+                <Card title="Proyección de Cono de Probabilidad (Próximos 100 Trades)">
+                    <ProbabilityConeChart 
+                        expectancy={portfolioStats.expectancy} 
+                        stdDev={portfolioStats.stdDev} 
+                        startBalance={0} 
+                        numTrades={100}
+                    />
+                    <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
+                        Proyección de equity basada en la Esperanza y Desviación Estándar actual. El cono muestra el rango probable de resultados (68% y 95% de confianza). 
+                    </Text>
+                </Card>
+                <Card title="Simulador de Riesgo de Ruina">
+                    <RiskOfRuinSimulator 
+                        winRate={portfolioStats.winRate}
+                        avgWin={portfolioStats.avgWin}
+                        avgLoss={portfolioStats.avgLoss}
+                    />
+                </Card>
+            </SimpleGrid>
         )}
 
         {/* --- Rolling Expectancy Chart --- */}
@@ -398,15 +424,24 @@ export default function ExpectancyAnalysis() {
 
         {/* --- Advanced Distribution Analysis --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
-            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
-                <StreakDistributionChart trades={portfolioStats.sortedTrades} />
-                <RMultipleChart trades={portfolioStats.sortedTrades} />
-            </SimpleGrid>
+            <>
+                <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+                    <StreakDistributionChart trades={portfolioStats.sortedTrades} />
+                    <RMultipleChart trades={portfolioStats.sortedTrades} />
+                </SimpleGrid>
+                
+                <Card title="Mapa de Calor de Rendimiento (Pérdidas/Ganancias)">
+                    <CalendarHeatmap trades={portfolioStats.sortedTrades} />
+                </Card>
+            </>
         )}
 
-        {/* --- Monte Carlo Simulation --- */}
+        {/* --- Robustness Analysis (Monte Carlo & Outliers) --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
-            <MonteCarloAnalysis trades={portfolioStats.sortedTrades} />
+            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+                <MonteCarloAnalysis trades={portfolioStats.sortedTrades} />
+                <OutlierAnalysis trades={portfolioStats.sortedTrades} />
+            </SimpleGrid>
         )}
 
         {/* --- Expectancy Breakdown --- */}
@@ -443,6 +478,20 @@ export default function ExpectancyAnalysis() {
                             </HStack>
                         ))}
                     </SimpleGrid>
+
+                    {portfolioSelection.size > 1 && portfolioStats && (
+                        <Box mt={8} p={4} bg="var(--panel)" borderRadius="lg" border="1px solid" borderColor="var(--border)">
+                            <Text fontSize="md" fontWeight="bold" mb={4}>Correlación entre Estrategias Seleccionadas</Text>
+                            <CorrelationMatrix 
+                                trades={portfolioStats.sortedTrades} 
+                                selectedStrategies={Array.from(portfolioSelection)} 
+                            />
+                            <Text fontSize="xs" color="gray.500" mt={2}>
+                                * Valores cercanos a 1 indican que las estrategias ganan/pierden juntas (Riesgo alto). 
+                                Valores cercanos a 0 o negativos son ideales para diversificación.
+                            </Text>
+                        </Box>
+                    )}
                 </Box>
 
                 {/* Result Panel */}
@@ -492,10 +541,19 @@ export default function ExpectancyAnalysis() {
                                     <Text fontWeight="bold" fontSize="lg">{portfolioStats.profitFactor.toFixed(2)}</Text>
                                 </Box>
                                 <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
+                                    <Text fontSize="xs" color="gray.500" mb={1}>Recovery Factor</Text>
+                                    <Text fontWeight="bold" fontSize="lg" color={portfolioStats.recoveryFactor > 6 ? '#4ade80' : portfolioStats.recoveryFactor > 3 ? '#fbbf24' : '#f87171'}>
+                                        {portfolioStats.recoveryFactor.toFixed(2)}
+                                    </Text>
+                                </Box>
+                                <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
                                     <Text fontSize="xs" color="gray.500" mb={1}>SQN</Text>
-                                    <Text fontWeight="bold" fontSize="lg" color={portfolioStats.sqn >= 2 ? (portfolioStats.sqn >= 3 ? '#4ade80' : '#fbbf24') : '#f87171'}>
+                                    <Text fontWeight="bold" fontSize="lg" color={portfolioStats.sqn >= 3 ? '#4ade80' : portfolioStats.sqn >= 1.6 ? '#fbbf24' : '#f87171'}>
                                         {portfolioStats.sqn.toFixed(2)}
                                     </Text>
+                                    <Badge size="sm" mt={1} colorScheme={portfolioStats.sqn >= 3 ? 'green' : portfolioStats.sqn >= 1.6 ? 'yellow' : 'red'}>
+                                        {portfolioStats.sqn < 1.6 ? 'Pobre' : portfolioStats.sqn < 2 ? 'Promedio' : portfolioStats.sqn < 3 ? 'Bueno' : portfolioStats.sqn < 5 ? 'Excelente' : 'Holy Grail'}
+                                    </Badge>
                                 </Box>
                                 <Box bg="var(--bg)" p={4} borderRadius="md" textAlign="center">
                                     <Text fontSize="xs" color="gray.500" mb={1}>Kelly %</Text>
