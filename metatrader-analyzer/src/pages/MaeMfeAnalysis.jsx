@@ -16,6 +16,7 @@ export default function MaeMfeAnalysis() {
   // Simulation State
   const [simulatedSL, setSimulatedSL] = useState(0)
   const [simulatedTP, setSimulatedTP] = useState(0)
+  const [simulatedBE, setSimulatedBE] = useState(0) // Break Even Trigger
   const [isSimulating, setIsSimulating] = useState(false)
 
   const fileInputRef = useRef(null)
@@ -132,26 +133,39 @@ export default function MaeMfeAnalysis() {
       // Simulation Logic
       if (isSimulating) {
         let simProfit = d.profit
-        
-        // Check SL first (Conservative assumption: Hit SL before TP if both in range, unless we have timestamps)
-        // Note: For winning trades, usually MFE happens before exit. For losing trades, MAE happens before exit.
-        // A robust simulator needs tick data, but we can approximate:
-        // 1. If MAE >= SL Limit -> Stopped Out
-        // 2. Else If MFE >= TP Limit -> Take Profit
-        // 3. Else -> Original Result (or capped if necessary)
+        let isWin = d.profit > 0
 
-        const slLimit = simulatedSL > 0 ? simulatedSL : Infinity
-        const tpLimit = simulatedTP > 0 ? simulatedTP : Infinity
-
-        if (d.mae >= slLimit) {
-          simProfit = -slLimit
-        } else if (d.mfe >= tpLimit) {
-          simProfit = tpLimit
+        // 1. Check SL (MAE) - Si MAE toca SL, es pérdida completa
+        if (d.mae >= simulatedSL && simulatedSL > 0) {
+            simProfit = -simulatedSL
+            isWin = false
+        } 
+        // 2. Check TP (MFE) - Si MFE toca TP, es ganancia completa
+        // Nota: Asumimos que si toca TP antes de SL, gana.
+        // En la realidad, no sabemos qué pasó primero sin datos de tick, 
+        // pero asumimos el mejor caso (TP) o peor caso (SL).
+        // StrategyQuant suele ser pesimista, aquí seremos estándar:
+        // Si MAE < SL y MFE > TP -> TP.
+        else if (d.mfe >= simulatedTP && simulatedTP > 0) {
+            simProfit = simulatedTP
+            isWin = true
         }
-        
+        // 3. Check Break Even
+        // Si el precio llegó al nivel de activación del BE (MFE >= BE)
+        // Y el trade terminó en pérdida (Profit < 0),
+        // Asumimos que el BE saltó y el resultado es 0.
+        else if (simulatedBE > 0 && d.mfe >= simulatedBE && d.profit < 0) {
+             // Solo aplicamos BE si no tocó SL antes
+             // Como no tenemos secuencia temporal, asumimos que si MAE < SL, el trade sobrevivió
+             if (d.mae < simulatedSL || simulatedSL === 0) {
+                 simProfit = 0
+                 isWin = false // Ni gana ni pierde, pero técnicamente no es "Win"
+             }
+        }
+
         simTotalProfit += simProfit
         if (simProfit > 0) simWins++
-        else simLosses++
+        if (simProfit < 0) simLosses++
       }
     })
 
@@ -252,7 +266,7 @@ export default function MaeMfeAnalysis() {
         improvement: simTotalProfit - totalProfit
       } : null
     }
-  }, [filteredData, isSimulating, simulatedSL, simulatedTP])
+  }, [filteredData, isSimulating, simulatedSL, simulatedTP, simulatedBE])
 
   const { stats, histograms, scatterData, simulation, diagnostics } = analysisData
 
@@ -375,6 +389,32 @@ export default function MaeMfeAnalysis() {
                     />
                     <Text w="60px" textAlign="right" fontWeight="bold">{simulatedTP.toFixed(1)}</Text>
                   </Flex>
+                </Box>
+
+                <Box flex={1} minW="200px">
+                  <Text mb={2} fontSize="sm" color="gray.400">Break Even Trigger (Activar BE)</Text>
+                  <Flex align="center" gap={4}>
+                    <input 
+                      type="range"
+                      min="0"
+                      max={Math.ceil(stats?.maxMfe || 100)}
+                      step="0.1"
+                      value={simulatedBE}
+                      onChange={(e) => {
+                        setSimulatedBE(parseFloat(e.target.value))
+                        setIsSimulating(true)
+                      }}
+                      style={{
+                        width: '100%',
+                        cursor: 'pointer',
+                        accentColor: '#3b82f6'
+                      }}
+                    />
+                    <Text w="60px" textAlign="right" fontWeight="bold">{simulatedBE.toFixed(1)}</Text>
+                  </Flex>
+                  <Text fontSize="xs" color="gray.500" mt={1}>
+                    Si MFE supera esto, el Stop se mueve a 0.
+                  </Text>
                 </Box>
 
                 <Flex align="end">
