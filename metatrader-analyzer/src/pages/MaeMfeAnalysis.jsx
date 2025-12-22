@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import Papa from 'papaparse'
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell, BarChart, Bar } from 'recharts'
 import Card from '../components/ui/Card'
@@ -18,6 +18,52 @@ export default function MaeMfeAnalysis() {
   const [simulatedTP, setSimulatedTP] = useState(0)
   const [simulatedBE, setSimulatedBE] = useState(0) // Break Even Trigger
   const [isSimulating, setIsSimulating] = useState(false)
+
+  // Debounced values for heavy calculation
+  const [debouncedSL, setDebouncedSL] = useState(0)
+  const [debouncedTP, setDebouncedTP] = useState(0)
+  const [debouncedBE, setDebouncedBE] = useState(0)
+
+  // Debounce effect
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSL(simulatedSL)
+      setDebouncedTP(simulatedTP)
+      setDebouncedBE(simulatedBE)
+    }, 300) // 300ms delay
+
+    return () => {
+      clearTimeout(handler)
+    }
+  }, [simulatedSL, simulatedTP, simulatedBE])
+
+  const [analysisResults, setAnalysisResults] = useState({
+    stats: null,
+    histograms: { mae: [], mfe: [], efficiency: [] },
+    scatterData: { winners: [], losers: [], profitable: [] },
+    simulation: null,
+    diagnostics: { missedOpps: [], dangerousWinners: [] }
+  })
+  const [isCalculating, setIsCalculating] = useState(false)
+
+  // Worker Ref
+  const workerRef = useRef(null)
+
+  // Initialize Worker
+  useEffect(() => {
+    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url))
+    
+    workerRef.current.onmessage = (e) => {
+      setAnalysisResults(e.data)
+      setIsCalculating(false)
+    }
+
+    return () => {
+      workerRef.current.terminate()
+    }
+  }, [])
+
+  const { stats, histograms, scatterData, simulation, diagnostics } = analysisResults
 
   const fileInputRef = useRef(null)
 
@@ -52,6 +98,14 @@ export default function MaeMfeAnalysis() {
           .filter(Boolean)
 
         setData(processed)
+        // Reset results on new file
+        setAnalysisResults({
+          stats: null,
+          histograms: { mae: [], mfe: [], efficiency: [] },
+          scatterData: { winners: [], losers: [], profitable: [] },
+          simulation: null,
+          diagnostics: { missedOpps: [], dangerousWinners: [] }
+        })
       }
     })
   }
@@ -70,205 +124,22 @@ export default function MaeMfeAnalysis() {
     })
   }, [data, filterSymbol, filterType])
 
-  // Calculate all analysis data in a single pass
-  const analysisData = useMemo(() => {
-    if (filteredData.length === 0) {
-      return {
-        stats: null,
-        histograms: { mae: [], mfe: [] },
-        scatterData: { winners: [], losers: [], profitable: [] },
-        simulation: null
-      }
-    }
+  // Send data to worker
+  useEffect(() => {
+    if (filteredData.length === 0) return
 
-    let sumMae = 0
-    let sumMfe = 0
-    let sumMaeWinners = 0
-    let sumMaeLosers = 0
-    let sumMfeWinners = 0
-    let maxMfe = 0
-    let maxMae = 0
-    let totalProfit = 0
-    
-    const winners = []
-    const losers = []
-    
-    // Arrays for histogram calculation
-    const maeValues = []
-    const mfeValues = []
-    const efficiencyValues = [] // Entry Efficiency
-
-    // Simulation accumulators
-    let simTotalProfit = 0
-    let simWins = 0
-    let simLosses = 0
-
-    // Single pass for basic stats and data separation
-    filteredData.forEach(d => {
-      // Accumulate totals
-      sumMae += d.mae
-      sumMfe += d.mfe
-      maxMfe = Math.max(maxMfe, d.mfe)
-      maxMae = Math.max(maxMae, d.mae)
-      totalProfit += d.profit
-      
-      maeValues.push(d.mae)
-      mfeValues.push(d.mfe)
-
-      // Entry Efficiency: MFE / (MAE + MFE)
-      // Avoid division by zero
-      const range = d.mae + d.mfe
-      const eff = range > 0 ? (d.mfe / range) * 100 : 0
-      efficiencyValues.push(eff)
-
-      if (d.profit > 0) {
-        winners.push(d)
-        sumMaeWinners += d.mae
-        sumMfeWinners += d.mfe
-      } else {
-        losers.push(d)
-        sumMaeLosers += d.mae
-      }
-
-      // Simulation Logic
-      if (isSimulating) {
-        let simProfit = d.profit
-        let isWin = d.profit > 0
-
-        // 1. Check SL (MAE) - Si MAE toca SL, es pérdida completa
-        if (d.mae >= simulatedSL && simulatedSL > 0) {
-            simProfit = -simulatedSL
-            isWin = false
-        } 
-        // 2. Check TP (MFE) - Si MFE toca TP, es ganancia completa
-        // Nota: Asumimos que si toca TP antes de SL, gana.
-        // En la realidad, no sabemos qué pasó primero sin datos de tick, 
-        // pero asumimos el mejor caso (TP) o peor caso (SL).
-        // StrategyQuant suele ser pesimista, aquí seremos estándar:
-        // Si MAE < SL y MFE > TP -> TP.
-        else if (d.mfe >= simulatedTP && simulatedTP > 0) {
-            simProfit = simulatedTP
-            isWin = true
-        }
-        // 3. Check Break Even
-        // Si el precio llegó al nivel de activación del BE (MFE >= BE)
-        // Y el trade terminó en pérdida (Profit < 0),
-        // Asumimos que el BE saltó y el resultado es 0.
-        else if (simulatedBE > 0 && d.mfe >= simulatedBE && d.profit < 0) {
-             // Solo aplicamos BE si no tocó SL antes
-             // Como no tenemos secuencia temporal, asumimos que si MAE < SL, el trade sobrevivió
-             if (d.mae < simulatedSL || simulatedSL === 0) {
-                 simProfit = 0
-                 isWin = false // Ni gana ni pierde, pero técnicamente no es "Win"
-             }
-        }
-
-        simTotalProfit += simProfit
-        if (simProfit > 0) simWins++
-        if (simProfit < 0) simLosses++
-      }
+    setIsCalculating(true)
+    workerRef.current.postMessage({
+      filteredData,
+      isSimulating,
+      simulatedSL: debouncedSL,
+      simulatedTP: debouncedTP,
+      simulatedBE: debouncedBE
     })
+  }, [filteredData, isSimulating, debouncedSL, debouncedTP, debouncedBE])
 
-    const count = filteredData.length
-    const winnersCount = winners.length
-    const losersCount = losers.length
-
-    // Diagnostics Lists
-    // 1. Missed Opportunities: Losers with high MFE
-    const missedOpps = [...losers]
-      .sort((a, b) => b.mfe - a.mfe)
-      .slice(0, 5)
-
-    // 2. Dangerous Winners: Winners with high MAE
-    const dangerousWinners = [...winners]
-      .sort((a, b) => b.mae - a.mae)
-      .slice(0, 5)
-
-    // Helper for histogram creation
-    const createHistogram = (values, binCount = 10) => {
-      if (values.length === 0) return []
-      const min = Math.min(...values)
-      const max = Math.max(...values)
-      const range = max - min
-      const binSize = range / binCount || 1
-
-      const bins = Array.from({ length: binCount }, (_, i) => ({
-        range: `${(min + i * binSize).toFixed(1)} - ${(min + (i + 1) * binSize).toFixed(1)}`,
-        count: 0,
-        min: min + i * binSize,
-        max: min + (i + 1) * binSize
-      }))
-
-      values.forEach(v => {
-        const binIndex = Math.min(
-          Math.floor((v - min) / binSize),
-          binCount - 1
-        )
-        if (binIndex >= 0) bins[binIndex].count++
-      })
-
-      return bins
-    }
-    
-    // Entry Efficiency Histogram (0-100%)
-    const createEfficiencyHistogram = (values) => {
-        const bins = [
-            { range: '0-20% (Muy Mala)', min: 0, max: 20, count: 0, fill: '#ef4444' },
-            { range: '20-40% (Mala)', min: 20, max: 40, count: 0, fill: '#f87171' },
-            { range: '40-60% (Neutral)', min: 40, max: 60, count: 0, fill: '#9ca3af' },
-            { range: '60-80% (Buena)', min: 60, max: 80, count: 0, fill: '#4ade80' },
-            { range: '80-100% (Sniper)', min: 80, max: 100, count: 0, fill: '#22c55e' },
-        ]
-        
-        values.forEach(v => {
-            const bin = bins.find(b => v >= b.min && v < b.max) || bins[4] // 100 goes to last bin
-            bin.count++
-        })
-        return bins
-    }
-
-    const stats = {
-      count,
-      totalProfit,
-      avgMae: sumMae / count,
-      avgMfe: sumMfe / count,
-      avgMaeWinners: winnersCount ? sumMaeWinners / winnersCount : 0,
-      avgMaeLosers: losersCount ? sumMaeLosers / losersCount : 0,
-      avgMfeWinners: winnersCount ? sumMfeWinners / winnersCount : 0,
-      maxMfe,
-      maxMae,
-      captureRatio: sumMfe > 0 ? (totalProfit / sumMfe) * 100 : 0,
-      winRate: (winnersCount / count) * 100
-    }
-
-    return {
-      stats,
-      histograms: {
-        mae: createHistogram(maeValues),
-        mfe: createHistogram(mfeValues),
-        efficiency: createEfficiencyHistogram(efficiencyValues)
-      },
-      diagnostics: {
-        missedOpps,
-        dangerousWinners
-      },
-      scatterData: {
-        winners,
-        losers,
-        profitable: winners // Alias for the second chart
-      },
-      simulation: isSimulating ? {
-        totalProfit: simTotalProfit,
-        winRate: (simWins / count) * 100,
-        count,
-        wins: simWins,
-        losses: simLosses,
-        improvement: simTotalProfit - totalProfit
-      } : null
-    }
-  }, [filteredData, isSimulating, simulatedSL, simulatedTP, simulatedBE])
-
-  const { stats, histograms, scatterData, simulation, diagnostics } = analysisData
+  // Calculate all analysis data in a single pass
+  // MOVED TO WORKER
 
   return (
     <Box p={6}>
@@ -340,7 +211,12 @@ export default function MaeMfeAnalysis() {
           
           {/* Optimization Lab */}
           <Card 
-            title="Laboratorio de Optimización (Simulador)" 
+            title={
+              <Flex align="center" gap={2}>
+                <Text>Laboratorio de Optimización (Simulador)</Text>
+                {isCalculating && <Text fontSize="xs" color="blue.300" animation="pulse 1s infinite">(Calculando...)</Text>}
+              </Flex>
+            }
             right={<TooltipIcon text="Simula cómo cambiaría tu rentabilidad si hubieras aplicado límites estrictos de Stop Loss (basado en MAE) y Take Profit (basado en MFE)." />}
           >
             <Flex direction="column" gap={6} mt={4}>
