@@ -3,8 +3,8 @@ import Papa from 'papaparse'
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell, BarChart, Bar } from 'recharts'
 import Card from '../components/ui/Card'
 import TooltipIcon from '../components/ui/TooltipIcon'
-import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text } from '@chakra-ui/react'
-import { FaUpload, FaFlask } from 'react-icons/fa'
+import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text, Table } from '@chakra-ui/react'
+import { FaUpload, FaFlask, FaStethoscope } from 'react-icons/fa'
 import { formatCurrency } from '../shared/config/format'
 
 export default function MaeMfeAnalysis() {
@@ -95,6 +95,7 @@ export default function MaeMfeAnalysis() {
     // Arrays for histogram calculation
     const maeValues = []
     const mfeValues = []
+    const efficiencyValues = [] // Entry Efficiency
 
     // Simulation accumulators
     let simTotalProfit = 0
@@ -112,6 +113,12 @@ export default function MaeMfeAnalysis() {
       
       maeValues.push(d.mae)
       mfeValues.push(d.mfe)
+
+      // Entry Efficiency: MFE / (MAE + MFE)
+      // Avoid division by zero
+      const range = d.mae + d.mfe
+      const eff = range > 0 ? (d.mfe / range) * 100 : 0
+      efficiencyValues.push(eff)
 
       if (d.profit > 0) {
         winners.push(d)
@@ -152,6 +159,17 @@ export default function MaeMfeAnalysis() {
     const winnersCount = winners.length
     const losersCount = losers.length
 
+    // Diagnostics Lists
+    // 1. Missed Opportunities: Losers with high MFE
+    const missedOpps = [...losers]
+      .sort((a, b) => b.mfe - a.mfe)
+      .slice(0, 5)
+
+    // 2. Dangerous Winners: Winners with high MAE
+    const dangerousWinners = [...winners]
+      .sort((a, b) => b.mae - a.mae)
+      .slice(0, 5)
+
     // Helper for histogram creation
     const createHistogram = (values, binCount = 10) => {
       if (values.length === 0) return []
@@ -177,6 +195,23 @@ export default function MaeMfeAnalysis() {
 
       return bins
     }
+    
+    // Entry Efficiency Histogram (0-100%)
+    const createEfficiencyHistogram = (values) => {
+        const bins = [
+            { range: '0-20% (Muy Mala)', min: 0, max: 20, count: 0, fill: '#ef4444' },
+            { range: '20-40% (Mala)', min: 20, max: 40, count: 0, fill: '#f87171' },
+            { range: '40-60% (Neutral)', min: 40, max: 60, count: 0, fill: '#9ca3af' },
+            { range: '60-80% (Buena)', min: 60, max: 80, count: 0, fill: '#4ade80' },
+            { range: '80-100% (Sniper)', min: 80, max: 100, count: 0, fill: '#22c55e' },
+        ]
+        
+        values.forEach(v => {
+            const bin = bins.find(b => v >= b.min && v < b.max) || bins[4] // 100 goes to last bin
+            bin.count++
+        })
+        return bins
+    }
 
     const stats = {
       count,
@@ -188,6 +223,7 @@ export default function MaeMfeAnalysis() {
       avgMfeWinners: winnersCount ? sumMfeWinners / winnersCount : 0,
       maxMfe,
       maxMae,
+      captureRatio: sumMfe > 0 ? (totalProfit / sumMfe) * 100 : 0,
       winRate: (winnersCount / count) * 100
     }
 
@@ -195,7 +231,12 @@ export default function MaeMfeAnalysis() {
       stats,
       histograms: {
         mae: createHistogram(maeValues),
-        mfe: createHistogram(mfeValues)
+        mfe: createHistogram(mfeValues),
+        efficiency: createEfficiencyHistogram(efficiencyValues)
+      },
+      diagnostics: {
+        missedOpps,
+        dangerousWinners
       },
       scatterData: {
         winners,
@@ -213,7 +254,7 @@ export default function MaeMfeAnalysis() {
     }
   }, [filteredData, isSimulating, simulatedSL, simulatedTP])
 
-  const { stats, histograms, scatterData, simulation } = analysisData
+  const { stats, histograms, scatterData, simulation, diagnostics } = analysisData
 
   return (
     <Box p={6}>
@@ -426,6 +467,101 @@ export default function MaeMfeAnalysis() {
                 </Text>
                 <Text color="gray.500" fontSize="xs">MFE / (MFE + MAE)</Text>
               </Box>
+            </Card>
+            <Card>
+              <Box>
+                <Text color="gray.400" fontSize="sm">Ratio de Captura</Text>
+                <Text color={stats?.captureRatio > 0 ? "green.300" : "red.300"} fontSize="2xl" fontWeight="bold">
+                  {stats?.captureRatio.toFixed(1)}%
+                </Text>
+                <Text color="gray.500" fontSize="xs">Net Profit / Suma MFE</Text>
+              </Box>
+            </Card>
+          </SimpleGrid>
+
+          {/* Diagnostics Section */}
+          <Heading size="md" color="white" mt={4} display="flex" alignItems="center" gap={2}>
+            <Icon as={FaStethoscope} color="purple.400" /> Diagnóstico de Calidad
+          </Heading>
+
+          <SimpleGrid columns={{ base: 1, lg: 3 }} gap={6}>
+            <Card 
+                title="Calidad de Entrada (Sniper Score)" 
+                right={<TooltipIcon text="Mide qué tanto 'sufrimiento' (MAE) tuviste vs el potencial (MFE). >80% es una entrada perfecta (Sniper). <50% es una entrada peligrosa." />}
+            >
+                <Box h="250px" mt={4}>
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={histograms.efficiency} layout="vertical">
+                            <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" horizontal={true} vertical={false} />
+                            <XAxis type="number" hide />
+                            <YAxis dataKey="range" type="category" width={100} tick={{ fontSize: 10, fill: '#9ca3af' }} />
+                            <Tooltip cursor={{fill: 'transparent'}} contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }} />
+                            <Bar dataKey="count" name="Trades" radius={[0, 4, 4, 0]}>
+                                {histograms.efficiency.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                                ))}
+                            </Bar>
+                        </BarChart>
+                    </ResponsiveContainer>
+                </Box>
+            </Card>
+
+            <Card 
+                title="Top 5: Oportunidades Perdidas" 
+                right={<TooltipIcon text="Trades que perdieron dinero (Loss) pero tuvieron un gran MFE (fueron ganando mucho). Señal de que tu Take Profit o Trailing Stop falló." />}
+            >
+                <Table.Root size="sm" striped>
+                    <Table.Header>
+                        <Table.Row>
+                            <Table.ColumnHeader color="gray.400">Ticket</Table.ColumnHeader>
+                            <Table.ColumnHeader color="gray.400" isNumeric>MFE (Max)</Table.ColumnHeader>
+                            <Table.ColumnHeader color="gray.400" isNumeric>Realizado</Table.ColumnHeader>
+                        </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                        {diagnostics.missedOpps.map(t => (
+                            <Table.Row key={t.ticket}>
+                                <Table.Cell color="white">{t.ticket}</Table.Cell>
+                                <Table.Cell color="green.300" fontWeight="bold" isNumeric>{formatCurrency(t.mfe)}</Table.Cell>
+                                <Table.Cell color="red.400" isNumeric>{formatCurrency(t.profit)}</Table.Cell>
+                            </Table.Row>
+                        ))}
+                        {diagnostics.missedOpps.length === 0 && (
+                            <Table.Row>
+                                <Table.Cell colSpan={3} textAlign="center" color="gray.500">Sin datos</Table.Cell>
+                            </Table.Row>
+                        )}
+                    </Table.Body>
+                </Table.Root>
+            </Card>
+
+            <Card 
+                title="Top 5: Ganadores Peligrosos" 
+                right={<TooltipIcon text="Trades que ganaron dinero pero estuvieron a punto de tocar Stop Loss (MAE muy alto). Señal de suerte o riesgo excesivo." />}
+            >
+                <Table.Root size="sm" striped>
+                    <Table.Header>
+                        <Table.Row>
+                            <Table.ColumnHeader color="gray.400">Ticket</Table.ColumnHeader>
+                            <Table.ColumnHeader color="gray.400" isNumeric>MAE (Risk)</Table.ColumnHeader>
+                            <Table.ColumnHeader color="gray.400" isNumeric>Realizado</Table.ColumnHeader>
+                        </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                        {diagnostics.dangerousWinners.map(t => (
+                            <Table.Row key={t.ticket}>
+                                <Table.Cell color="white">{t.ticket}</Table.Cell>
+                                <Table.Cell color="red.300" fontWeight="bold" isNumeric>-{formatCurrency(t.mae)}</Table.Cell>
+                                <Table.Cell color="green.400" isNumeric>{formatCurrency(t.profit)}</Table.Cell>
+                            </Table.Row>
+                        ))}
+                         {diagnostics.dangerousWinners.length === 0 && (
+                            <Table.Row>
+                                <Table.Cell colSpan={3} textAlign="center" color="gray.500">Sin datos</Table.Cell>
+                            </Table.Row>
+                        )}
+                    </Table.Body>
+                </Table.Root>
             </Card>
           </SimpleGrid>
 
