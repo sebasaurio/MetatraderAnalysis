@@ -1,15 +1,35 @@
+// Helper to safely convert to Date
+const toDate = (v) => {
+  if (!v) return null
+  if (v instanceof Date) return v
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+// Helper to get time in ms
+const getTime = (v) => {
+  const d = toDate(v)
+  return d ? d.getTime() : 0
+}
+
+// Helper to format date
+const formatDate = (v) => {
+  const d = toDate(v)
+  return d ? d.toLocaleString() : ''
+}
+
 export function buildEquitySeries(list = []) {
-  const ordered = list.slice().sort((a, b) => new Date(a.closeTime || a.openTime || 0) - new Date(b.closeTime || b.openTime || 0))
+  const ordered = list.slice().sort((a, b) => getTime(a.closeTime || a.openTime) - getTime(b.closeTime || b.openTime))
   let cum = 0
   return ordered.map(t => {
     cum += Number(t.netProfit || 0)
-    const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
+    const time = formatDate(t.closeTime || t.openTime)
     return { time, equity: cum }
   })
 }
 
 export function buildUnderwater(list = []) {
-  const ordered = list.slice().sort((a, b) => new Date(a.closeTime || a.openTime || 0) - new Date(b.closeTime || b.openTime || 0))
+  const ordered = list.slice().sort((a, b) => getTime(a.closeTime || a.openTime) - getTime(b.closeTime || b.openTime))
   let cum = 0
   let peak = -Infinity
   return ordered.map(t => {
@@ -20,7 +40,7 @@ export function buildUnderwater(list = []) {
     // For now, let's stick to Absolute Drawdown if we don't know starting balance, 
     // OR we can just return the negative value.
     // Let's return the absolute negative value (distance from peak).
-    const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
+    const time = formatDate(t.closeTime || t.openTime)
     return { time, drawdown: -dd }
   })
 }
@@ -39,7 +59,7 @@ export function computeMaxDrawdown(series = []) {
 export function buildDailyPnl(list = []) {
   const byDay = new Map()
   for (const t of list) {
-    const d = (t.closeTime || t.openTime)
+    const d = toDate(t.closeTime || t.openTime)
     const day = d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : 'Unknown'
     byDay.set(day, (byDay.get(day) || 0) + Number(t.netProfit || 0))
   }
@@ -50,8 +70,8 @@ export function buildEquitySeriesByStrategy(trades = [], selectedStrategies = []
   const by = new Map()
   for (const s of selectedStrategies) by.set(s, [])
   const ordered = trades.slice().sort((a, b) => {
-    const ta = (a.closeTime || a.openTime || 0).getTime?.() || 0
-    const tb = (b.closeTime || b.openTime || 0).getTime?.() || 0
+    const ta = getTime(a.closeTime || a.openTime)
+    const tb = getTime(b.closeTime || b.openTime)
     return ta - tb
   })
   const cum = new Map()
@@ -61,7 +81,7 @@ export function buildEquitySeriesByStrategy(trades = [], selectedStrategies = []
     const prev = cum.get(k) || 0
     const next = prev + (t.netProfit || 0)
     cum.set(k, next)
-    const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
+    const time = formatDate(t.closeTime || t.openTime)
     by.get(k).push({ time, [k]: next })
   }
   const timeMap = new Map()
@@ -79,8 +99,8 @@ export function buildUnderwaterByStrategy(trades = [], selectedStrategies = []) 
   const by = new Map()
   for (const s of selectedStrategies) by.set(s, [])
   const ordered = trades.slice().sort((a, b) => {
-    const ta = (a.closeTime || a.openTime || 0).getTime?.() || 0
-    const tb = (b.closeTime || b.openTime || 0).getTime?.() || 0
+    const ta = getTime(a.closeTime || a.openTime)
+    const tb = getTime(b.closeTime || b.openTime)
     return ta - tb
   })
   const cum = new Map()
@@ -95,7 +115,7 @@ export function buildUnderwaterByStrategy(trades = [], selectedStrategies = []) 
     const nextMax = Math.max(prevMax, next)
     maxHigh.set(k, nextMax)
     const dd = nextMax > 0 ? ((next - nextMax) / nextMax) * 100 : 0
-    const time = (t.closeTime || t.openTime)?.toLocaleString?.() || ''
+    const time = formatDate(t.closeTime || t.openTime)
     by.get(k).push({ time, [k]: dd })
   }
   const timeMap = new Map()

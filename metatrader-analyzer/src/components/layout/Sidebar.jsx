@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit } from 'react-icons/fi'
+import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp } from 'react-icons/fi'
 import { FiShield } from 'react-icons/fi'
 
 export default function Sidebar({ tradesCount = 0 }) {
@@ -64,6 +64,10 @@ export default function Sidebar({ tradesCount = 0 }) {
           <span className="nav-icon"><FiList /></span>
           <span className="nav-label">Trades</span>
           <span className="badge" aria-label="Número de trades">{tradesCount}</span>
+        </NavLink>
+        <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/mae-mfe">
+          <span className="nav-icon"><FiTrendingUp /></span>
+          <span className="nav-label">MAE/MFE</span>
         </NavLink>
         <NavLink className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} to="/cleaner">
           <span className="nav-icon"><FiEdit /></span>
