@@ -1,92 +1,37 @@
-import React, { useMemo, useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Box, Button, Heading, Text, SimpleGrid, VStack, HStack, Spinner, Badge, Flex, Input } from '@chakra-ui/react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import Card from './ui/Card'
-
-function shuffle(array) {
-  let currentIndex = array.length, randomIndex;
-  const arr = [...array];
-  while (currentIndex != 0) {
-    randomIndex = Math.floor(Math.random() * currentIndex);
-    currentIndex--;
-    [arr[currentIndex], arr[randomIndex]] = [arr[randomIndex], arr[currentIndex]];
-  }
-  return arr;
-}
-
-function computeEquity(pnls) {
-  let equity = 0
-  let peak = 0
-  let maxDd = 0
-  const curve = [0]
-  for (const p of pnls) {
-    equity += p
-    if (equity > peak) peak = equity
-    const dd = peak - equity
-    if (dd > maxDd) maxDd = dd
-    curve.push(equity)
-  }
-  return { curve, maxDd, final: equity }
-}
 
 export default function MonteCarloAnalysis({ trades = [] }) {
   const [simulations, setSimulations] = useState(null)
   const [running, setRunning] = useState(false)
   const [numSims, setNumSims] = useState(500) // 500 simulaciones por defecto
+  const workerRef = useRef(null)
 
-  const originalPnLs = useMemo(() => trades.map(t => Number(t.netProfit || 0)), [trades])
+  useEffect(() => {
+    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url))
+    
+    workerRef.current.onmessage = (e) => {
+        if (e.data.type === 'MONTE_CARLO') {
+            setSimulations(e.data.result)
+            setRunning(false)
+        }
+    }
+
+    return () => {
+        workerRef.current.terminate()
+    }
+  }, [])
 
   const runSimulation = () => {
+    if (!trades.length) return
     setRunning(true)
-    setTimeout(() => {
-      const results = []
-      const curves = []
-      
-      // Original
-      const originalRes = computeEquity(originalPnLs)
-      
-      for (let i = 0; i < numSims; i++) {
-        const shuffled = shuffle(originalPnLs)
-        const res = computeEquity(shuffled)
-        results.push({ maxDd: res.maxDd, final: res.final })
-        // Guardamos solo algunas curvas para no saturar memoria/grafica
-        if (i < 50) curves.push(res.curve) 
-      }
-
-      // Calcular percentiles de MaxDD y Final Profit
-      results.sort((a, b) => a.maxDd - b.maxDd)
-      const p95Dd = results[Math.floor(results.length * 0.95)].maxDd
-      const medianDd = results[Math.floor(results.length * 0.5)].maxDd
-      const p05Dd = results[Math.floor(results.length * 0.05)].maxDd
-
-      results.sort((a, b) => a.final - b.final)
-      const p05Profit = results[Math.floor(results.length * 0.05)].final
-      const medianProfit = results[Math.floor(results.length * 0.5)].final
-      const p95Profit = results[Math.floor(results.length * 0.95)].final
-
-      // Generar datos para el gráfico de cono (percentiles paso a paso)
-      // Esto es costoso, así que haremos una simplificación: 
-      // Graficaremos las primeras 20 simulaciones + original
-      const chartData = []
-      const len = originalRes.curve.length
-      for (let i = 0; i < len; i++) {
-        const point = { index: i, original: originalRes.curve[i] }
-        curves.slice(0, 20).forEach((c, idx) => {
-           point[`sim${idx}`] = c[i]
-        })
-        chartData.push(point)
-      }
-
-      setSimulations({
-        stats: {
-          original: originalRes,
-          p95Dd, medianDd, p05Dd,
-          p05Profit, medianProfit, p95Profit
-        },
-        chartData
-      })
-      setRunning(false)
-    }, 100)
+    
+    workerRef.current.postMessage({
+        type: 'MONTE_CARLO',
+        payload: { trades, numSims }
+    })
   }
 
   if (!trades.length) return null

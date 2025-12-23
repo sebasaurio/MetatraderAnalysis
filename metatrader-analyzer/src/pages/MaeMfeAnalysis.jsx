@@ -54,8 +54,12 @@ export default function MaeMfeAnalysis() {
     workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url))
     
     workerRef.current.onmessage = (e) => {
-      setAnalysisResults(e.data)
-      setIsCalculating(false)
+      // Handle both old and new format for safety, though we just updated worker
+      const data = e.data
+      if (data.type === 'MAE_MFE_ANALYSIS' || (!data.type && data.stats)) {
+          setAnalysisResults(data.result || data)
+          setIsCalculating(false)
+      }
     }
 
     return () => {
@@ -130,11 +134,14 @@ export default function MaeMfeAnalysis() {
 
     setIsCalculating(true)
     workerRef.current.postMessage({
-      filteredData,
-      isSimulating,
-      simulatedSL: debouncedSL,
-      simulatedTP: debouncedTP,
-      simulatedBE: debouncedBE
+      type: 'MAE_MFE_ANALYSIS',
+      payload: {
+        filteredData,
+        isSimulating,
+        simulatedSL: debouncedSL,
+        simulatedTP: debouncedTP,
+        simulatedBE: debouncedBE
+      }
     })
   }, [filteredData, isSimulating, debouncedSL, debouncedTP, debouncedBE])
 

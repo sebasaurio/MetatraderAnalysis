@@ -1,43 +1,12 @@
-import React, { useMemo } from 'react'
-import { Box, Flex, Text, SimpleGrid, GridItem, Tooltip } from '@chakra-ui/react'
-
-function getDayKey(dateStr) {
-  if (!dateStr) return null
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return null
-  return d.toISOString().split('T')[0]
-}
-
-function calculateCorrelation(vecA, vecB) {
-  const n = vecA.length
-  if (n < 2) return 0
-  
-  const meanA = vecA.reduce((a, b) => a + b, 0) / n
-  const meanB = vecB.reduce((a, b) => a + b, 0) / n
-  
-  let num = 0
-  let denA = 0
-  let denB = 0
-  
-  for (let i = 0; i < n; i++) {
-    const da = vecA[i] - meanA
-    const db = vecB[i] - meanB
-    num += da * db
-    denA += da * da
-    denB += db * db
-  }
-  
-  if (denA === 0 || denB === 0) return 0
-  return num / Math.sqrt(denA * denB)
-}
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { Box, Flex, Text, Tooltip } from '@chakra-ui/react'
 
 export default function CorrelationMatrix({ trades, selectedStrategies }) {
+  const [matrixData, setMatrixData] = useState(null)
+  const workerRef = useRef(null)
+
   // 1. Group trades by strategy
   const strategies = useMemo(() => {
-    // If no strategies selected, maybe show top N? 
-    // Or just use the ones present in trades if selectedStrategies is empty?
-    // Usually selectedStrategies comes from the parent context.
-    // If empty, we might want to show all available in 'trades'.
     if (selectedStrategies && selectedStrategies.length > 0) {
       return selectedStrategies
     }
@@ -46,54 +15,26 @@ export default function CorrelationMatrix({ trades, selectedStrategies }) {
     return Array.from(set).sort()
   }, [trades, selectedStrategies])
 
-  const matrixData = useMemo(() => {
-    if (strategies.length < 2) return null
-
-    // 2. Build Daily PnL Map for each strategy
-    const strategyDailyPnL = {} 
-    const allDates = new Set()
-
-    strategies.forEach(strat => {
-      strategyDailyPnL[strat] = new Map()
-    })
-
-    trades.forEach(t => {
-      if (!strategies.includes(t.strategy)) return
-      const day = getDayKey(t.closeTime || t.openTime)
-      if (!day) return
-      allDates.add(day)
-      
-      const current = strategyDailyPnL[t.strategy].get(day) || 0
-      strategyDailyPnL[t.strategy].set(day, current + (t.netProfit || 0))
-    })
-
-    const sortedDates = Array.from(allDates).sort()
-    if (sortedDates.length === 0) return null
-
-    // 3. Create aligned vectors
-    const vectors = {}
-    strategies.forEach(strat => {
-      vectors[strat] = sortedDates.map(date => strategyDailyPnL[strat].get(date) || 0)
-    })
-
-    // 4. Calculate Correlation Matrix
-    const matrix = []
-    for (let i = 0; i < strategies.length; i++) {
-      const row = []
-      for (let j = 0; j < strategies.length; j++) {
-        if (i === j) {
-          row.push(1)
-        } else if (j < i) {
-          // Symmetric
-          row.push(matrix[j][i])
-        } else {
-          const corr = calculateCorrelation(vectors[strategies[i]], vectors[strategies[j]])
-          row.push(corr)
+  useEffect(() => {
+    workerRef.current = new Worker(new URL('../../workers/analysis.worker.js', import.meta.url))
+    workerRef.current.onmessage = (e) => {
+        if (e.data.type === 'CORRELATION_MATRIX') {
+            setMatrixData(e.data.result.matrix)
         }
-      }
-      matrix.push(row)
     }
-    return matrix
+    return () => workerRef.current.terminate()
+  }, [])
+
+  useEffect(() => {
+    if (!trades.length || strategies.length < 2) {
+        setMatrixData(null)
+        return
+    }
+    
+    workerRef.current.postMessage({
+        type: 'CORRELATION_MATRIX',
+        payload: { trades, selectedStrategies: strategies }
+    })
   }, [trades, strategies])
 
   if (!matrixData) {
@@ -104,23 +45,12 @@ export default function CorrelationMatrix({ trades, selectedStrategies }) {
     )
   }
 
-  // Render Logic
-  // We'll use a CSS Grid. 
-  // Columns: 1 (Header) + N (Strategies)
-  const gridSize = strategies.length + 1
-  
   const getCellColor = (val) => {
     if (val === 1) return 'whiteAlpha.50' // Diagonal (Same strategy)
     
     // Continuous Gradient
-    // 0 -> Transparent
-    // +1 -> Red (Danger/Correlated)
-    // -1 -> Green (Hedge/Inverse)
-    
     if (val > 0) {
         // Red Gradient
-        // 0 -> 0 opacity
-        // 1 -> 0.8 opacity
         const opacity = Math.max(0.1, val * 0.9)
         return `rgba(239, 68, 68, ${opacity})` // red.500
     } else {

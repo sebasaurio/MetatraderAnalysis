@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Box, Text, VStack, HStack, SimpleGrid, Slider, Input, Flex, Button, Badge } from '@chakra-ui/react'
 import { formatCurrency } from '../../shared/config/format'
 
@@ -6,57 +6,31 @@ export default function RiskOfRuinSimulator({ winRate, avgWin, avgLoss }) {
   const [riskPerTrade, setRiskPerTrade] = useState(2) // 2%
   const [capital, setCapital] = useState(10000)
   const [ruinLevel, setRuinLevel] = useState(50) // 50% drawdown considered ruin
+  
+  const [stats, setStats] = useState({ ror: 0, safe: true })
+  const workerRef = useRef(null)
 
-  const stats = useMemo(() => {
-    // Basic Theoretical Risk of Ruin (RoR)
-    // Formula for Risk of Ruin is complex for variable R:R. 
-    // We will use a robust approximation or simulation.
-    // Simulation is better for "Expert" view.
+  useEffect(() => {
+    workerRef.current = new Worker(new URL('../../workers/analysis.worker.js', import.meta.url))
     
-    // Let's run 1000 simulations of 1000 trades
-    const simulations = 1000
-    const tradesPerSim = 1000
-    let ruinedCount = 0
-    
-    // Safety check
-    if (!avgWin || !avgLoss || avgLoss === 0) return { ror: 0, safe: true }
-
-    // Risk Amount
-    const riskAmount = capital * (riskPerTrade / 100)
-    
-    // We can't simulate full trades if we don't have the distribution, 
-    // but we can use the WinRate/AvgWin/AvgLoss as a proxy model.
-    // Normalized payoff
-    const reward = avgWin
-    const risk = Math.abs(avgLoss)
-    
-    // If we have negative expectancy, RoR is 100% in long run
-    const expectancy = (winRate * reward) - ((1 - winRate) * risk)
-    if (expectancy < 0) return { ror: 100, safe: false }
-
-    // Simulation
-    for (let i = 0; i < simulations; i++) {
-        let currentBalance = capital
-        const ruinThreshold = capital * (1 - (ruinLevel / 100))
-        
-        for (let t = 0; t < tradesPerSim; t++) {
-            // Determine outcome
-            const isWin = Math.random() < winRate
-            const pnl = isWin ? (riskAmount * (reward/risk)) : -riskAmount
-            
-            currentBalance += pnl
-            
-            if (currentBalance <= ruinThreshold) {
-                ruinedCount++
-                break
-            }
+    workerRef.current.onmessage = (e) => {
+        if (e.data.type === 'RISK_OF_RUIN') {
+            setStats(e.data.result)
         }
     }
 
-    return {
-        ror: (ruinedCount / simulations) * 100,
-        expectancy
+    return () => {
+        workerRef.current.terminate()
     }
+  }, [])
+
+  useEffect(() => {
+      if (!workerRef.current) return
+
+      workerRef.current.postMessage({
+          type: 'RISK_OF_RUIN',
+          payload: { winRate, avgWin, avgLoss, riskPerTrade, capital, ruinLevel }
+      })
   }, [winRate, avgWin, avgLoss, riskPerTrade, capital, ruinLevel])
 
   return (
