@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import Papa from 'papaparse'
-import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell, BarChart, Bar, AreaChart, Area } from 'recharts'
 import Card from '../components/ui/Card'
 import TooltipIcon from '../components/ui/TooltipIcon'
 import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text, Table, Tabs } from '@chakra-ui/react'
@@ -19,6 +18,13 @@ const formatDuration = (ms) => {
     if (minutes > 0) return `${minutes}m`
     return `${seconds}s`
 }
+
+import { EChartsMaeMfeScatter } from '../components/charts/EChartsMaeMfeScatter'
+import { EChartsOptimizationArea } from '../components/charts/EChartsOptimizationArea'
+import { EChartsTimeDistributionBar } from '../components/charts/EChartsTimeDistributionBar'
+import { EChartsBarChart } from '../components/charts/EChartsBarChart'
+import { EChartsProbabilityChart } from '../components/charts/EChartsProbabilityChart'
+import { EChartsEfficiencyScatter } from '../components/charts/EChartsEfficiencyScatter'
 
 export default function MaeMfeAnalysis() {
   const [data, setData] = useState([])
@@ -463,23 +469,7 @@ export default function MaeMfeAnalysis() {
           {histograms?.timeDistribution && (
               <Card title="Distribución de Frecuencia Operativa" right={<TooltipIcon text="Muestra cuánto tiempo pasa entre una operación y la siguiente. Ayuda a entender si operas en ráfagas o de forma espaciada." />}>
                   <Box height="300px" width="100%">
-                      <ResponsiveContainer>
-                          <BarChart data={histograms.timeDistribution} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                              <XAxis dataKey="label" stroke="#9ca3af" fontSize={12} />
-                              <YAxis stroke="#9ca3af" fontSize={12} />
-                              <Tooltip 
-                                  contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px' }}
-                                  itemStyle={{ color: '#fff' }}
-                                  cursor={{ fill: 'rgba(255, 255, 255, 0.1)' }}
-                              />
-                              <Bar dataKey="count" name="Cantidad de Trades" radius={[4, 4, 0, 0]}>
-                                  {histograms.timeDistribution.map((entry, index) => (
-                                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                                  ))}
-                              </Bar>
-                          </BarChart>
-                      </ResponsiveContainer>
+                      <EChartsTimeDistributionBar data={histograms.timeDistribution} />
                   </Box>
               </Card>
           )}
@@ -543,48 +533,14 @@ export default function MaeMfeAnalysis() {
                 </Heading>
 
                 <SimpleGrid columns={{ base: 1, lg: 2 }} gap={6}>
+                    {/* Lightweight Charts Card removed as requested to use ECharts for everything */}
+
                     <Card 
                         title="Curva de Optimización de Stop Loss" 
-                        right={<TooltipIcon text="Muestra cómo cambiaría tu Profit Total (Eje Y) si hubieras usado diferentes límites de MAE/Stop Loss (Eje X). El pico de la curva indica tu Stop Loss matemáticamente óptimo." />}
+                        right={<TooltipIcon text="Simulación de qué pasaría con tu Profit Neto si hubieras usado un Stop Loss fijo en diferentes niveles de MAE. El pico de la curva es el SL ideal histórico." />}
                     >
                         <Box h="300px" mt={4}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={analysisResults.advanced.optimizationCurve}>
-                                    <defs>
-                                        <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-                                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
-                                    <XAxis 
-                                        dataKey="sl" 
-                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
-                                        stroke="#2b2f3f" 
-                                        label={{ value: 'MAE Limit (Stop Loss)', position: 'bottom', offset: 0, fill: '#9ca3af', fontSize: 12 }}
-                                    />
-                                    <YAxis 
-                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
-                                        stroke="#2b2f3f"
-                                        tickFormatter={(value) => `$${value}`}
-                                    />
-                                    <Tooltip 
-                                        contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                                        formatter={(value) => [formatCurrency(value), 'Profit Simulado']}
-                                        labelFormatter={(label) => `SL: ${label}`}
-                                    />
-                                    <Area 
-                                        type="monotone" 
-                                        dataKey="profit" 
-                                        stroke="#3b82f6" 
-                                        fillOpacity={1} 
-                                        fill="url(#colorProfit)" 
-                                        strokeWidth={2}
-                                    />
-                                    {/* Mark current profit */}
-                                    <ReferenceLine y={stats?.totalProfit} stroke="#22c55e" strokeDasharray="3 3" label={{ position: 'right', value: 'Actual', fill: '#22c55e', fontSize: 10 }} />
-                                </AreaChart>
-                            </ResponsiveContainer>
+                            <EChartsOptimizationArea data={analysisResults.advanced.optimizationCurve} />
                         </Box>
                     </Card>
 
@@ -593,44 +549,7 @@ export default function MaeMfeAnalysis() {
                         right={<TooltipIcon text="Muestra la probabilidad (Eje Y) de que un trade alcance cierto nivel de ganancia/MFE (Eje X). Úsalo para establecer Take Profits realistas. (Ej: Si el 80% de trades llegan a $50, es un objetivo seguro)." />}
                     >
                         <Box h="300px" mt={4}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={analysisResults.advanced.mfeProbability}>
-                                    <defs>
-                                        <linearGradient id="colorProb" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8}/>
-                                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
-                                    <XAxis 
-                                        dataKey="mfe" 
-                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
-                                        stroke="#2b2f3f" 
-                                        label={{ value: 'MFE (Ganancia Potencial)', position: 'bottom', offset: 0, fill: '#9ca3af', fontSize: 12 }}
-                                    />
-                                    <YAxis 
-                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
-                                        stroke="#2b2f3f"
-                                        domain={[0, 100]}
-                                        unit="%"
-                                    />
-                                    <Tooltip 
-                                        contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                                        formatter={(value) => [`${value}%`, 'Probabilidad']}
-                                        labelFormatter={(label) => `MFE >= ${label}`}
-                                    />
-                                    <Area 
-                                        type="monotone" 
-                                        dataKey="probability" 
-                                        stroke="#8b5cf6" 
-                                        fillOpacity={1} 
-                                        fill="url(#colorProb)" 
-                                        strokeWidth={2}
-                                    />
-                                    <ReferenceLine y={50} stroke="#6b7280" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: '50% Prob.', fill: '#6b7280', fontSize: 10 }} />
-                                    <ReferenceLine y={80} stroke="#6b7280" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: '80% Prob.', fill: '#6b7280', fontSize: 10 }} />
-                                </AreaChart>
-                            </ResponsiveContainer>
+                            <EChartsProbabilityChart data={analysisResults.advanced.mfeProbability} />
                         </Box>
                     </Card>
                 </SimpleGrid>
@@ -648,19 +567,7 @@ export default function MaeMfeAnalysis() {
                 right={<TooltipIcon text="Mide qué tanto 'sufrimiento' (MAE) tuviste vs el potencial (MFE). >80% es una entrada perfecta (Sniper). <50% es una entrada peligrosa." />}
             >
                 <Box h="250px" mt={4}>
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={histograms.efficiency} layout="vertical">
-                            <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" horizontal={true} vertical={false} />
-                            <XAxis type="number" hide />
-                            <YAxis dataKey="range" type="category" width={100} tick={{ fontSize: 10, fill: '#9ca3af' }} />
-                            <Tooltip cursor={{fill: 'transparent'}} contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }} />
-                            <Bar dataKey="count" name="Trades" radius={[0, 4, 4, 0]}>
-                                {histograms.efficiency.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={entry.fill} />
-                                ))}
-                            </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
+                    <EChartsBarChart data={histograms.efficiency} layout="vertical" height="250px" />
                 </Box>
             </Card>
 
@@ -730,17 +637,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Muestra la frecuencia de las Excursiones Adversas Máximas (MAE). Ayuda a identificar cuánto suele ir el precio en contra antes de cerrarse o recuperarse. Útil para optimizar Stop Loss." />}
             >
               <Box h="300px" mt={4}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={histograms.mae}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
-                    <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#9ca3af' }} stroke="#2b2f3f" />
-                    <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} stroke="#2b2f3f" />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                    />
-                    <Bar dataKey="count" fill="#ef4444" name="Frecuencia" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <EChartsBarChart data={histograms.mae} color="#ef4444" />
               </Box>
             </Card>
 
@@ -749,17 +646,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Muestra la frecuencia de las Excursiones Favorables Máximas (MFE). Indica el potencial máximo de ganancia alcanzado durante las operaciones. Útil para optimizar Take Profit." />}
             >
               <Box h="300px" mt={4}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={histograms.mfe}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
-                    <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#9ca3af' }} stroke="#2b2f3f" />
-                    <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} stroke="#2b2f3f" />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                    />
-                    <Bar dataKey="count" fill="#22c55e" name="Frecuencia" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <EChartsBarChart data={histograms.mfe} color="#22c55e" />
               </Box>
             </Card>
           </SimpleGrid>
@@ -771,32 +658,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Relaciona el riesgo asumido (MAE) con el beneficio potencial (MFE) de cada operación. Los puntos verdes son ganadores, los rojos perdedores. Busca asimetría favorable (poco MAE, mucho MFE)." />}
             >
                 <Box h="400px" mt={4}>
-                <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
-                    <XAxis 
-                        type="number" 
-                        dataKey="mae" 
-                        name="MAE" 
-                        label={{ value: 'MAE (Adverse)', position: 'bottom', offset: 0, fill: '#9ca3af' }} 
-                        tick={{ fill: '#9ca3af' }}
-                        stroke="#2b2f3f"
-                    />
-                    <YAxis 
-                        type="number" 
-                        dataKey="mfe" 
-                        name="MFE" 
-                        label={{ value: 'MFE (Favorable)', angle: -90, position: 'insideLeft', fill: '#9ca3af' }} 
-                        tick={{ fill: '#9ca3af' }}
-                        stroke="#2b2f3f"
-                    />
-                    <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<CustomTooltip />} />
-                    <ReferenceLine y={0} stroke="#6b7280" />
-                    <ReferenceLine x={0} stroke="#6b7280" />
-                    <Scatter name="Winners" data={scatterData.winners} fill="#4ade80" />
-                    <Scatter name="Losers" data={scatterData.losers} fill="#f87171" />
-                    </ScatterChart>
-                </ResponsiveContainer>
+                    <EChartsMaeMfeScatter data={filteredData} />
                 </Box>
             </Card>
 
@@ -805,30 +667,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Compara el beneficio realmente capturado (Profit) vs el máximo que estuvo disponible (MFE). Puntos cercanos a la línea diagonal indican alta eficiencia de salida (se capturó casi todo el movimiento)." />}
             >
                 <Box h="400px" mt={4}>
-                <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
-                    <XAxis 
-                        type="number" 
-                        dataKey="mfe" 
-                        name="MFE" 
-                        label={{ value: 'MFE (Potencial Máximo)', position: 'bottom', offset: 0, fill: '#9ca3af' }} 
-                        tick={{ fill: '#9ca3af' }}
-                        stroke="#2b2f3f"
-                    />
-                    <YAxis 
-                        type="number" 
-                        dataKey="profit" 
-                        name="Profit" 
-                        label={{ value: 'Profit Realizado', angle: -90, position: 'insideLeft', fill: '#9ca3af' }} 
-                        tick={{ fill: '#9ca3af' }}
-                        stroke="#2b2f3f"
-                    />
-                    <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<CustomTooltip />} />
-                    <ReferenceLine segment={[{x: 0, y: 0}, {x: stats?.maxMfe || 100, y: stats?.maxMfe || 100}]} stroke="#6b7280" strokeDasharray="3 3" label={{ position: 'top', value: 'Eficiencia 100%', fill: '#6b7280', fontSize: 12 }} />
-                    <Scatter name="Profitable Trades" data={scatterData.profitable} fill="#3b82f6" />
-                    </ScatterChart>
-                </ResponsiveContainer>
+                    <EChartsEfficiencyScatter data={scatterData.profitable} maxMfe={stats?.maxMfe || 100} />
                 </Box>
             </Card>
           </SimpleGrid>
@@ -838,20 +677,3 @@ export default function MaeMfeAnalysis() {
   )
 }
 
-const CustomTooltip = ({ active, payload }) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload
-    return (
-      <Box bg="gray.800" p={3} border="1px solid" borderColor="gray.700" borderRadius="md" shadow="lg">
-        <Text fontWeight="bold" color="white">Ticket: {data.ticket}</Text>
-        <Text fontSize="sm" color={data.profit >= 0 ? 'green.400' : 'red.400'}>
-          Profit: {formatCurrency(data.profit)}
-        </Text>
-        <Text fontSize="sm" color="gray.300">MAE: {formatCurrency(data.mae)}</Text>
-        <Text fontSize="sm" color="gray.300">MFE: {formatCurrency(data.mfe)}</Text>
-        <Text fontSize="xs" color="gray.500">{data.symbol} ({data.type})</Text>
-      </Box>
-    )
-  }
-  return null
-}
