@@ -1,11 +1,24 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import Papa from 'papaparse'
-import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell, BarChart, Bar } from 'recharts'
+import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell, BarChart, Bar, AreaChart, Area } from 'recharts'
 import Card from '../components/ui/Card'
 import TooltipIcon from '../components/ui/TooltipIcon'
-import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text, Table } from '@chakra-ui/react'
-import { FaUpload, FaFlask, FaStethoscope } from 'react-icons/fa'
+import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text, Table, Tabs } from '@chakra-ui/react'
+import { FaUpload, FaFlask, FaStethoscope, FaBalanceScale, FaChartLine } from 'react-icons/fa'
 import { formatCurrency } from '../shared/config/format'
+
+const formatDuration = (ms) => {
+    if (!ms) return 'N/A'
+    const seconds = Math.floor(ms / 1000)
+    const minutes = Math.floor(seconds / 60)
+    const hours = Math.floor(minutes / 60)
+    const days = Math.floor(hours / 24)
+    
+    if (days > 0) return `${days}d ${hours % 24}h`
+    if (hours > 0) return `${hours}h ${minutes % 60}m`
+    if (minutes > 0) return `${minutes}m`
+    return `${seconds}s`
+}
 
 export default function MaeMfeAnalysis() {
   const [data, setData] = useState([])
@@ -42,8 +55,11 @@ export default function MaeMfeAnalysis() {
     histograms: { mae: [], mfe: [], efficiency: [] },
     scatterData: { winners: [], losers: [], profitable: [] },
     simulation: null,
-    diagnostics: { missedOpps: [], dangerousWinners: [] }
+    diagnostics: { missedOpps: [], dangerousWinners: [] },
+    advanced: { optimizationCurve: [], mfeProbability: [] }
   })
+  const [rrSimulationResults, setRrSimulationResults] = useState([])
+  const [rrBaseSL, setRrBaseSL] = useState(0)
   const [isCalculating, setIsCalculating] = useState(false)
 
   // Worker Ref
@@ -59,6 +75,9 @@ export default function MaeMfeAnalysis() {
       if (data.type === 'MAE_MFE_ANALYSIS' || (!data.type && data.stats)) {
           setAnalysisResults(data.result || data)
           setIsCalculating(false)
+      } else if (data.type === 'RR_SIMULATION') {
+          setRrSimulationResults(data.result.scenarios || [])
+          setRrBaseSL(data.result.baseSL || 0)
       }
     }
 
@@ -87,6 +106,18 @@ export default function MaeMfeAnalysis() {
             const mae = parseFloat(row['MAE ($)'])
             const mfe = parseFloat(row['MFE ($)'])
             const profit = parseFloat(row['Profit/Loss'])
+            
+            // Try to find open time
+            const openTimeStr = row['Open Time'] || row['Open time'] || row['Time'] || row['Date']
+            let openTime = 0
+            if (openTimeStr) {
+                // Handle different date formats if needed, but new Date() usually works for standard formats
+                // Replace / with - if needed for cross-browser compatibility, though usually fine
+                const date = new Date(openTimeStr)
+                if (!isNaN(date.getTime())) {
+                    openTime = date.getTime()
+                }
+            }
 
             if (isNaN(mae) || isNaN(mfe)) return null
 
@@ -96,7 +127,8 @@ export default function MaeMfeAnalysis() {
               mfe: Math.abs(mfe),
               profit: profit,
               type: row['Type'],
-              symbol: row['Symbol']
+              symbol: row['Symbol'],
+              openTime: openTime
             }
           })
           .filter(Boolean)
@@ -108,7 +140,8 @@ export default function MaeMfeAnalysis() {
           histograms: { mae: [], mfe: [], efficiency: [] },
           scatterData: { winners: [], losers: [], profitable: [] },
           simulation: null,
-          diagnostics: { missedOpps: [], dangerousWinners: [] }
+          diagnostics: { missedOpps: [], dangerousWinners: [] },
+          advanced: { optimizationCurve: [], mfeProbability: [] }
         })
       }
     })
@@ -144,6 +177,23 @@ export default function MaeMfeAnalysis() {
       }
     })
   }, [filteredData, isSimulating, debouncedSL, debouncedTP, debouncedBE])
+
+  // Trigger RR Simulation
+  useEffect(() => {
+      if (filteredData.length === 0) {
+          setRrSimulationResults([])
+          setRrBaseSL(0)
+          return
+      }
+  
+      workerRef.current.postMessage({
+        type: 'RR_SIMULATION',
+        payload: {
+          filteredData,
+          simulatedSL: debouncedSL
+        }
+      })
+  }, [filteredData, debouncedSL])
 
   // Calculate all analysis data in a single pass
   // MOVED TO WORKER
@@ -370,6 +420,13 @@ export default function MaeMfeAnalysis() {
             </Card>
             <Card>
               <Box>
+                <Text color="gray.400" fontSize="sm">Tiempo Promedio Entre Trades</Text>
+                <Text color="purple.300" fontSize="2xl" fontWeight="bold">{formatDuration(stats?.avgTimeBetweenTrades)}</Text>
+                <Text color="gray.500" fontSize="xs">Frecuencia Operativa</Text>
+              </Box>
+            </Card>
+            <Card>
+              <Box>
                 <Text color="gray.400" fontSize="sm">Promedio MAE (Winners)</Text>
                 <Text color="red.300" fontSize="2xl" fontWeight="bold">{formatCurrency(stats?.avgMaeWinners)}</Text>
                 <Text color="gray.500" fontSize="xs">vs Losers: {formatCurrency(stats?.avgMaeLosers)}</Text>
@@ -401,6 +458,184 @@ export default function MaeMfeAnalysis() {
               </Box>
             </Card>
           </SimpleGrid>
+
+          {/* Time Frequency Chart */}
+          {histograms?.timeDistribution && (
+              <Card title="Distribución de Frecuencia Operativa" right={<TooltipIcon text="Muestra cuánto tiempo pasa entre una operación y la siguiente. Ayuda a entender si operas en ráfagas o de forma espaciada." />}>
+                  <Box height="300px" width="100%">
+                      <ResponsiveContainer>
+                          <BarChart data={histograms.timeDistribution} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                              <XAxis dataKey="label" stroke="#9ca3af" fontSize={12} />
+                              <YAxis stroke="#9ca3af" fontSize={12} />
+                              <Tooltip 
+                                  contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px' }}
+                                  itemStyle={{ color: '#fff' }}
+                                  cursor={{ fill: 'rgba(255, 255, 255, 0.1)' }}
+                              />
+                              <Bar dataKey="count" name="Cantidad de Trades" radius={[4, 4, 0, 0]}>
+                                  {histograms.timeDistribution.map((entry, index) => (
+                                      <Cell key={`cell-${index}`} fill={entry.fill} />
+                                  ))}
+                              </Bar>
+                          </BarChart>
+                      </ResponsiveContainer>
+                  </Box>
+              </Card>
+          )}
+
+          {/* RR Analysis Section */}
+          <Card 
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaBalanceScale} color="orange.400" />
+                      <Text>Análisis de Ratios Risk:Reward</Text>
+                  </Flex>
+              }
+              right={<TooltipIcon text="Simulación de diferentes ratios Riesgo:Beneficio basado en el Stop Loss (MAE Limit) seleccionado arriba o estimado automáticamente si es 0." />}
+          >
+              {rrSimulationResults.length > 0 ? (
+                <Box>
+                    <Text fontSize="xs" color="gray.400" mb={2}>
+                        Base Risk (1R): <Text as="span" color="white" fontWeight="bold">{formatCurrency(rrBaseSL)}</Text> 
+                        {debouncedSL <= 0 && " (Estimado basado en MAE promedio de pérdidas)"}
+                    </Text>
+                    <Box overflowX="auto">
+                        <Table.Root size="sm" striped>
+                            <Table.Header>
+                                <Table.Row>
+                                    <Table.ColumnHeader color="gray.400">Ratio (RR)</Table.ColumnHeader>
+                                    <Table.ColumnHeader color="gray.400" isNumeric>TP Objetivo</Table.ColumnHeader>
+                                    <Table.ColumnHeader color="gray.400" isNumeric>Win Rate</Table.ColumnHeader>
+                                    <Table.ColumnHeader color="gray.400" isNumeric>Profit Total</Table.ColumnHeader>
+                                    <Table.ColumnHeader color="gray.400" isNumeric>Trades (W/L)</Table.ColumnHeader>
+                                </Table.Row>
+                            </Table.Header>
+                            <Table.Body>
+                                {rrSimulationResults.map(sim => (
+                                    <Table.Row key={sim.rr} bg={sim.rr === 1 ? 'whiteAlpha.100' : undefined}>
+                                        <Table.Cell color="white" fontWeight={sim.rr === 1 ? 'bold' : 'normal'}>1:{sim.rr}</Table.Cell>
+                                        <Table.Cell color="gray.300" isNumeric>{formatCurrency(sim.tp)}</Table.Cell>
+                                        <Table.Cell color={sim.winRate > 50 ? "green.300" : "white"} isNumeric>{sim.winRate.toFixed(1)}%</Table.Cell>
+                                        <Table.Cell color={sim.totalProfit > 0 ? "green.400" : "red.400"} fontWeight="bold" isNumeric>{formatCurrency(sim.totalProfit)}</Table.Cell>
+                                        <Table.Cell color="gray.400" isNumeric>{sim.wins} / {sim.losses}</Table.Cell>
+                                    </Table.Row>
+                                ))}
+                            </Table.Body>
+                        </Table.Root>
+                    </Box>
+                </Box>
+              ) : (
+                <Flex direction="column" align="center" justify="center" p={8} gap={4}>
+                    <Icon as={FaBalanceScale} boxSize={10} color="gray.600" />
+                    <Text color="gray.400" textAlign="center">
+                        Cargando análisis o datos insuficientes...
+                    </Text>
+                </Flex>
+              )}
+          </Card>
+
+          {/* Advanced Analysis Section */}
+          {analysisResults.advanced && analysisResults.advanced.optimizationCurve && analysisResults.advanced.optimizationCurve.length > 0 && (
+            <>
+                <Heading size="md" color="white" mt={4} display="flex" alignItems="center" gap={2}>
+                    <Icon as={FaChartLine} color="cyan.400" /> Análisis Avanzado (Deep Dive)
+                </Heading>
+
+                <SimpleGrid columns={{ base: 1, lg: 2 }} gap={6}>
+                    <Card 
+                        title="Curva de Optimización de Stop Loss" 
+                        right={<TooltipIcon text="Muestra cómo cambiaría tu Profit Total (Eje Y) si hubieras usado diferentes límites de MAE/Stop Loss (Eje X). El pico de la curva indica tu Stop Loss matemáticamente óptimo." />}
+                    >
+                        <Box h="300px" mt={4}>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={analysisResults.advanced.optimizationCurve}>
+                                    <defs>
+                                        <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
+                                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
+                                    <XAxis 
+                                        dataKey="sl" 
+                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
+                                        stroke="#2b2f3f" 
+                                        label={{ value: 'MAE Limit (Stop Loss)', position: 'bottom', offset: 0, fill: '#9ca3af', fontSize: 12 }}
+                                    />
+                                    <YAxis 
+                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
+                                        stroke="#2b2f3f"
+                                        tickFormatter={(value) => `$${value}`}
+                                    />
+                                    <Tooltip 
+                                        contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
+                                        formatter={(value) => [formatCurrency(value), 'Profit Simulado']}
+                                        labelFormatter={(label) => `SL: ${label}`}
+                                    />
+                                    <Area 
+                                        type="monotone" 
+                                        dataKey="profit" 
+                                        stroke="#3b82f6" 
+                                        fillOpacity={1} 
+                                        fill="url(#colorProfit)" 
+                                        strokeWidth={2}
+                                    />
+                                    {/* Mark current profit */}
+                                    <ReferenceLine y={stats?.totalProfit} stroke="#22c55e" strokeDasharray="3 3" label={{ position: 'right', value: 'Actual', fill: '#22c55e', fontSize: 10 }} />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </Box>
+                    </Card>
+
+                    <Card 
+                        title="Probabilidad de MFE (Survival Curve)" 
+                        right={<TooltipIcon text="Muestra la probabilidad (Eje Y) de que un trade alcance cierto nivel de ganancia/MFE (Eje X). Úsalo para establecer Take Profits realistas. (Ej: Si el 80% de trades llegan a $50, es un objetivo seguro)." />}
+                    >
+                        <Box h="300px" mt={4}>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={analysisResults.advanced.mfeProbability}>
+                                    <defs>
+                                        <linearGradient id="colorProb" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8}/>
+                                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#2b2f3f" />
+                                    <XAxis 
+                                        dataKey="mfe" 
+                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
+                                        stroke="#2b2f3f" 
+                                        label={{ value: 'MFE (Ganancia Potencial)', position: 'bottom', offset: 0, fill: '#9ca3af', fontSize: 12 }}
+                                    />
+                                    <YAxis 
+                                        tick={{ fontSize: 10, fill: '#9ca3af' }} 
+                                        stroke="#2b2f3f"
+                                        domain={[0, 100]}
+                                        unit="%"
+                                    />
+                                    <Tooltip 
+                                        contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
+                                        formatter={(value) => [`${value}%`, 'Probabilidad']}
+                                        labelFormatter={(label) => `MFE >= ${label}`}
+                                    />
+                                    <Area 
+                                        type="monotone" 
+                                        dataKey="probability" 
+                                        stroke="#8b5cf6" 
+                                        fillOpacity={1} 
+                                        fill="url(#colorProb)" 
+                                        strokeWidth={2}
+                                    />
+                                    <ReferenceLine y={50} stroke="#6b7280" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: '50% Prob.', fill: '#6b7280', fontSize: 10 }} />
+                                    <ReferenceLine y={80} stroke="#6b7280" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: '80% Prob.', fill: '#6b7280', fontSize: 10 }} />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </Box>
+                    </Card>
+                </SimpleGrid>
+            </>
+          )}
 
           {/* Diagnostics Section */}
           <Heading size="md" color="white" mt={4} display="flex" alignItems="center" gap={2}>

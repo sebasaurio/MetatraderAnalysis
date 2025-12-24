@@ -1,9 +1,16 @@
+const safeGetTime = (val) => {
+  if (!val) return 0
+  if (typeof val.getTime === 'function') return val.getTime()
+  const d = new Date(val)
+  return isNaN(d.getTime()) ? 0 : d.getTime()
+}
+
 function sortByTime(arr) {
   return [...arr].sort((a, b) => {
     const ta = (a.closeTime || a.openTime || 0)
     const tb = (b.closeTime || b.openTime || 0)
-    const taTime = ta && ta.getTime ? ta.getTime() : 0
-    const tbTime = tb && tb.getTime ? tb.getTime() : 0
+    const taTime = safeGetTime(ta)
+    const tbTime = safeGetTime(tb)
     return taTime - tbTime
   })
 }
@@ -108,8 +115,9 @@ export function computeStats(trades) {
     const durations = arr.map(t => {
       const dh = Number(t.durationHours || 0)
       if (Number.isFinite(dh) && dh > 0) return dh
-      const o = t.openTime, c = t.closeTime
-      if (o && c && o.getTime && c.getTime) return Math.max(0, (c.getTime() - o.getTime()) / 3600000)
+      const oTime = safeGetTime(t.openTime)
+      const cTime = safeGetTime(t.closeTime)
+      if (oTime && cTime) return Math.max(0, (cTime - oTime) / 3600000)
       return 0
     })
     const avgDurationHours = durations.length ? (durations.reduce((a, b) => a + b, 0) / durations.length) : 0
@@ -128,14 +136,15 @@ export function computeStats(trades) {
     // Stagnation calculation
     let peakEquity = 0
     let currentEquity = 0
-    let peakTime = ordered.length > 0 ? (ordered[0].openTime?.getTime() || 0) : 0
-    const lastTime = ordered.length > 0 ? (ordered[ordered.length - 1].closeTime?.getTime() || ordered[ordered.length - 1].openTime?.getTime() || 0) : 0
+    let peakTime = ordered.length > 0 ? safeGetTime(ordered[0].openTime) : 0
+    const lastItem = ordered.length > 0 ? ordered[ordered.length - 1] : null
+    const lastTime = lastItem ? (safeGetTime(lastItem.closeTime) || safeGetTime(lastItem.openTime)) : 0
 
     for (const t of ordered) {
         currentEquity += (t.netProfit || 0)
         if (currentEquity >= peakEquity) {
             peakEquity = currentEquity
-            peakTime = t.closeTime?.getTime() || t.openTime?.getTime() || 0
+            peakTime = safeGetTime(t.closeTime) || safeGetTime(t.openTime)
         }
     }
     

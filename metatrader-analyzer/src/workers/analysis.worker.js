@@ -1,5 +1,82 @@
 // Web Worker for Heavy Analysis Calculations
 
+// Helper for simulation logic
+const simulateTrade = (d, sl, tp, be) => {
+    let simProfit = d.profit
+      
+    // 1. Check SL (MAE)
+    if (d.mae >= sl && sl > 0) {
+        simProfit = -sl
+    } 
+    // 2. Check TP (MFE)
+    else if (d.mfe >= tp && tp > 0) {
+        simProfit = tp
+    }
+    // 3. Check Break Even
+    else if (be > 0 && d.mfe >= be && d.profit < 0) {
+           if (d.mae < sl || sl === 0) {
+               simProfit = 0
+           }
+    }
+    return simProfit
+}
+
+// --- RR Simulation Logic ---
+const calculateRRSimulation = ({ filteredData, simulatedSL }) => {
+    if (!filteredData || filteredData.length === 0) {
+        return { scenarios: [], baseSL: 0 }
+    }
+
+    let effectiveSL = simulatedSL
+
+    // If no manual SL is set (or 0), derive a default from data
+    if (!effectiveSL || effectiveSL <= 0) {
+        const losers = filteredData.filter(d => d.profit < 0)
+        if (losers.length > 0) {
+            // Use Average MAE of losers as the "Base Risk"
+            const sumMaeLosers = losers.reduce((acc, d) => acc + d.mae, 0)
+            effectiveSL = sumMaeLosers / losers.length
+        } else {
+             // Fallback if no losers: Use Average MAE of all trades
+             const sumMae = filteredData.reduce((acc, d) => acc + d.mae, 0)
+             effectiveSL = sumMae / filteredData.length || 10
+        }
+    }
+
+    if (effectiveSL <= 0) return { scenarios: [], baseSL: 0 }
+
+    const ratios = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 10]
+    const results = []
+
+    ratios.forEach(rr => {
+        const simulatedTP = effectiveSL * rr
+        let totalProfit = 0
+        let wins = 0
+        let losses = 0
+        let count = 0
+
+        filteredData.forEach(d => {
+            const pnl = simulateTrade(d, effectiveSL, simulatedTP, 0) // No BE for pure RR test
+            totalProfit += pnl
+            if (pnl > 0) wins++
+            if (pnl < 0) losses++
+            count++
+        })
+
+        results.push({
+            rr,
+            tp: simulatedTP,
+            totalProfit,
+            winRate: count > 0 ? (wins / count) * 100 : 0,
+            trades: count,
+            wins,
+            losses
+        })
+    })
+
+    return { scenarios: results, baseSL: effectiveSL }
+}
+
 // --- MAE/MFE Analysis Logic ---
 const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP, simulatedBE }) => {
   if (!filteredData || filteredData.length === 0) {
@@ -34,6 +111,42 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
   let simWins = 0
   let simLosses = 0
 
+  // Calculate Average Time Between Trades
+  // Sort by time to calculate time between trades
+  const sortedByTime = [...filteredData].filter(d => d.openTime > 0).sort((a, b) => a.openTime - b.openTime)
+  
+  let totalTimeDiff = 0
+  let timeDiffCount = 0
+  const timeDiffs = []
+  
+  if (sortedByTime.length > 1) {
+      for (let i = 1; i < sortedByTime.length; i++) {
+          const diff = sortedByTime[i].openTime - sortedByTime[i-1].openTime
+          if (diff >= 0) { // Ensure non-negative difference
+              totalTimeDiff += diff
+              timeDiffCount++
+              timeDiffs.push(diff)
+          }
+      }
+  }
+  
+  const avgTimeBetweenTrades = timeDiffCount > 0 ? totalTimeDiff / timeDiffCount : 0
+
+  // Time Distribution Histogram
+  const timeDistribution = [
+      { label: '< 1h', max: 3600 * 1000, count: 0, fill: '#60a5fa' },
+      { label: '1h-4h', max: 4 * 3600 * 1000, count: 0, fill: '#3b82f6' },
+      { label: '4h-12h', max: 12 * 3600 * 1000, count: 0, fill: '#2563eb' },
+      { label: '12h-24h', max: 24 * 3600 * 1000, count: 0, fill: '#1d4ed8' },
+      { label: '1d-3d', max: 3 * 24 * 3600 * 1000, count: 0, fill: '#1e40af' },
+      { label: '> 3d', max: Infinity, count: 0, fill: '#1e3a8a' }
+  ]
+
+  timeDiffs.forEach(diff => {
+      const bucket = timeDistribution.find(b => diff < b.max) || timeDistribution[timeDistribution.length - 1]
+      bucket.count++
+  })
+
   // Single pass for basic stats and data separation
   filteredData.forEach(d => {
     // Accumulate totals
@@ -62,23 +175,7 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
 
     // Simulation Logic
     if (isSimulating) {
-      let simProfit = d.profit
-      
-      // 1. Check SL (MAE)
-      if (d.mae >= simulatedSL && simulatedSL > 0) {
-          simProfit = -simulatedSL
-      } 
-      // 2. Check TP (MFE)
-      else if (d.mfe >= simulatedTP && simulatedTP > 0) {
-          simProfit = simulatedTP
-      }
-      // 3. Check Break Even
-      else if (simulatedBE > 0 && d.mfe >= simulatedBE && d.profit < 0) {
-           if (d.mae < simulatedSL || simulatedSL === 0) {
-               simProfit = 0
-           }
-      }
-
+      const simProfit = simulateTrade(d, simulatedSL, simulatedTP, simulatedBE)
       simTotalProfit += simProfit
       if (simProfit > 0) simWins++
       if (simProfit < 0) simLosses++
@@ -152,7 +249,62 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
     maxMfe,
     maxMae,
     captureRatio: sumMfe > 0 ? (totalProfit / sumMfe) * 100 : 0,
-    winRate: (winnersCount / count) * 100
+    winRate: (winnersCount / count) * 100,
+    avgTimeBetweenTrades
+  }
+
+  // --- Deep Analysis: SL Optimization Curve ---
+  // Calculates net profit for every possible SL from 0 to MaxMae in 50 steps
+  const optimizationCurve = []
+  const steps = 50
+  const stepSize = maxMae / steps || 1
+  
+  for (let i = 0; i <= steps; i++) {
+      const currentSL = i * stepSize
+      if (currentSL === 0) continue // Skip 0 SL
+
+      let simulatedProfit = 0
+      filteredData.forEach(d => {
+          // If trade touched SL, it's a loss of SL amount
+          if (d.mae >= currentSL) {
+              simulatedProfit -= currentSL
+          } else {
+              // Otherwise keeps original profit (or loss if it didn't touch SL)
+              simulatedProfit += d.profit
+          }
+      })
+      
+      optimizationCurve.push({
+          sl: parseFloat(currentSL.toFixed(2)),
+          profit: simulatedProfit
+      })
+  }
+
+  // --- Deep Analysis: MFE Probability (Survival Curve) ---
+  // "What % of trades reach at least X MFE?"
+  const mfeProbability = []
+  const sortedMfe = filteredData.map(d => d.mfe).sort((a, b) => a - b)
+  const totalTrades = sortedMfe.length
+  
+  // Create buckets for MFE probability
+  const mfeSteps = 50
+  const mfeStepSize = maxMfe / mfeSteps || 1
+
+  for (let i = 0; i <= mfeSteps; i++) {
+      const targetMfe = i * mfeStepSize
+      if (targetMfe === 0) continue
+
+      // Count how many trades reached at least this MFE
+      // Since array is sorted, we can find index
+      const reachedCount = sortedMfe.filter(m => m >= targetMfe).length
+      const probability = (reachedCount / totalTrades) * 100
+      
+      if (probability < 1) break // Stop if probability is negligible
+
+      mfeProbability.push({
+          mfe: parseFloat(targetMfe.toFixed(2)),
+          probability: parseFloat(probability.toFixed(1))
+      })
   }
 
   return {
@@ -160,7 +312,12 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
     histograms: {
       mae: createHistogram(maeValues),
       mfe: createHistogram(mfeValues),
-      efficiency: createEfficiencyHistogram(efficiencyValues)
+      efficiency: createEfficiencyHistogram(efficiencyValues),
+      timeDistribution
+    },
+    advanced: {
+        optimizationCurve,
+        mfeProbability
     },
     diagnostics: {
       missedOpps,
@@ -419,6 +576,9 @@ self.onmessage = (e) => {
             break;
         case 'CORRELATION_MATRIX':
             result = calculateCorrelationMatrix(payload)
+            break;
+        case 'RR_SIMULATION':
+            result = calculateRRSimulation(payload)
             break;
         default:
             // Fallback for old calls that might just pass the object
