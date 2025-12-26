@@ -24,7 +24,7 @@ import { EChartsOptimizationArea } from '../components/charts/EChartsOptimizatio
 import { EChartsTimeDistributionBar } from '../components/charts/EChartsTimeDistributionBar'
 import { EChartsBarChart } from '../components/charts/EChartsBarChart'
 import { EChartsProbabilityChart } from '../components/charts/EChartsProbabilityChart'
-import { EChartsEfficiencyScatter } from '../components/charts/EChartsEfficiencyScatter'
+import EChartsEfficiencyScatter from '../components/charts/EChartsEfficiencyScatter'
 
 export default function MaeMfeAnalysis() {
   const [data, setData] = useState([])

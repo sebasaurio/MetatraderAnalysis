@@ -3,10 +3,7 @@ import Card from './ui/Card'
 import { formatCurrency } from '../shared/config/format'
 import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown, buildUnderwater } from '../shared/utils/series'
 import { Box, SimpleGrid, Stat, Heading, Text, Flex } from '@chakra-ui/react'
-import CalendarHeatmap from './charts/CalendarHeatmap'
-import { EChartsEquityCurve } from './charts/EChartsEquityCurve'
-import { EChartsUnderwater } from './charts/EChartsUnderwater'
-import { EChartsBarChart } from './charts/EChartsBarChart'
+import { EChartsCalendarHeatmap, EChartsEquityCurve, EChartsUnderwater, EChartsBarChart } from './charts'
 
 function useOverall(trades) {
   return useMemo(() => {
@@ -178,9 +175,7 @@ export default function Overview({ trades }) {
         </Card>
       </SimpleGrid>
 
-      <Card title="Mapa de Calor (PnL Diario)">
-        <CalendarHeatmap trades={trades} />
-      </Card>
+      <EChartsCalendarHeatmap trades={trades} />
     </Box>
   )
 }

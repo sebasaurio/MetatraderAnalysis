@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import esLocale from 'date-fns/locale/es'
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Tooltip, Legend, CartesianGrid } from 'recharts'
+import { BaseEChart } from '../charts/BaseEChart'
 import { 
   Dialog,
   Box, 
@@ -217,44 +217,57 @@ export default function WeekDetailModal({
 
             <Box height="200px" width="100%">
               {weekChartMode === 'hist' ? (
-                <ResponsiveContainer>
-                  <BarChart data={buildDayHistogram(filteredTrades)} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey='bin' hide />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                      cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                      formatter={(val) => [val, 'Trades']} 
-                      labelFormatter={(label, payload) => {
-                        const p = payload && payload[0] && payload[0].payload
-                        if (!p) return ''
-                        return `${fmtCurrency(p.start)} – ${fmtCurrency(p.end)}`
-                      }} 
-                    />
-                    <Bar dataKey='count' barSize={20} radius={[4, 4, 0, 0]}>
-                      {buildDayHistogram(filteredTrades).map((d, i) => (
-                        <Cell key={`w-${i}`} fill={d.center >= 0 ? 'var(--positive)' : 'var(--negative)'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                <BaseEChart option={{
+                    tooltip: {
+                        trigger: 'item',
+                        backgroundColor: 'var(--panel)',
+                        borderColor: 'var(--border)',
+                        textStyle: { color: 'var(--text)' },
+                        formatter: (params) => {
+                            const d = params.data;
+                            return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`;
+                        }
+                    },
+                    grid: { top: 10, right: 10, bottom: 10, left: 10, containLabel: false },
+                    xAxis: { type: 'category', show: false, data: buildDayHistogram(filteredTrades).map(d => d.bin) },
+                    yAxis: { type: 'value', show: false },
+                    series: [{
+                        type: 'bar',
+                        data: buildDayHistogram(filteredTrades).map(d => ({
+                            value: d.count,
+                            start: d.start,
+                            end: d.end,
+                            itemStyle: { color: d.center >= 0 ? 'var(--positive)' : 'var(--negative)' }
+                        })),
+                        barMaxWidth: 20
+                    }]
+                }} height="100%" />
               ) : weekChartMode === 'spark' ? (
-                <ResponsiveContainer>
-                  <LineChart data={buildSparklineData(filteredTrades)} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey='idx' hide />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                      formatter={(val) => [fmtCurrency(val), 'P/L']} 
-                      labelFormatter={(label, payload) => {
-                        const p = payload && payload[0] && payload[0].payload
-                        if (!p) return ''
-                        return format(p.time, 'dd/MM HH:mm')
-                      }} 
-                    />
-                    <Line type='monotone' dataKey='pnl' stroke='var(--accent)' strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <BaseEChart option={{
+                    tooltip: {
+                        trigger: 'axis',
+                        backgroundColor: 'var(--panel)',
+                        borderColor: 'var(--border)',
+                        textStyle: { color: 'var(--text)' },
+                        formatter: (params) => {
+                            const p = params[0];
+                            return `${format(p.data.time, 'dd/MM HH:mm')}<br/>${fmtCurrency(p.value)} P/L`;
+                        }
+                    },
+                    grid: { top: 10, right: 10, bottom: 10, left: 10, containLabel: false },
+                    xAxis: { type: 'category', show: false, data: buildSparklineData(filteredTrades).map(d => d.idx) },
+                    yAxis: { type: 'value', show: false },
+                    series: [{
+                        type: 'line',
+                        data: buildSparklineData(filteredTrades).map(d => ({
+                            value: d.pnl,
+                            time: d.time
+                        })),
+                        smooth: true,
+                        symbol: 'none',
+                        lineStyle: { color: 'var(--accent)', width: 2 }
+                    }]
+                }} height="100%" />
               ) : (
                 <>
                    {weekChartMode === 'daily' && (
@@ -269,34 +282,44 @@ export default function WeekDetailModal({
                        </HStack>
                     </Flex>
                    )}
-                   <ResponsiveContainer>
-                    <BarChart data={(weekStackMode==='none' ? buildWeekDailyPnl(filteredTrades) : buildWeekDailyStack(filteredTrades, weekStackMode).data)} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                      <XAxis dataKey='label' tick={{ fill: 'var(--muted)', fontSize: 12 }} />
-                      <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} />
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                        cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                        formatter={(val) => {
-                          return [fmtCurrency(val), `P/L`]
-                        }} 
-                      />
-                      {weekStackMode !== 'none' ? (
-                        <>
-                          <Legend wrapperStyle={{ paddingTop: '10px' }} />
-                          {buildWeekDailyStack(filteredTrades, weekStackMode).categories.map((c, idx) => (
-                            <Bar key={c} dataKey={c} name={c} stackId='pnl' fill={COLORS[idx % COLORS.length]} radius={[2, 2, 0, 0]} />
-                          ))}
-                        </>
-                      ) : (
-                        <Bar dataKey='pnl' barSize={20} radius={[4, 4, 0, 0]}>
-                          {buildWeekDailyPnl(filteredTrades).map((d, i) => (
-                            <Cell key={`wd-${i}`} fill={d.pnl >= 0 ? 'var(--positive)' : 'var(--negative)'} />
-                          ))}
-                        </Bar>
-                      )}
-                    </BarChart>
-                  </ResponsiveContainer>
+                   <BaseEChart option={{
+                        tooltip: {
+                            trigger: 'axis',
+                            backgroundColor: 'var(--panel)',
+                            borderColor: 'var(--border)',
+                            textStyle: { color: 'var(--text)' },
+                            valueFormatter: (value) => fmtCurrency(value)
+                        },
+                        legend: { show: weekStackMode !== 'none', textStyle: { color: 'var(--text)' }, bottom: 0 },
+                        grid: { top: 10, right: 10, bottom: 30, left: 10, containLabel: true },
+                        xAxis: { 
+                            type: 'category', 
+                            data: (weekStackMode==='none' ? buildWeekDailyPnl(filteredTrades) : buildWeekDailyStack(filteredTrades, weekStackMode).data).map(d => d.label),
+                            axisLabel: { color: 'var(--muted)', fontSize: 12 }
+                        },
+                        yAxis: { 
+                            type: 'value',
+                            axisLabel: { color: 'var(--muted)', fontSize: 12, formatter: (v) => fmtCurrency(v, 0) },
+                            splitLine: { lineStyle: { color: 'var(--border)' } }
+                        },
+                        series: weekStackMode !== 'none' ? 
+                            buildWeekDailyStack(filteredTrades, weekStackMode).categories.map((c, idx) => ({
+                                name: c,
+                                type: 'bar',
+                                stack: 'pnl',
+                                data: buildWeekDailyStack(filteredTrades, weekStackMode).data.map(d => d[c] || 0),
+                                itemStyle: { color: COLORS[idx % COLORS.length] }
+                            }))
+                            :
+                            [{
+                                type: 'bar',
+                                data: buildWeekDailyPnl(filteredTrades).map(d => ({
+                                    value: d.pnl,
+                                    itemStyle: { color: d.pnl >= 0 ? 'var(--positive)' : 'var(--negative)' }
+                                })),
+                                barMaxWidth: 40
+                            }]
+                   }} height="100%" />
                 </>
               )}
             </Box>

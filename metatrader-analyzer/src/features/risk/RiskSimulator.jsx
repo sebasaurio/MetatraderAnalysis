@@ -3,7 +3,7 @@ import {
   Drawer, VStack, Button, Box, Text, Slider, SimpleGrid, Badge
 } from '@chakra-ui/react'
 import { FiX, FiAlertTriangle, FiTarget, FiTrendingUp } from 'react-icons/fi'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from 'recharts'
+import { BaseEChart } from '../../components/charts/BaseEChart'
 import { formatCurrency } from '../../shared/config/format'
 
 export default function RiskSimulator({ isOpen, onClose, profile }) {
@@ -218,34 +218,54 @@ export default function RiskSimulator({ isOpen, onClose, profile }) {
                       </SimpleGrid>
 
                       <Box flex={1} bg="gray.800" borderRadius="md" p={2} minH="250px">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <LineChart>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#333" vertical={false} />
-                            <XAxis dataKey="i" type="number" allowDuplicatedCategory={false} stroke="#666" />
-                            <YAxis domain={['auto', 'auto']} stroke="#666" tickFormatter={(v) => `$${(v/1000).toFixed(1)}k`} />
-                            <Tooltip 
-                                formatter={(val) => formatCurrency(val)} 
-                                labelFormatter={(l) => `Trade ${l}`} 
-                                contentStyle={{ backgroundColor: '#1A202C', border: '1px solid #4A5568' }} 
-                            />
-                            {simulations.map((s, idx) => {
-                                // Check if this simulation busted
+                        <BaseEChart option={{
+                            tooltip: {
+                                trigger: 'axis',
+                                backgroundColor: '#1A202C',
+                                borderColor: '#4A5568',
+                                textStyle: { color: '#fff' },
+                                formatter: (params) => {
+                                    if (!params.length) return '';
+                                    const xVal = params[0].axisValue;
+                                    let res = `<b>Trade ${xVal}</b><br/>`;
+                                    params.forEach(p => {
+                                        // Show formatted currency
+                                        res += `${p.marker} ${p.seriesName}: ${formatCurrency(p.value[1])}<br/>`;
+                                    });
+                                    return res;
+                                }
+                            },
+                            grid: { left: 50, right: 20, top: 20, bottom: 20, containLabel: true },
+                            xAxis: { 
+                                type: 'value', 
+                                min: 0, 
+                                max: tradesCount, 
+                                splitLine: { show: false },
+                                axisLabel: { color: '#666' }
+                            },
+                            yAxis: { 
+                                type: 'value', 
+                                axisLabel: { 
+                                    color: '#666',
+                                    formatter: (v) => `$${(v/1000).toFixed(1)}k` 
+                                }, 
+                                splitLine: { lineStyle: { color: '#333' } } 
+                            },
+                            series: simulations.map((s, idx) => {
                                 const isBusted = s.some(p => p.busted)
-                                return (
-                                    <Line 
-                                        key={idx} 
-                                        data={s} 
-                                        type="monotone" 
-                                        dataKey="balance" 
-                                        stroke={isBusted ? '#FC8181' : (idx === 0 ? '#4299E1' : '#A0AEC0')} 
-                                        strokeOpacity={isBusted ? 0.6 : (idx === 0 ? 1 : 0.2)} 
-                                        dot={false} 
-                                        strokeWidth={idx===0 ? 3 : 1} 
-                                    />
-                                )
-                            })}
-                            </LineChart>
-                        </ResponsiveContainer>
+                                return {
+                                    name: `Sim ${idx}`,
+                                    type: 'line',
+                                    data: s.map(d => [d.i, d.balance]),
+                                    symbol: 'none',
+                                    lineStyle: {
+                                        width: idx === 0 ? 3 : 1,
+                                        color: isBusted ? '#FC8181' : (idx === 0 ? '#4299E1' : '#A0AEC0'),
+                                        opacity: isBusted ? 0.6 : (idx === 0 ? 1 : 0.2)
+                                    }
+                                }
+                            })
+                        }} height="100%" />
                       </Box>
                   </VStack>
               </SimpleGrid>

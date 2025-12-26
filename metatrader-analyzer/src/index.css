@@ -162,20 +162,7 @@ svg.sparkline polyline { stroke: var(--accent); }
 .table tr.row-highlight td { border-bottom-color: transparent; }
 
 /* Recharts: asegurar visibilidad del tooltip en tema oscuro */
-.recharts-tooltip-wrapper {
-  z-index: 50;
-  pointer-events: none;
-}
-.recharts-default-tooltip {
-  background: var(--panel) !important;
-  color: var(--text) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 8px;
-  box-shadow: 0 6px 14px rgba(0,0,0,0.35);
-  padding: 8px 10px;
-}
-.recharts-tooltip-label { color: var(--muted) !important; margin-bottom: 6px; }
-.recharts-tooltip-item { color: var(--text) !important; }
+
 
 .dashboard-grid { display: grid; gap: 16px; padding: 16px; grid-template-columns: 2fr 1fr; align-items: start; }
 .dashboard-grid .col { display: grid; gap: 16px; }

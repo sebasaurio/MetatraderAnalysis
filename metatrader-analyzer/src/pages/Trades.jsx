@@ -5,15 +5,30 @@ import TradesTable from '../components/TradesTable'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import FilterBar from '../components/FilterBar'
 import { Box, Flex, Heading, Button, SimpleGrid } from '@chakra-ui/react'
-import EquityCurve from '../components/charts/EquityCurve'
-import TimeDistribution from '../components/charts/TimeDistribution'
-import DurationScatter from '../components/charts/DurationScatter'
+import { EChartsEquityCurve, EChartsTimeDistribution, EChartsDurationScatter } from '../components/charts'
 
 export default function Trades() {
   const { trades, headers, rawByTicket, filters, setFilters, selectedStrategies } = useStore()
   const [showAnalytics, setShowAnalytics] = useState(false)
 
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
+
+  const equityData = useMemo(() => {
+    const sorted = [...filteredTrades].sort((a, b) => {
+      const tA = a.closeTime || a.openTime
+      const tB = b.closeTime || b.openTime
+      return (tA && tB) ? (tA - tB) : 0
+    })
+
+    let runningTotal = 0
+    return sorted.map(t => {
+      runningTotal += Number(t.netProfit || 0)
+      return {
+        time: t.closeTime || t.openTime,
+        balance: runningTotal
+      }
+    })
+  }, [filteredTrades])
 
   return (
     <Box p={6}>
@@ -29,10 +44,13 @@ export default function Trades() {
       
       {showAnalytics && (
           <Box mb={6} display="flex" flexDirection="column" gap={6}>
-            <EquityCurve trades={filteredTrades} />
+            <div className="panel" style={{ height: 350 }}>
+              <h3 style={{ margin: '0 0 16px', fontSize: '1rem' }}>Curva de Equidad</h3>
+              <EChartsEquityCurve data={equityData} height="100%" />
+            </div>
             <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
-                <TimeDistribution trades={filteredTrades} />
-                <DurationScatter trades={filteredTrades} />
+                <EChartsTimeDistribution trades={filteredTrades} />
+                <EChartsDurationScatter trades={filteredTrades} />
             </SimpleGrid>
           </Box>
       )}

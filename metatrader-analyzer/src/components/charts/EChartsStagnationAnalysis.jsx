@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react'
+import { BaseEChart } from './BaseEChart'
 import { Box, Text, SimpleGrid } from '@chakra-ui/react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import Card from '../ui/Card'
 
-export default function StagnationAnalysis({ trades }) {
+export default function EChartsStagnationAnalysis({ trades }) {
   const stats = useMemo(() => {
     if (!trades || trades.length === 0) return null
 
@@ -28,8 +29,6 @@ export default function StagnationAnalysis({ trades }) {
                         start: peakDate,
                         end: t.closeTime,
                         duration,
-                        depth: peakEquity - currentEquity // This logic is wrong for depth, depth is maxDD during period. 
-                        // But here we focus on Duration.
                     })
                 }
             }
@@ -79,7 +78,45 @@ export default function StagnationAnalysis({ trades }) {
         else buckets[4].count++
     })
 
-    return { maxDuration, avgDuration, buckets, count: stagnationPeriods.length }
+    const chartOption = {
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' }
+        },
+        grid: {
+            left: 30,
+            right: 20,
+            top: 20,
+            bottom: 30,
+            containLabel: true
+        },
+        xAxis: {
+            type: 'category',
+            data: buckets.map(b => b.label),
+            axisLabel: { color: '#ccc', fontSize: 11 }
+        },
+        yAxis: {
+            type: 'value',
+            splitLine: { lineStyle: { type: 'dashed', opacity: 0.1 } },
+            axisLabel: { color: '#ccc' }
+        },
+        series: [
+            {
+                name: 'Periodos',
+                type: 'bar',
+                data: buckets.map(b => ({
+                    value: b.count,
+                    itemStyle: {
+                        color: b.count > 0 ? '#63b3ed' : '#2d3748',
+                        borderRadius: [4, 4, 0, 0]
+                    }
+                })),
+                barWidth: '60%'
+            }
+        ]
+    }
+
+    return { maxDuration, avgDuration, buckets, count: stagnationPeriods.length, chartOption }
   }, [trades])
 
   if (!stats) return null
@@ -109,23 +146,8 @@ export default function StagnationAnalysis({ trades }) {
           </Box>
       </SimpleGrid>
 
-      <Box height="200px" width="100%">
-        <ResponsiveContainer>
-            <BarChart data={stats.buckets}>
-                <XAxis dataKey="label" stroke="gray" fontSize={12} />
-                <YAxis stroke="gray" fontSize={12} />
-                <Tooltip 
-                    contentStyle={{ backgroundColor: '#1a202c', border: 'none' }}
-                    labelStyle={{ color: 'gray' }}
-                />
-                <Bar dataKey="count" fill="#63b3ed" radius={[4, 4, 0, 0]}>
-                    {stats.buckets.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.count > 0 ? '#63b3ed' : '#2d3748'} />
-                    ))}
-                </Bar>
-            </BarChart>
-        </ResponsiveContainer>
-      </Box>
+      <BaseEChart option={stats.chartOption} height="200px" />
+
       <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
           Distribución de la duración de los periodos sin hacer nuevos máximos de equity.
       </Text>

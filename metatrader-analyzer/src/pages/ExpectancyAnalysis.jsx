@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, Legend, CartesianGrid, ReferenceLine, BarChart, Bar, Cell, LineChart, Line } from 'recharts'
-import { Box, Flex, Text, SimpleGrid, VStack, HStack, Checkbox, Stack, Badge, Slider, Input, Table } from '@chakra-ui/react'
+import { Box, Flex, Text, SimpleGrid, VStack, HStack, Stack, Badge, Slider, Input, Table } from '@chakra-ui/react'
 import Card from '../components/ui/Card'
 import { useStore } from '../store/useStore'
 import { selectFilteredTrades } from '../features/trades/selectors'
@@ -8,21 +7,24 @@ import { computeStats } from '../features/strategy/selectors'
 import { formatCurrency } from '../shared/config/format'
 import { COLORS } from '../shared/constants/colors'
 import FilterBar from '../components/FilterBar'
-import ProbabilityConeChart from '../components/charts/ProbabilityConeChart'
-import StreakDistributionChart from '../components/charts/StreakDistributionChart'
-import RMultipleChart from '../components/charts/RMultipleChart'
+import EChartsProbabilityConeChart from '../components/charts/EChartsProbabilityConeChart'
+import EChartsStreakDistributionChart from '../components/charts/EChartsStreakDistributionChart'
+import EChartsRMultipleChart from '../components/charts/EChartsRMultipleChart'
 import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
-import ExpectancyBreakdown from '../components/charts/ExpectancyBreakdown'
-import ExpectancyMatrix from '../components/charts/ExpectancyMatrix'
+import EChartsExpectancyBreakdown from '../components/charts/EChartsExpectancyBreakdown'
+import EChartsExpectancyMatrix from '../components/charts/EChartsExpectancyMatrix'
 import KellyCriterion from '../components/charts/KellyCriterion'
-import CorrelationMatrix from '../components/charts/CorrelationMatrix'
-import CalendarHeatmap from '../components/charts/CalendarHeatmap'
+import EChartsCorrelationMatrix from '../components/charts/EChartsCorrelationMatrix'
+import EChartsCalendarHeatmap from '../components/charts/EChartsCalendarHeatmap'
 import RiskOfRuinSimulator from '../components/charts/RiskOfRuinSimulator'
 import OutlierAnalysis from '../components/charts/OutlierAnalysis'
 import StabilityAnalysis from '../components/charts/StabilityAnalysis'
-import StagnationAnalysis from '../components/charts/StagnationAnalysis'
+import EChartsStagnationAnalysis from '../components/charts/EChartsStagnationAnalysis'
 import RobustnessMetrics from '../components/charts/RobustnessMetrics'
 import ScenarioSimulator from '../components/charts/ScenarioSimulator'
+import EChartsEfficiencyScatter from '../components/charts/EChartsEfficiencyScatter'
+import EChartsExpectancyRanking from '../components/charts/EChartsExpectancyRanking'
+import EChartsRollingPortfolioExpectancy from '../components/charts/EChartsRollingPortfolioExpectancy'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -85,7 +87,11 @@ export default function ExpectancyAnalysis() {
 
     // Calculate streaks
     // Sort by close time for accurate streak calculation
-    const timeSortedTrades = [...portfolioTrades].sort((a, b) => (a.closeTime?.getTime() || 0) - (b.closeTime?.getTime() || 0))
+    const timeSortedTrades = [...portfolioTrades].sort((a, b) => {
+      const ta = a.closeTime ? new Date(a.closeTime).getTime() : 0
+      const tb = b.closeTime ? new Date(b.closeTime).getTime() : 0
+      return ta - tb
+    })
     let currentWinStreak = 0
     let currentLossStreak = 0
     let maxWinStreak = 0
@@ -283,43 +289,7 @@ export default function ExpectancyAnalysis() {
         {/* --- Top Section: Scatter & Explanation --- */}
         <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
           <Card title="Esperanza vs Frecuencia" minH="450px">
-            <Box height="400px" width="100%">
-              <ResponsiveContainer>
-                <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis type="number" dataKey="x" name="Trades" unit="" label={{ value: 'Cantidad de Trades', position: 'bottom', offset: 0, fill: '#718096', fontSize: 12 }} stroke="#718096" fontSize={12} />
-                  <YAxis type="number" dataKey="y" name="Expectancy" unit="$" label={{ value: 'Esperanza ($)', angle: -90, position: 'insideLeft', fill: '#718096', fontSize: 12 }} stroke="#718096" fontSize={12} />
-                  <ZAxis type="number" dataKey="z" range={[50, 400]} name="Profit Factor" />
-                  <Tooltip 
-                    cursor={{ strokeDasharray: '3 3' }}
-                    content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                            const data = payload[0].payload;
-                            return (
-                                <div className="custom-tooltip" style={{ backgroundColor: 'var(--panel)', padding: '12px', border: '1px solid var(--border)', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' }}>
-                                    <p className="label" style={{ fontWeight: 'bold', marginBottom: '8px', borderBottom: '1px solid var(--border)', paddingBottom: '4px'}}>{data.name}</p>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '4px 12px', fontSize: '0.85rem' }}>
-                                      <span style={{ color: 'gray' }}>Esperanza:</span> <span style={{ color: data.y >= 0 ? '#4ade80' : '#f87171', fontWeight: 'bold'}}>{formatCurrency(data.y)}</span>
-                                      <span style={{ color: 'gray' }}>Trades:</span> <span>{data.x}</span>
-                                      <span style={{ color: 'gray' }}>Profit Factor:</span> <span>{data.z.toFixed(2)}</span>
-                                      <span style={{ color: 'gray' }}>Neto:</span> <span>{formatCurrency(data.net)}</span>
-                                    </div>
-                                </div>
-                            );
-                        }
-                        return null;
-                    }}
-                  />
-                  <Legend wrapperStyle={{ paddingTop: '10px' }} />
-                  <ReferenceLine y={0} stroke="#666" strokeDasharray="3 3" />
-                  <Scatter name="Estrategias" data={scatterData} fill="#8884d8">
-                    {scatterData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.selected ? '#818cf8' : '#4b5563'} fillOpacity={entry.selected ? 1 : 0.4} stroke={entry.selected ? '#fff' : 'none'} strokeWidth={1} />
-                    ))}
-                  </Scatter>
-                </ScatterChart>
-              </ResponsiveContainer>
-            </Box>
+            <EChartsEfficiencyScatter data={scatterData} />
             <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
               * Eje Y: Esperanza ($/trade) | Eje X: Cantidad de Trades | Burbuja: Profit Factor.
               <br />
@@ -328,31 +298,7 @@ export default function ExpectancyAnalysis() {
           </Card>
 
           <Card title="Ranking de Esperanza por Estrategia" minH="450px">
-            <Box height="400px" width="100%">
-                <ResponsiveContainer>
-                    <BarChart
-                        layout="vertical"
-                        data={distributionData.slice(0, 15)} // Top 15 to fit
-                        margin={{ top: 10, right: 30, left: 40, bottom: 5 }}
-                    >
-                        <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.2}/>
-                        <XAxis type="number" stroke="#718096" fontSize={12} tickFormatter={(val) => `$${val}`} />
-                        <YAxis dataKey="strategy" type="category" width={100} tick={{fontSize: 11, fill: '#A0AEC0'}} stroke="#718096" />
-                        <Tooltip 
-                             cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                             contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)', borderRadius: '8px' }}
-                             formatter={(value) => [formatCurrency(value), 'Esperanza']}
-                             labelStyle={{ color: 'var(--accent)', fontWeight: 'bold', marginBottom: '4px' }}
-                        />
-                        <ReferenceLine x={0} stroke="#666" />
-                        <Bar dataKey="expectancy" name="Esperanza ($)" radius={[0, 4, 4, 0]} barSize={20}>
-                            {distributionData.slice(0, 15).map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.expectancy >= 0 ? (entry.selected ? '#4ade80' : '#22c55e') : '#f87171'} opacity={entry.selected ? 1 : 0.5} />
-                            ))}
-                        </Bar>
-                    </BarChart>
-                </ResponsiveContainer>
-            </Box>
+            <EChartsExpectancyRanking data={distributionData} />
             <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
                 Clasificación de estrategias por su Esperanza Matemática (Beneficio promedio neto por trade). 
                 Prioriza las estrategias superiores (barras verdes) para maximizar el retorno por esfuerzo operativo.
@@ -369,7 +315,7 @@ export default function ExpectancyAnalysis() {
         {portfolioStats && (
             <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
               <Card title="Posición en Matriz de Esperanza">
-                <ExpectancyMatrix 
+                <EChartsExpectancyMatrix 
                   currentWinRate={portfolioStats.winRate} 
                   currentRR={portfolioStats.riskRewardRatio} 
                 />
@@ -387,7 +333,7 @@ export default function ExpectancyAnalysis() {
         {portfolioStats && portfolioStats.expectancy > 0 && (
             <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
                 <Card title="Proyección de Cono de Probabilidad (Próximos 100 Trades)">
-                    <ProbabilityConeChart 
+                    <EChartsProbabilityConeChart 
                         expectancy={portfolioStats.expectancy} 
                         stdDev={portfolioStats.stdDev} 
                         startBalance={0} 
@@ -408,40 +354,20 @@ export default function ExpectancyAnalysis() {
         )}
 
         {/* --- Rolling Expectancy Chart --- */}
-        {rollingData.length > 0 && (
-            <Card title="Evolución de la Esperanza (Rolling 50 trades)">
-                <Box height="300px" width="100%">
-                    <ResponsiveContainer>
-                        <LineChart data={rollingData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                            <XAxis dataKey="index" tick={false} label={{ value: 'Trades (Secuencia Temporal)', position: 'bottom', offset: 0 }} />
-                            <YAxis domain={['auto', 'auto']} />
-                            <Tooltip 
-                                contentStyle={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                                formatter={(value) => formatCurrency(value)}
-                                labelFormatter={(label) => `Trade #${label}`}
-                            />
-                            <ReferenceLine y={0} stroke="#666" strokeDasharray="3 3" />
-                            <Line type="monotone" dataKey="expectancy" stroke="var(--accent)" dot={false} strokeWidth={2} />
-                        </LineChart>
-                    </ResponsiveContainer>
-                </Box>
-                <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
-                    Muestra cómo cambia la esperanza matemática del portafolio seleccionado en una ventana móvil de 50 operaciones. Una tendencia bajista indica degradación del sistema.
-                </Text>
-            </Card>
+        {portfolioStats && portfolioStats.totalTrades >= 50 && (
+            <EChartsRollingPortfolioExpectancy trades={portfolioStats.sortedTrades} windowSize={50} />
         )}
 
         {/* --- Advanced Distribution Analysis --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
             <>
                 <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
-                    <StreakDistributionChart trades={portfolioStats.sortedTrades} />
-                    <RMultipleChart trades={portfolioStats.sortedTrades} />
+                    <EChartsStreakDistributionChart trades={portfolioStats.sortedTrades} />
+                    <EChartsRMultipleChart trades={portfolioStats.sortedTrades} />
                 </SimpleGrid>
                 
                 <Card title="Mapa de Calor de Rendimiento (Pérdidas/Ganancias)">
-                    <CalendarHeatmap trades={portfolioStats.sortedTrades} />
+                    <EChartsCalendarHeatmap trades={portfolioStats.sortedTrades} />
                 </Card>
             </>
         )}
@@ -465,13 +391,13 @@ export default function ExpectancyAnalysis() {
         {portfolioStats && portfolioStats.totalTrades > 50 && (
             <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
                 <StabilityAnalysis trades={portfolioStats.sortedTrades} />
-                <StagnationAnalysis trades={portfolioStats.sortedTrades} />
+                <EChartsStagnationAnalysis trades={portfolioStats.sortedTrades} />
             </SimpleGrid>
         )}
 
         {/* --- Expectancy Breakdown --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
-            <ExpectancyBreakdown trades={portfolioStats.sortedTrades} />
+            <EChartsExpectancyBreakdown trades={portfolioStats.sortedTrades} />
         )}
 
         {/* --- Portfolio Builder Section --- */}
@@ -507,7 +433,7 @@ export default function ExpectancyAnalysis() {
                     {portfolioSelection.size > 1 && portfolioStats && (
                         <Box mt={8} p={4} bg="var(--panel)" borderRadius="lg" border="1px solid" borderColor="var(--border)">
                             <Text fontSize="md" fontWeight="bold" mb={4}>Correlación entre Estrategias Seleccionadas</Text>
-                            <CorrelationMatrix 
+                            <EChartsCorrelationMatrix 
                                 trades={portfolioStats.sortedTrades} 
                                 selectedStrategies={Array.from(portfolioSelection)} 
                             />

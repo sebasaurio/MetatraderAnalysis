@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Box, Button, Heading, Text, SimpleGrid, VStack, HStack, Spinner, Badge, Flex, Input } from '@chakra-ui/react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
+import { BaseEChart } from './charts/BaseEChart'
 import Card from './ui/Card'
 
 export default function MonteCarloAnalysis({ trades = [] }) {
@@ -96,38 +96,38 @@ export default function MonteCarloAnalysis({ trades = [] }) {
             </SimpleGrid>
 
             <Box height="300px" width="100%">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={simulations.chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                  <XAxis dataKey="index" hide />
-                  <YAxis stroke="#666" fontSize={12} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#1A202C', border: 'none' }}
-                    labelStyle={{ color: '#A0AEC0' }}
-                    formatter={(val) => val.toFixed(2)}
-                  />
-                  {/* Simulaciones en gris muy tenue */}
-                  {Array.from({ length: 20 }).map((_, i) => (
-                    <Line 
-                      key={i} 
-                      type="monotone" 
-                      dataKey={`sim${i}`} 
-                      stroke="#FFFFFF" 
-                      strokeOpacity={0.05} 
-                      dot={false} 
-                      strokeWidth={1}
-                    />
-                  ))}
-                  {/* Original en azul brillante */}
-                  <Line 
-                    type="monotone" 
-                    dataKey="original" 
-                    stroke="#3182CE" 
-                    strokeWidth={2} 
-                    dot={false} 
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <BaseEChart option={{
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'cross' }
+                },
+                grid: { left: 40, right: 20, top: 20, bottom: 20 },
+                xAxis: { type: 'category', data: simulations.chartData.map(d => d.index), show: false },
+                yAxis: { 
+                    type: 'value', 
+                    splitLine: { lineStyle: { color: '#333' } },
+                    axisLabel: { color: '#666' }
+                },
+                series: [
+                    // Simulations (first 20)
+                    ...Array.from({ length: 20 }).map((_, i) => ({
+                        name: `Sim ${i}`,
+                        type: 'line',
+                        data: simulations.chartData.map(d => d[`sim${i}`]),
+                        lineStyle: { width: 1, opacity: 0.05, color: '#FFFFFF' },
+                        symbol: 'none',
+                        silent: true // optimization
+                    })),
+                    // Original
+                    {
+                        name: 'Original',
+                        type: 'line',
+                        data: simulations.chartData.map(d => d.original),
+                        lineStyle: { width: 2, color: '#3182CE' },
+                        symbol: 'none'
+                    }
+                ]
+              }} height="100%" />
             </Box>
 
             <SimpleGrid columns={2} gap={4} fontSize="sm">

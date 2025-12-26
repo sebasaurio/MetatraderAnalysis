@@ -11,27 +11,27 @@ import StrategyBenchmark from '../components/StrategyBenchmark'
 import ExpectancyAnalysis from '../pages/ExpectancyAnalysis'
 import { Box, Flex, Heading, Text, SimpleGrid } from '@chakra-ui/react'
 import {
-  EquityChart,
-  UnderwaterChart,
-  MonthlyPerformance,
-  ReturnsHistogram,
-  DurationReturnScatter,
-  WeekHourPerformance,
-  StrategyDispersion,
-  StrategyCorrelation,
-  RollingMetrics,
+  EChartsEquityComparison,
+  EChartsUnderwaterComparison,
+  EChartsMonthlyPerformance,
+  EChartsReturnsHistogram,
+  EChartsDurationReturnScatter,
+  EChartsWeekHourPerformance,
+  EChartsStrategyDispersion,
+  EChartsStrategyCorrelation,
+  EChartsRollingMetrics,
 } from '../components/charts'
 
 const CHARTS = {
-  equity: { title: 'Equity', Comp: EquityChart },
-  underwater: { title: 'Underwater', Comp: UnderwaterChart },
-  monthly: { title: 'Monthly Performance', Comp: MonthlyPerformance },
-  histogram: { title: 'Returns Histogram', Comp: ReturnsHistogram },
-  duration: { title: 'Duration vs Return', Comp: DurationReturnScatter },
-  weekhour: { title: 'Performance por día y hora', Comp: WeekHourPerformance },
-  dispersion: { title: 'Returns Dispersion', Comp: StrategyDispersion },
-  correlation: { title: 'Correlation Matrix', Comp: StrategyCorrelation },
-  rolling: { title: 'Rolling Metrics', Comp: RollingMetrics },
+  equity: { title: 'Equity', Comp: EChartsEquityComparison },
+  underwater: { title: 'Underwater', Comp: EChartsUnderwaterComparison },
+  monthly: { title: 'Monthly Performance', Comp: EChartsMonthlyPerformance },
+  histogram: { title: 'Returns Histogram', Comp: EChartsReturnsHistogram },
+  duration: { title: 'Duration vs Return', Comp: EChartsDurationReturnScatter },
+  weekhour: { title: 'Performance por día y hora', Comp: EChartsWeekHourPerformance },
+  dispersion: { title: 'Returns Dispersion', Comp: EChartsStrategyDispersion },
+  correlation: { title: 'Correlation Matrix', Comp: EChartsStrategyCorrelation },
+  rolling: { title: 'Rolling Metrics', Comp: EChartsRollingMetrics },
   benchmark: { title: 'Benchmarking de Estrategias', Comp: StrategyBenchmark },
 }
 

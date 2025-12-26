@@ -1,4 +1,4 @@
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, Tooltip } from 'recharts'
+import { BaseEChart } from '../charts/BaseEChart'
 import { fmtCurrency, buildDayHistogram } from './utils'
 
 export default function EventWithTooltip({ event }) {
@@ -49,22 +49,31 @@ export default function EventWithTooltip({ event }) {
           <>
             <div style={{ fontWeight: 700, margin: '8px 0 6px' }}>Distribución P/L del día</div>
             <div style={{ width: 180, height: 60 }}>
-              <ResponsiveContainer>
-                <BarChart data={histData} margin={{ top: 2, right: 6, bottom: 0, left: 6 }}>
-                  <XAxis dataKey='bin' hide />
-                  <YAxis hide />
-                  <Tooltip formatter={(val) => [val, 'Trades']} labelFormatter={(label, payload) => {
-                    const p = payload && payload[0] && payload[0].payload
-                    if (!p) return ''
-                    return `${fmtCurrency(p.start)} – ${fmtCurrency(p.end)}`
-                  }} />
-                  <Bar dataKey='count' barSize={6}>
-                    {histData.map((d, i) => (
-                      <Cell key={`c-${i}`} fill={d.center >= 0 ? '#10b981' : '#ef4444'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <BaseEChart option={{
+                  tooltip: {
+                      trigger: 'item',
+                      backgroundColor: '#fff',
+                      borderColor: '#ccc',
+                      textStyle: { color: '#333' },
+                      formatter: (params) => {
+                          const d = params.data;
+                          return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`;
+                      }
+                  },
+                  grid: { top: 2, right: 6, bottom: 0, left: 6, containLabel: false },
+                  xAxis: { type: 'category', show: false, data: histData.map(d => d.bin) },
+                  yAxis: { type: 'value', show: false },
+                  series: [{
+                      type: 'bar',
+                      data: histData.map(d => ({
+                          value: d.count,
+                          start: d.start,
+                          end: d.end,
+                          itemStyle: { color: d.center >= 0 ? '#10b981' : '#ef4444' }
+                      })),
+                      barMaxWidth: 6
+                  }]
+              }} height="100%" />
             </div>
           </>
         )}

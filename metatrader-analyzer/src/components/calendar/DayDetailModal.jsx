@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import esLocale from 'date-fns/locale/es'
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Tooltip } from 'recharts'
+import { BaseEChart } from '../charts/BaseEChart'
 import { fmtCurrency, buildDayHistogram, buildSparklineData } from './utils'
 
 export default function DayDetailModal({
@@ -131,37 +131,59 @@ export default function DayDetailModal({
                 </div>
                 {chartMode === 'hist' ? (
                   <div style={{ width: '100%', height: 120 }}>
-                    <ResponsiveContainer>
-                      <BarChart data={buildDayHistogram(items)} margin={{ top: 4, right: 12, bottom: 0, left: 12 }}>
-                        <XAxis dataKey='bin' hide />
-                        <YAxis hide />
-                        <Tooltip cursor={{fill: 'rgba(0,0,0,0.03)'}} formatter={(val) => [val, 'Trades']} labelFormatter={(label, payload) => {
-                          const p = payload && payload[0] && payload[0].payload
-                          if (!p) return ''
-                          return `${fmtCurrency(p.start)} – ${fmtCurrency(p.end)}`
-                        }} />
-                        <Bar dataKey='count' barSize={12} radius={[2, 2, 0, 0]}>
-                          {buildDayHistogram(items).map((d, i) => (
-                            <Cell key={`m-${i}`} fill={d.center >= 0 ? '#10b981' : '#ef4444'} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <BaseEChart option={{
+                        tooltip: {
+                            trigger: 'item',
+                            backgroundColor: 'var(--panel)',
+                            borderColor: 'var(--border)',
+                            textStyle: { color: 'var(--text)' },
+                            formatter: (params) => {
+                                const d = params.data;
+                                return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`;
+                            }
+                        },
+                        grid: { top: 4, right: 12, bottom: 0, left: 12, containLabel: false },
+                        xAxis: { type: 'category', show: false, data: buildDayHistogram(items).map(d => d.bin) },
+                        yAxis: { type: 'value', show: false },
+                        series: [{
+                            type: 'bar',
+                            data: buildDayHistogram(items).map(d => ({
+                                value: d.count,
+                                start: d.start,
+                                end: d.end,
+                                itemStyle: { color: d.center >= 0 ? '#10b981' : '#ef4444' }
+                            })),
+                            barMaxWidth: 12
+                        }]
+                    }} height="100%" />
                   </div>
                 ) : (
                   <div style={{ width: '100%', height: 120 }}>
-                    <ResponsiveContainer>
-                      <LineChart data={buildSparklineData(items)} margin={{ top: 4, right: 12, bottom: 0, left: 12 }}>
-                        <XAxis dataKey='idx' hide />
-                        <YAxis hide />
-                        <Tooltip formatter={(val) => [fmtCurrency(val), 'P/L']} labelFormatter={(label, payload) => {
-                          const p = payload && payload[0] && payload[0].payload
-                          if (!p) return ''
-                          return format(p.time, 'HH:mm')
-                        }} />
-                        <Line type='monotone' dataKey='pnl' stroke='#3b82f6' strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                      </LineChart>
-                    </ResponsiveContainer>
+                    <BaseEChart option={{
+                        tooltip: {
+                            trigger: 'axis',
+                            backgroundColor: 'var(--panel)',
+                            borderColor: 'var(--border)',
+                            textStyle: { color: 'var(--text)' },
+                            formatter: (params) => {
+                                const p = params[0];
+                                return `${format(p.data.time, 'HH:mm')}<br/>${fmtCurrency(p.value)} P/L`;
+                            }
+                        },
+                        grid: { top: 4, right: 12, bottom: 0, left: 12, containLabel: false },
+                        xAxis: { type: 'category', show: false, data: buildSparklineData(items).map(d => d.idx) },
+                        yAxis: { type: 'value', show: false },
+                        series: [{
+                            type: 'line',
+                            data: buildSparklineData(items).map(d => ({
+                                value: d.pnl,
+                                time: d.time
+                            })),
+                            smooth: true,
+                            symbol: 'none',
+                            lineStyle: { color: '#3b82f6', width: 2 }
+                        }]
+                    }} height="100%" />
                   </div>
                 )}
             </div>

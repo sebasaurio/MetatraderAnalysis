@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import {
   Box, Flex, Heading, Text, Table, Badge, Button,
-  HStack, VStack, NativeSelect, Checkbox, IconButton,
+  HStack, VStack, Checkbox, IconButton,
   Tabs, SimpleGrid
 } from '@chakra-ui/react'
 import { useStore } from '../store/useStore'
@@ -15,15 +15,17 @@ import RegimeSegmentation from '../components/RegimeSegmentation'
 import StrategyGatingDetails from '../components/StrategyGatingDetails'
 import LiveOpsSimulator from '../components/LiveOpsSimulator'
 import MonteCarloAnalysis from '../components/MonteCarloAnalysis'
-import WeekHourPerformance from '../components/charts/WeekHourPerformance'
-import CorrelationMatrix from '../components/charts/CorrelationMatrix'
-import CalendarHeatmap from '../components/charts/CalendarHeatmap'
+import {
+  EChartsWeekHourPerformance,
+  EChartsCorrelationMatrix,
+  EChartsCalendarHeatmap,
+  EChartsStrategyScatter,
+  EChartsStrategyRadar,
+  EChartsEquityRaceChart,
+  EChartsReturnsHistogram
+} from '../components/charts'
 import Card from '../components/ui/Card'
 import WeightEditor, { DEFAULT_WEIGHTS } from '../components/WeightEditor'
-import StrategyScatterChart from '../components/charts/StrategyScatterChart'
-import StrategyRadarChart from '../components/charts/StrategyRadarChart'
-import EquityRaceChart from '../components/charts/EquityRaceChart'
-import ReturnsHistogram from '../components/charts/ReturnsHistogram'
 
 function median(arr) {
   const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y)
@@ -96,342 +98,201 @@ function computeScore(s, strategyTrades, TH, weights) {
   
   // Normalizamos por el peso total y aplicamos penalización de DD
   // Multiplicamos por factor para mantener escala similar a anterior
-  const score = (weightedSum / totalW) * ddPenalty
-
-  return { score, ddLevel, wrLevel, pfLevel, maxLevel }
-}
-
-function getBadgeColor(level) {
-  if (level === 'critical') return 'red'
-  if (level === 'warning') return 'yellow'
-  return 'green'
-}
-
-function dominantGatingReason(s, trades, TH) {
-  const wrPct = (s.winRate || 0) * 100
-  const pf = s.profitFactor
-  const medAbs = median(trades.map(t => Math.abs(Number(t.netProfit || 0)))) || 1
-  const ddMultiple = s.maxDdAbs > 0 ? (s.maxDdAbs / medAbs) : 0
-  const wrLevel = assessWinRate(s.winRate, TH)
-  const pfLevel = assessProfitFactor(pf, TH)
-  const ddLevel = assessDrawdown(s.maxDdAbs, trades, TH)
-  const levelOrder = { critical: 3, warning: 2, ok: 1 }
-  const candidates = [
-    { key: 'dd', level: ddLevel, text: `DD relativo elevado (${ddMultiple.toFixed(2)}× mediana)` },
-    { key: 'wr', level: wrLevel, text: `Win rate bajo (${wrPct.toFixed(1)}%)` },
-    { key: 'pf', level: pfLevel, text: Number.isFinite(pf) ? `PF bajo (${pf.toFixed(2)})` : 'PF indef.' },
-  ]
-  candidates.sort((a,b)=> levelOrder[b.level] - levelOrder[a.level])
-  return candidates[0]?.text || 'OK'
+  return (weightedSum / totalW) * 33 * ddPenalty
 }
 
 export default function Selection() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
-  const TH = useMemo(() => getAlertThresholds(), [])
-  
+  const [thresholds, setThresholds] = useState(getAlertThresholds())
   const [weights, setWeights] = useState(DEFAULT_WEIGHTS)
-
-  // candidateTrades: All trades matching global filters (Date, Symbol), ignoring selection.
-  // Used to populate the table with ALL available strategies.
-  const candidateTrades = useMemo(() => selectFilteredTrades(trades, filters, []), [trades, filters])
-
-  // selectedTrades: Trades matching global filters AND selected strategies.
-  // Used for charts/simulators to show specific analysis of selection.
-  const selectedTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
-
-  const stats = useMemo(() => computeStats(candidateTrades), [candidateTrades])
-
-  const byStrategyTrades = useMemo(() => {
-    const map = new Map()
-    for (const t of candidateTrades) {
-      const k = t.strategy || 'Unknown'
-      const arr = map.get(k) || []
-      arr.push(t)
-      map.set(k, arr)
-    }
-    return map
-  }, [candidateTrades])
-
-  const withScores = useMemo(() => stats.map(s => {
-    const arr = byStrategyTrades.get(s.strategy) || []
-    const extra = computeScore(s, arr, TH, weights)
-    return { ...s, ...extra }
-  }), [stats, byStrategyTrades, TH, weights])
-
-  const [sortBy, setSortBy] = useState('score')
-  const [severityTabs, setSeverityTabs] = useState(['all'])
-  const [groupByStatus, setGroupByStatus] = useState(false)
-  const [detail, setDetail] = useState(null)
+  const [showConfig, setShowConfig] = useState(false)
   const [showSegmentation, setShowSegmentation] = useState(false)
 
-  const sorted = useMemo(() => {
-    const arr = [...withScores]
-    if (sortBy === 'pf') return arr.sort((a,b)=> (Number.isFinite(b.profitFactor) ? b.profitFactor : -Infinity) - (Number.isFinite(a.profitFactor) ? a.profitFactor : -Infinity))
-    if (sortBy === 'wr') return arr.sort((a,b)=> (b.winRate - a.winRate))
-    if (sortBy === 'exp') return arr.sort((a,b)=> (b.expectancy - a.expectancy))
-    if (sortBy === 'sqn') return arr.sort((a,b)=> (b.sqn - a.sqn))
-    return arr.sort((a,b)=> (b.score - a.score))
-  }, [withScores, sortBy])
+  const allStrategiesTrades = useMemo(() => selectFilteredTrades(trades, filters, []), [trades, filters])
+  const selectedTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
-  const filteredByTab = useMemo(() => {
-    // If grouped by status, we strictly filter to show only the selected groups
-    if (groupByStatus) {
-      if (severityTabs.includes('all')) return sorted
-      return sorted.filter(s => severityTabs.includes(s.maxLevel))
-    }
-    // If list view (not grouped), we show ALL items to allow context/comparison,
-    // and we will dim the unselected ones in the render.
-    return sorted
-  }, [sorted, severityTabs, groupByStatus])
+  const stats = useMemo(() => computeStats(allStrategiesTrades), [allStrategiesTrades])
+  
+  // Calcular scores y niveles para cada estrategia
+  const strategyAnalysis = useMemo(() => {
+    return stats.map(s => {
+       const strTrades = allStrategiesTrades.filter(t => t.strategy === s.strategy)
+       const score = computeScore(s, strTrades, thresholds, weights)
+       
+       const pfLevel = assessProfitFactor(s.profitFactor, thresholds)
+       const wrLevel = assessWinRate(s.winRate, thresholds)
+       const ddLevel = assessDrawdown(s.maxDdAbs, strTrades, thresholds)
+       
+       return {
+         ...s,
+         score,
+         pfLevel,
+         wrLevel,
+         ddLevel
+       }
+    }).sort((a,b) => b.score - a.score)
+  }, [stats, allStrategiesTrades, thresholds, weights])
 
-  function toggleSeverity(tab) {
-    if (tab === 'all') {
-      setSeverityTabs(['all'])
-      return
-    }
-    
-    let newTabs = severityTabs.includes('all') ? [] : [...severityTabs]
-    
-    if (newTabs.includes(tab)) {
-      newTabs = newTabs.filter(t => t !== tab)
+  const handleToggle = (strategy) => {
+    if (selectedStrategies.includes(strategy)) {
+      setSelectedStrategies(selectedStrategies.filter(s => s !== strategy))
     } else {
-      newTabs.push(tab)
-    }
-    
-    if (newTabs.length === 0) {
-      setSeverityTabs(['all'])
-    } else {
-      setSeverityTabs(newTabs)
+      setSelectedStrategies([...selectedStrategies, strategy])
     }
   }
 
-  function toggle(strategy) {
-    const set = new Set(selectedStrategies || [])
-    if (set.has(strategy)) set.delete(strategy)
-    else set.add(strategy)
-    setSelectedStrategies(Array.from(set))
+  const selectTop = (n) => {
+    const top = strategyAnalysis.slice(0, n).map(s => s.strategy)
+    setSelectedStrategies(top)
   }
-
-  const renderTable = (rows) => (
-    <Box overflowX="auto">
-      <Table.Root size="sm" variant="outline" interactive>
-        <Table.Header>
-          <Table.Row bg="gray.900">
-            <Table.ColumnHeader color="gray.400">Sel</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400">Estrategia</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Score</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>SQN</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Kelly %</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>PF</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>WR</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Expectancy</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Calmar</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Sharpe</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Sortino</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400" numeric>Ulcer Index</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400">Severidad</Table.ColumnHeader>
-            <Table.ColumnHeader color="gray.400">Detalle</Table.ColumnHeader>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {rows.map(s => {
-            const isSelected = severityTabs.includes('all') || severityTabs.includes(s.maxLevel)
-            const isDimmed = !groupByStatus && !isSelected
-            return (
-              <Table.Row 
-                key={s.strategy} 
-                bg={selectedStrategies.includes(s.strategy) ? 'whiteAlpha.100' : undefined} 
-                _hover={{ bg: 'whiteAlpha.200' }}
-                opacity={isDimmed ? 0.4 : 1}
-                filter={isDimmed ? 'grayscale(50%)' : undefined}
-                transition="all 0.2s"
-              >
-                <Table.Cell>
-                   <Checkbox.Root checked={selectedStrategies.includes(s.strategy)} onCheckedChange={()=>toggle(s.strategy)}>
-                     <Checkbox.HiddenInput />
-                     <Checkbox.Control />
-                   </Checkbox.Root>
-                </Table.Cell>
-                <Table.Cell fontWeight="medium">{s.strategy}</Table.Cell>
-                <Table.Cell numeric>{s.score.toFixed(2)}</Table.Cell>
-                <Table.Cell numeric fontWeight="bold" color={s.sqn > 2 ? 'green.300' : s.sqn < 1 ? 'red.300' : 'yellow.300'}>
-                  {s.sqn.toFixed(2)}
-                </Table.Cell>
-                <Table.Cell numeric>{(s.kellyPct * 100).toFixed(1)}%</Table.Cell>
-                <Table.Cell numeric>{Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}</Table.Cell>
-                <Table.Cell numeric>{(s.winRate * 100).toFixed(1)}%</Table.Cell>
-                <Table.Cell numeric color={s.expectancy >= 0 ? 'green.400' : 'red.400'}>{s.expectancy.toFixed(2)}</Table.Cell>
-                <Table.Cell numeric>{Number.isFinite(s.calmarRatio) ? s.calmarRatio.toFixed(2) : '∞'}</Table.Cell>
-                <Table.Cell numeric>{Number.isFinite(s.sharpeLike) ? s.sharpeLike.toFixed(2) : '∞'}</Table.Cell>
-                <Table.Cell numeric>{Number.isFinite(s.sortinoLike) ? s.sortinoLike.toFixed(2) : '∞'}</Table.Cell>
-                <Table.Cell numeric>{(s.ulcerIndexPct || 0).toFixed(2)}%</Table.Cell>
-                <Table.Cell>
-                  <HStack gap={1}>
-                    <Badge colorScheme={getBadgeColor(s.maxLevel)}>{s.maxLevel}</Badge>
-                    <TooltipIcon text={dominantGatingReason(s, byStrategyTrades.get(s.strategy) || [], TH)} />
-                  </HStack>
-                </Table.Cell>
-                <Table.Cell>
-                  <Button size="xs" variant="ghost" onClick={()=>setDetail({ strategy: s.strategy, stats: s })}>Ver</Button>
-                </Table.Cell>
-              </Table.Row>
-            )
-          })}
-        </Table.Body>
-      </Table.Root>
-    </Box>
-  )
 
   return (
     <Box p={6}>
-      <Flex direction="column" gap={6} mb={8}>
-        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
-            <Heading size="lg" color="white">Centro de Comando de Selección</Heading>
+      <Flex direction="column" gap={4} mb={6}>
+        <Flex justify="space-between" align="center">
+            <Heading size="lg" color="white">Selección de Estrategias</Heading>
+            <HStack>
+                <Button size="sm" onClick={() => setShowSegmentation(!showSegmentation)}>
+                    {showSegmentation ? 'Ocultar Análisis Avanzado' : 'Mostrar Análisis Avanzado'}
+                </Button>
+                <Button size="sm" onClick={() => setShowConfig(!showConfig)}>
+                    {showConfig ? 'Ocultar Configuración' : 'Configurar Alertas y Pesos'}
+                </Button>
+            </HStack>
         </Flex>
         <FilterBar />
       </Flex>
 
-      <Tabs.Root variant="enclosed" colorPalette="blue" lazyMount defaultValue="ranking">
-        <Tabs.List mb={4}>
-          <Tabs.Trigger value="ranking">Ranking & Tabla</Tabs.Trigger>
-          <Tabs.Trigger value="visual">Análisis Visual</Tabs.Trigger>
-          <Tabs.Trigger value="risk">Simulación & Riesgo</Tabs.Trigger>
-          <Tabs.Trigger value="segmentation">Segmentación</Tabs.Trigger>
-        </Tabs.List>
-
-        <Tabs.ContentGroup>
-          {/* TAB 1: Ranking & Tabla */}
-          <Tabs.Content value="ranking" px={0}>
-             <VStack gap={6} align="stretch">
+      {showConfig && (
+        <SimpleGrid columns={{base: 1, lg: 2}} spacing={6} mb={8}>
+            <Card title="Umbrales de Alerta">
+                <ThresholdEditor thresholds={thresholds} onChange={setThresholds} />
+            </Card>
+            <Card title="Pesos del Score">
                 <WeightEditor weights={weights} onChange={setWeights} />
-                <ThresholdEditor />
-
-                <Card title="Ranking de Estrategias">
-                   <Flex justify="space-between" align="center" mb={6} gap={4} wrap="wrap">
-                      <HStack gap={6} wrap="wrap">
-                         <HStack gap={2}>
-                            <Text fontSize="sm" color="gray.400">Ordenar por:</Text>
-                            <NativeSelect.Root size="sm" width="140px">
-                               <NativeSelect.Field value={sortBy} onChange={(e)=>setSortBy(e.currentTarget.value)} bg="gray.900" borderColor="gray.700">
-                                  <option value="score">Score</option>
-                                  <option value="sqn">SQN (Calidad)</option>
-                                  <option value="pf">Profit Factor</option>
-                                  <option value="wr">Win Rate</option>
-                                  <option value="exp">Expectancy</option>
-                               </NativeSelect.Field>
-                               <NativeSelect.Indicator />
-                            </NativeSelect.Root>
-                         </HStack>
-
-                         <HStack gap={2}>
-                            <Text fontSize="sm" color="gray.400">Severidad:</Text>
-                            <HStack gap={1}>
-                               {['all','critical','warning','ok'].map(tab => (
-                                  <Button
-                                     key={tab}
-                                     size="xs"
-                                     variant={severityTabs.includes(tab) ? 'solid' : 'outline'}
-                                     colorScheme={severityTabs.includes(tab) ? 'blue' : 'gray'}
-                                     onClick={() => toggleSeverity(tab)}
-                                  >
-                                     {tab === 'all' ? 'Todas' : tab === 'critical' ? 'Críticas' : tab === 'warning' ? 'Advertencias' : 'OK'}
-                                  </Button>
-                               ))}
-                            </HStack>
-                         </HStack>
-                      </HStack>
-
-                      <Checkbox.Root checked={groupByStatus} onCheckedChange={(e) => setGroupByStatus(e.checked === true)}>
-                         <Checkbox.HiddenInput />
-                         <Checkbox.Control />
-                         <Checkbox.Label fontSize="sm" color="gray.300">Agrupar por estado</Checkbox.Label>
-                      </Checkbox.Root>
-                   </Flex>
-
-                   {!groupByStatus && renderTable(filteredByTab)}
-                   
-                   {groupByStatus && (
-                    <VStack gap={6} align="stretch">
-                      {(severityTabs.includes('all') ? ['critical','warning','ok'] : ['critical','warning','ok'].filter(l => severityTabs.includes(l))).map(level => {
-                        const rows = sorted.filter(s => s.maxLevel === level)
-                        if (!rows.length) return null
-                        const titleMap = { critical: 'Críticas', warning: 'Advertencias', ok: 'OK' }
-                        return (
-                          <Box key={level}>
-                            <Heading size="sm" mb={3} color={getBadgeColor(level) + '.400'}>{titleMap[level]} ({rows.length})</Heading>
-                            {renderTable(rows)}
-                          </Box>
-                        )
-                      })}
-                    </VStack>
-                   )}
-                   
-                   <Text fontSize="xs" color="gray.500" mt={4}>
-                     El score es dinámico basado en los pesos definidos arriba. Usa los filtros y checkboxes para refinar tu portafolio.
-                   </Text>
+            </Card>
+        </SimpleGrid>
+      )}
+      
+      {showSegmentation && (
+        <VStack spacing={8} mb={8} align="stretch">
+            <RegimeSegmentation trades={selectedTrades} />
+            
+            <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6}>
+                <Card title="Correlación entre Estrategias (Seleccionadas)">
+                     <EChartsCorrelationMatrix trades={selectedTrades} selectedStrategies={selectedStrategies} />
                 </Card>
-             </VStack>
-          </Tabs.Content>
-
-          {/* TAB 2: Análisis Visual */}
-          <Tabs.Content value="visual" px={0}>
-             <VStack gap={6} align="stretch">
-                <Card title="Correlación de Estrategias (PnL Diario)">
-                   <CorrelationMatrix trades={selectedTrades} selectedStrategies={selectedStrategies} />
+                <Card title="Mapa de Calor (Retornos Diarios)">
+                     <EChartsCalendarHeatmap trades={selectedTrades} />
                 </Card>
+            </SimpleGrid>
 
-                <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6}>
-                  <StrategyScatterChart stats={withScores} />
-                  <StrategyRadarChart stats={withScores} selectedStrategies={selectedStrategies} />
-                </SimpleGrid>
-                <EquityRaceChart trades={selectedTrades} selectedStrategies={selectedStrategies} />
-                <ReturnsHistogram trades={selectedTrades} selectedStrategies={selectedStrategies} />
-             </VStack>
-          </Tabs.Content>
-
-          {/* TAB 3: Simulación & Riesgo */}
-          <Tabs.Content value="risk" px={0}>
-             <VStack gap={6} align="stretch">
-                <LiveOpsSimulator trades={selectedTrades} selectedStrategies={selectedStrategies} />
-                <MonteCarloAnalysis trades={selectedTrades} />
-             </VStack>
-          </Tabs.Content>
-
-          {/* TAB 4: Segmentación */}
-          <Tabs.Content value="segmentation" px={0}>
-             <VStack gap={6} align="stretch">
-                <Card title="Mapa de Calor Diario (PnL Combinado)">
-                   <CalendarHeatmap trades={selectedTrades} />
+            <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6}>
+                <Card title="Dispersión Riesgo/Retorno">
+                    <EChartsStrategyScatter stats={strategyAnalysis} selectedStrategies={selectedStrategies} />
                 </Card>
-
-                <Card title="Segmentación por Hora y Día">
-                  <Flex align="center" mb={4}>
-                     <Checkbox.Root checked={showSegmentation} onCheckedChange={(e) => setShowSegmentation(e.checked === true)}>
-                         <Checkbox.HiddenInput />
-                         <Checkbox.Control />
-                         <Checkbox.Label fontSize="sm" color="gray.300">Mostrar segmentación</Checkbox.Label>
-                     </Checkbox.Root>
-                  </Flex>
-                  {showSegmentation && (
-                    <WeekHourPerformance trades={selectedTrades} selectedStrategies={selectedStrategies} />
-                  )}
+                <Card title="Radar de Métricas">
+                    <EChartsStrategyRadar stats={strategyAnalysis} selectedStrategies={selectedStrategies} />
                 </Card>
+            </SimpleGrid>
 
-                <Card title="Segmentación por Régimen">
-                  <RegimeSegmentation trades={selectedTrades} selectedStrategies={selectedStrategies} />
-                </Card>
-             </VStack>
-          </Tabs.Content>
-        </Tabs.ContentGroup>
-      </Tabs.Root>
+            <Card title="Carrera de Equidad (Top 10)">
+                <EChartsEquityRaceChart trades={allStrategiesTrades} selectedStrategies={selectedStrategies} />
+            </Card>
 
-      {detail && (
-        <StrategyGatingDetails
-          strategy={detail.strategy}
-          stats={detail.stats}
-          trades={byStrategyTrades.get(detail.strategy) || []}
-          onClose={()=>setDetail(null)}
-        />
+            <StrategyGatingDetails 
+                strategies={strategyAnalysis} 
+                thresholds={thresholds}
+                selectedStrategies={selectedStrategies}
+            />
+
+            <LiveOpsSimulator trades={selectedTrades} />
+            
+            <MonteCarloAnalysis trades={selectedTrades} />
+        </VStack>
+      )}
+
+      <Card title="Ranking de Estrategias (Score Compuesto)">
+        <Table.Root size="sm" variant="simple">
+          <Table.Header>
+            <Table.Row>
+              <Table.ColumnHeader color="gray.400">Sel</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400">Estrategia</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Score</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Profit Factor</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Win Rate</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Max DD ($)</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Net Profit</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Trades</Table.ColumnHeader>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {strategyAnalysis.map((s) => (
+              <Table.Row key={s.strategy} bg={selectedStrategies.includes(s.strategy) ? 'whiteAlpha.100' : 'transparent'}>
+                <Table.Cell>
+                  <Checkbox.Root 
+                    checked={selectedStrategies.includes(s.strategy)}
+                    onCheckedChange={() => handleToggle(s.strategy)}
+                  >
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control>
+                        <Checkbox.Indicator />
+                    </Checkbox.Control>
+                  </Checkbox.Root>
+                </Table.Cell>
+                <Table.Cell fontWeight="bold">
+                    {s.strategy}
+                </Table.Cell>
+                <Table.Cell isNumeric fontWeight="bold" color="blue.300">
+                    {s.score.toFixed(1)}
+                </Table.Cell>
+                <Table.Cell isNumeric>
+                    <HStack justify="end">
+                        <Text>{s.profitFactor.toFixed(2)}</Text>
+                        <TooltipIcon level={s.pfLevel} />
+                    </HStack>
+                </Table.Cell>
+                <Table.Cell isNumeric>
+                    <HStack justify="end">
+                        <Text>{(s.winRate * 100).toFixed(1)}%</Text>
+                        <TooltipIcon level={s.wrLevel} />
+                    </HStack>
+                </Table.Cell>
+                <Table.Cell isNumeric>
+                    <HStack justify="end">
+                        <Text>${s.maxDdAbs.toFixed(0)}</Text>
+                        <TooltipIcon level={s.ddLevel} />
+                    </HStack>
+                </Table.Cell>
+                <Table.Cell isNumeric color={s.totalNet >= 0 ? 'green.300' : 'red.300'}>
+                    ${s.totalNet.toFixed(0)}
+                </Table.Cell>
+                <Table.Cell isNumeric>{s.total}</Table.Cell>
+              </Table.Row>
+            ))}
+          </Table.Body>
+        </Table.Root>
+        <HStack mt={4} spacing={4}>
+            <Button size="sm" onClick={() => selectTop(3)}>Seleccionar Top 3</Button>
+            <Button size="sm" onClick={() => selectTop(5)}>Seleccionar Top 5</Button>
+            <Button size="sm" variant="outline" onClick={() => setSelectedStrategies([])}>Limpiar Selección</Button>
+        </HStack>
+      </Card>
+      
+      {showSegmentation && (
+          <Box mt={8}>
+            <Card title="Performance por Hora y Día (Seleccionadas)">
+                <EChartsWeekHourPerformance trades={selectedTrades} selectedStrategies={selectedStrategies} />
+            </Card>
+          </Box>
+      )}
+
+      {showSegmentation && (
+          <Box mt={8}>
+            <Card title="Distribución de Retornos (Seleccionadas)">
+                <EChartsReturnsHistogram trades={selectedTrades} selectedStrategies={selectedStrategies} />
+            </Card>
+          </Box>
       )}
     </Box>
   )
