@@ -21,10 +21,16 @@ const formatDate = (v) => {
 export function buildEquitySeries(list = []) {
   const ordered = list.slice().sort((a, b) => getTime(a.closeTime || a.openTime) - getTime(b.closeTime || b.openTime))
   let cum = 0
-  return ordered.map(t => {
+  return ordered.map((t, index) => {
     cum += Number(t.netProfit || 0)
     const time = formatDate(t.closeTime || t.openTime)
-    return { time, equity: cum }
+    return { 
+      trade: index + 1,
+      time, 
+      equity: cum,
+      balance: cum,
+      profit: Number(t.netProfit || 0)
+    }
   })
 }
 
@@ -32,7 +38,7 @@ export function buildUnderwater(list = []) {
   const ordered = list.slice().sort((a, b) => getTime(a.closeTime || a.openTime) - getTime(b.closeTime || b.openTime))
   let cum = 0
   let peak = -Infinity
-  return ordered.map(t => {
+  return ordered.map((t, index) => {
     cum += Number(t.netProfit || 0)
     if (cum > peak) peak = cum
     const dd = peak - cum // Absolute Drawdown
@@ -41,7 +47,12 @@ export function buildUnderwater(list = []) {
     // OR we can just return the negative value.
     // Let's return the absolute negative value (distance from peak).
     const time = formatDate(t.closeTime || t.openTime)
-    return { time, drawdown: -dd }
+    return { 
+      trade: index + 1,
+      time, 
+      drawdown: -dd,
+      balance: cum
+    }
   })
 }
 

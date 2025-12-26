@@ -2,25 +2,33 @@ import React from 'react'
 import ReactECharts from 'echarts-for-react'
 import * as echarts from 'echarts'
 
-export const EChartsUnderwater = ({ data }) => {
+export const EChartsUnderwater = ({ data, isMini = false, height = '250px' }) => {
   // data is equityCurve array: { trade, balance, profit, time, drawdown }
   
   if (!data || data.length === 0) return null
 
   const option = {
-    tooltip: {
+    tooltip: isMini ? { show: false } : {
       trigger: 'axis',
       formatter: (params) => {
         const p = params[0]
+        if (!p || p.dataIndex === undefined || !data[p.dataIndex]) return ''
         const item = data[p.dataIndex]
+        const drawdown = item.drawdown !== undefined ? item.drawdown.toFixed(2) : '0.00'
+        const balance = item.balance !== undefined ? item.balance.toFixed(2) : '0.00'
         return `
           <div style="font-weight: bold;">Trade #${item.trade}</div>
-          <div>Drawdown: <span style="color: #ef4444;">-${item.drawdown.toFixed(2)}%</span></div>
-          <div style="font-size: 0.8em; color: #aaa;">Balance: $${item.balance.toFixed(2)}</div>
+          <div>Drawdown: <span style="color: #ef4444;">-${drawdown}%</span></div>
+          <div style="font-size: 0.8em; color: #aaa;">Balance: $${balance}</div>
         `
       }
     },
-    grid: {
+    grid: isMini ? {
+      left: 0,
+      right: 0,
+      bottom: 0,
+      top: 0
+    } : {
       left: '3%',
       right: '4%',
       bottom: '10%',
@@ -31,6 +39,7 @@ export const EChartsUnderwater = ({ data }) => {
       type: 'category',
       data: data.map(d => d.trade),
       boundaryGap: false,
+      show: !isMini,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -39,11 +48,13 @@ export const EChartsUnderwater = ({ data }) => {
     },
     yAxis: {
       type: 'value',
+      show: !isMini,
       axisLabel: {
         color: 'white',
         formatter: (value) => `-${value}%`
       },
       splitLine: {
+        show: !isMini,
         lineStyle: {
           color: '#374151',
           type: 'dashed'
@@ -76,5 +87,5 @@ export const EChartsUnderwater = ({ data }) => {
     ]
   }
 
-  return <ReactECharts option={option} style={{ height: '250px', width: '100%' }} />
+  return <ReactECharts option={option} style={{ height, width: '100%' }} />
 }

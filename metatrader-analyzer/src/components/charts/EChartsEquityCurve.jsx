@@ -3,15 +3,15 @@ import ReactECharts from 'echarts-for-react'
 import * as echarts from 'echarts'
 import { Box } from '@chakra-ui/react'
 
-export const EChartsEquityCurve = ({ data }) => {
+export const EChartsEquityCurve = ({ data, isMini = false, height = '300px', color = '#60a5fa' }) => {
   const textColor = 'gray.400'
-  const lineColor = '#60a5fa'
-  const areaColor = '#1e3a8a'
+  const lineColor = color
+  const areaColor = color
 
   if (!data || data.length === 0) return null
 
   const option = {
-    tooltip: {
+    tooltip: isMini ? { show: false } : {
       trigger: 'axis',
       backgroundColor: 'rgba(255, 255, 255, 0.9)',
       borderColor: '#ccc',
@@ -21,16 +21,24 @@ export const EChartsEquityCurve = ({ data }) => {
       },
       formatter: (params) => {
         const p = params[0]
+        if (!p || p.dataIndex === undefined || !data[p.dataIndex]) return ''
         const item = data[p.dataIndex]
+        const balance = item.balance !== undefined ? item.balance.toFixed(2) : '0.00'
+        const profit = item.profit !== undefined ? item.profit.toFixed(2) : '0.00'
         return `
           <div style="font-weight: bold; margin-bottom: 5px;">Trade #${item.trade}</div>
-          <div>Balance: $${item.balance.toFixed(2)}</div>
-          <div>Profit: $${item.profit.toFixed(2)}</div>
+          <div>Balance: $${balance}</div>
+          <div>Profit: $${profit}</div>
           ${item.time > 0 ? `<div style="font-size: 0.8em; color: #666;">${new Date(item.time).toLocaleString()}</div>` : ''}
         `
       }
     },
-    grid: {
+    grid: isMini ? {
+      left: 0,
+      right: 0,
+      bottom: 0,
+      top: 0
+    } : {
       left: '3%',
       right: '4%',
       bottom: '15%',
@@ -41,6 +49,7 @@ export const EChartsEquityCurve = ({ data }) => {
       type: 'category',
       data: data.map(d => d.trade),
       boundaryGap: false,
+      show: !isMini,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -50,7 +59,9 @@ export const EChartsEquityCurve = ({ data }) => {
     },
     yAxis: {
       type: 'value',
+      show: !isMini,
       splitLine: {
+        show: !isMini,
         lineStyle: {
           color: '#374151',
           type: 'dashed'
@@ -61,7 +72,7 @@ export const EChartsEquityCurve = ({ data }) => {
         formatter: (value) => `$${value}`
       }
     },
-    dataZoom: [
+    dataZoom: isMini ? [] : [
       {
         type: 'inside',
         start: 0,
@@ -90,17 +101,17 @@ export const EChartsEquityCurve = ({ data }) => {
         symbol: 'none',
         sampling: 'lttb',
         itemStyle: {
-          color: '#10b981'
+          color: lineColor
         },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
             {
               offset: 0,
-              color: 'rgba(16, 185, 129, 0.5)'
+              color: lineColor // simpler for now, or use rgba
             },
             {
               offset: 1,
-              color: 'rgba(16, 185, 129, 0.05)'
+              color: 'rgba(0,0,0,0)'
             }
           ])
         },
@@ -109,5 +120,5 @@ export const EChartsEquityCurve = ({ data }) => {
     ]
   }
 
-  return <ReactECharts option={option} style={{ height: '300px', width: '100%' }} />
+  return <ReactECharts option={option} style={{ height, width: '100%' }} />
 }
