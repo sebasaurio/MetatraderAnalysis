@@ -1,93 +1,80 @@
-import React, { useMemo } from 'react';
-import { BaseEChart } from './BaseEChart';
-import { formatCurrency } from '../../shared/config/format';
-import { format } from 'date-fns';
+import React from 'react'
+import ReactECharts from 'echarts-for-react'
+import * as echarts from 'echarts'
 
-export const EChartsUnderwater = ({ data, height = "250px", isMini = false }) => {
-    const option = useMemo(() => {
-        if (!data || data.length === 0) return {};
+export const EChartsUnderwater = ({ data }) => {
+  // data is equityCurve array: { trade, balance, profit, time, drawdown }
+  
+  if (!data || data.length === 0) return null
 
-        const times = data.map(d => d.time);
-        const values = data.map(d => d.drawdown);
-
-        if (isMini) {
-            return {
-                grid: { top: 5, right: 5, bottom: 5, left: 5 },
-                xAxis: { type: 'category', data: times, show: false },
-                yAxis: { type: 'value', show: false, min: 'dataMin', max: 'dataMax' },
-                tooltip: { show: false },
-                series: [{
-                    type: 'line',
-                    step: 'end',
-                    data: values,
-                    showSymbol: false,
-                    lineStyle: { width: 1, color: '#ef4444' },
-                    areaStyle: {
-                        color: {
-                            type: 'linear',
-                            x: 0, y: 0, x2: 0, y2: 1,
-                            colorStops: [
-                                { offset: 0, color: 'rgba(239, 68, 68, 0.5)' },
-                                { offset: 1, color: 'rgba(239, 68, 68, 0)' }
-                            ]
-                        }
-                    }
-                }]
-            };
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        const p = params[0]
+        const item = data[p.dataIndex]
+        return `
+          <div style="font-weight: bold;">Trade #${item.trade}</div>
+          <div>Drawdown: <span style="color: #ef4444;">-${item.drawdown.toFixed(2)}%</span></div>
+          <div style="font-size: 0.8em; color: #aaa;">Balance: $${item.balance.toFixed(2)}</div>
+        `
+      }
+    },
+    grid: {
+      left: '3%',
+      right: '4%',
+      bottom: '10%',
+      top: '5%',
+      containLabel: true
+    },
+    xAxis: {
+      type: 'category',
+      data: data.map(d => d.trade),
+      boundaryGap: false,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        color: 'white'
+      }
+    },
+    yAxis: {
+      type: 'value',
+      axisLabel: {
+        color: 'white',
+        formatter: (value) => `-${value}%`
+      },
+      splitLine: {
+        lineStyle: {
+          color: '#374151',
+          type: 'dashed'
         }
+      }
+    },
+    series: [
+      {
+        name: 'Drawdown',
+        type: 'line',
+        symbol: 'none',
+        sampling: 'lttb',
+        itemStyle: {
+          color: '#ef4444'
+        },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            {
+              offset: 0,
+              color: 'rgba(239, 68, 68, 0.8)'
+            },
+            {
+              offset: 1,
+              color: 'rgba(239, 68, 68, 0.1)'
+            }
+          ])
+        },
+        data: data.map(d => d.drawdown) // We show positive values as "Drawdown %" but visually it's a fill
+      }
+    ]
+  }
 
-        return {
-            tooltip: {
-                trigger: 'axis',
-                formatter: (params) => {
-                    const date = format(new Date(params[0].axisValue), 'dd MMM yyyy HH:mm');
-                    const val = formatCurrency(params[0].value);
-                    return `<div>${date}</div><div style="font-weight:bold; color:#ef4444">Drawdown: ${val}</div>`;
-                }
-            },
-            grid: {
-                top: 20,
-                right: 20,
-                bottom: 20,
-                left: 60,
-                containLabel: true
-            },
-            xAxis: {
-                type: 'category',
-                data: times,
-                axisLabel: {
-                    formatter: (value) => format(new Date(value), 'dd/MM'),
-                    color: '#9ca3af'
-                },
-                axisLine: { lineStyle: { color: '#374151' } }
-            },
-            yAxis: {
-                type: 'value',
-                axisLabel: {
-                    formatter: (value) => formatCurrency(value),
-                    color: '#9ca3af'
-                },
-                splitLine: { lineStyle: { type: 'dashed', color: '#374151' } }
-            },
-            series: [{
-                type: 'line',
-                step: 'end', // Equivalent to stepAfter
-                data: values,
-                showSymbol: false,
-                lineStyle: { width: 1, color: '#ef4444' },
-                areaStyle: {
-                    color: {
-                        type: 'linear',
-                        x: 0, y: 0, x2: 0, y2: 1,
-                        colorStops: [
-                            { offset: 0, color: 'rgba(239, 68, 68, 0.5)' },
-                            { offset: 1, color: 'rgba(239, 68, 68, 0)' }
-                        ]
-                    }
-                }
-            }]
-        };
-    }, [data]);
-
-    return <BaseEChart option={option} height={height} />;
-};
+  return <ReactECharts option={option} style={{ height: '250px', width: '100%' }} />
+}

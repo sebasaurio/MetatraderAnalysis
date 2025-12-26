@@ -187,7 +187,7 @@ svg.sparkline polyline { stroke: var(--accent); }
 .back-to-top:hover { border-color: var(--accent); }
 
 /* Responsivo */
-@media (min-width: 1024px) { .sidebar { display: block; } }
+@media (min-width: 1024px) { .sidebar { display: flex; flex-direction: column; } }
 @media (max-width: 1023px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

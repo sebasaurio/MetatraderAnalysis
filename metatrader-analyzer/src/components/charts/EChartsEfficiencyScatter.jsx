@@ -2,30 +2,41 @@ import React, { useMemo } from 'react'
 import { BaseEChart } from './BaseEChart'
 import { formatCurrency } from '../../shared/config/format'
 
-export default function EChartsEfficiencyScatter({ data }) {
+export default function EChartsEfficiencyScatter({ data, maxMfe }) {
   const option = useMemo(() => {
-    if (!data) return {}
+    if (!data || !data.length) return {}
 
     return {
       tooltip: {
         trigger: 'item',
         formatter: (params) => {
           const d = params.data
+          const efficiency = d.mfe > 0 ? (d.profit / d.mfe) * 100 : 0
           return `
             <div style="font-weight:bold;margin-bottom:4px;border-bottom:1px solid #eee;padding-bottom:4px">
-              ${d.name}
+              Ticket: ${d.ticket || 'N/A'}
             </div>
-            <div style="display:grid;grid-template-columns:auto auto;gap:4px 12px;font-size:0.85rem">
-              <span style="color:gray">Esperanza:</span> 
-              <span style="color:${d.value[1] >= 0 ? '#4ade80' : '#f87171'};font-weight:bold">
-                ${formatCurrency(d.value[1])}
-              </span>
-              <span style="color:gray">Trades:</span> <span>${d.value[0]}</span>
-              <span style="color:gray">Profit Factor:</span> <span>${(d.pf || 0).toFixed(2)}</span>
-              <span style="color:gray">Neto:</span> <span>${formatCurrency(d.net)}</span>
+            <div style="font-size:0.85rem">
+              <div style="display:flex;justify-content:space-between;gap:12px">
+                <span style="color:gray">MFE (Max Potencial):</span> 
+                <span style="font-weight:bold;color:#10b981">${formatCurrency(d.mfe)}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:12px">
+                <span style="color:gray">Profit Real:</span> 
+                <span style="font-weight:bold;color:#4ade80">${formatCurrency(d.profit)}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:4px;border-top:1px dashed #444;padding-top:4px">
+                <span style="color:gray">Eficiencia:</span> 
+                <span style="font-weight:bold;color:${efficiency >= 70 ? '#10b981' : '#fbbf24'}">
+                  ${efficiency.toFixed(1)}%
+                </span>
+              </div>
             </div>
           `
-        }
+        },
+        backgroundColor: 'var(--panel)',
+        borderColor: 'var(--border)',
+        textStyle: { color: 'var(--text)' }
       },
       grid: {
         left: 50,
@@ -36,22 +47,29 @@ export default function EChartsEfficiencyScatter({ data }) {
       },
       xAxis: {
         type: 'value',
-        name: 'Cantidad de Trades',
+        name: 'MFE ($)',
         nameLocation: 'middle',
         nameGap: 30,
+        min: 0,
+        max: maxMfe ? maxMfe * 1.1 : undefined,
         splitLine: {
           lineStyle: {
             type: 'dashed',
             opacity: 0.2
           }
         },
-        axisLabel: { color: '#ccc' }
+        axisLabel: { 
+            color: '#ccc',
+            formatter: (val) => formatCurrency(val, 0)
+        }
       },
       yAxis: {
         type: 'value',
-        name: 'Esperanza ($)',
+        name: 'Profit ($)',
         nameLocation: 'middle',
         nameGap: 50,
+        min: 0,
+        max: maxMfe ? maxMfe * 1.1 : undefined,
         splitLine: {
           lineStyle: {
             type: 'dashed',
@@ -66,33 +84,34 @@ export default function EChartsEfficiencyScatter({ data }) {
       series: [
         {
           type: 'scatter',
-          symbolSize: (data) => {
-             // Map PF 0-5 to size 10-50
-             const pf = data[2]
-             return Math.max(10, Math.min(50, pf * 10))
-          },
+          symbolSize: 8,
           data: data.map(d => ({
-            name: d.name,
-            value: [d.x, d.y, d.z], // x, y, size
-            pf: d.z,
-            net: d.net,
+            value: [d.mfe, d.profit], // x=MFE, y=Profit
+            mfe: d.mfe,
+            profit: d.profit,
+            ticket: d.ticket,
             itemStyle: {
-              color: d.selected ? '#818cf8' : '#4b5563',
-              opacity: d.selected ? 1 : 0.6,
-              borderColor: d.selected ? '#fff' : 'transparent',
-              borderWidth: d.selected ? 1 : 0
+                // Color based on efficiency (Profit / MFE)
+                color: (d.profit / (d.mfe || 1)) > 0.7 ? '#10b981' : 
+                       (d.profit / (d.mfe || 1)) > 0.4 ? '#fbbf24' : '#ef4444'
             }
-          })),
-          markLine: {
-            data: [{ yAxis: 0 }],
-            lineStyle: { color: '#666', type: 'dashed' },
-            symbol: 'none',
-            label: { show: false }
-          }
+          }))
+        },
+        // Perfect Efficiency Line (Diagonal)
+        {
+            type: 'line',
+            data: [[0, 0], [maxMfe, maxMfe]],
+            showSymbol: false,
+            lineStyle: {
+                type: 'dashed',
+                color: '#6b7280',
+                width: 1
+            },
+            tooltip: { show: false }
         }
       ]
     }
-  }, [data])
+  }, [data, maxMfe])
 
   return <BaseEChart option={option} height="400px" />
 }

@@ -85,7 +85,12 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
       histograms: { mae: [], mfe: [], efficiency: [] },
       scatterData: { winners: [], losers: [], profitable: [] },
       simulation: null,
-      diagnostics: { missedOpps: [], dangerousWinners: [] }
+      equityCurve: [],
+      durationStats: null,
+      monteCarlo: null,
+      heatmap: null,
+      diagnostics: { missedOpps: [], dangerousWinners: [] },
+      advanced: { optimizationCurve: [], mfeProbability: [] }
     }
   }
 
@@ -110,6 +115,12 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
   let simTotalProfit = 0
   let simWins = 0
   let simLosses = 0
+
+  // Duration Stats
+  let sumDurationWinners = 0
+  let countDurationWinners = 0
+  let sumDurationLosers = 0
+  let countDurationLosers = 0
 
   // Calculate Average Time Between Trades
   // Sort by time to calculate time between trades
@@ -168,9 +179,17 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
       winners.push(d)
       sumMaeWinners += d.mae
       sumMfeWinners += d.mfe
+      if (d.duration > 0) {
+          sumDurationWinners += d.duration
+          countDurationWinners++
+      }
     } else {
       losers.push(d)
       sumMaeLosers += d.mae
+      if (d.duration > 0) {
+          sumDurationLosers += d.duration
+          countDurationLosers++
+      }
     }
 
     // Simulation Logic
@@ -236,6 +255,91 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
           bin.count++
       })
       return bins
+  }
+
+  // --- Equity Curve & SQN ---
+  let runningBalance = 0
+  let peakBalance = 0
+  const equityCurve = sortedByTime.map((d, i) => {
+      runningBalance += d.profit
+      if (runningBalance > peakBalance) peakBalance = runningBalance
+      
+      // Calculate Drawdown %
+      // Drawdown is calculated from the highest peak
+      // If balance is positive: (Peak - Current) / Peak
+      // If balance starts at 0 and goes negative, Peak remains 0 or becomes positive later.
+      // Standard practice: Drawdown from Peak Equity.
+      // If Peak is 0 (all losses), Drawdown is not well defined in %, usually absolute.
+      // Let's assume starting balance 0.
+      
+      let drawdown = 0
+      if (peakBalance > 0) {
+          drawdown = ((peakBalance - runningBalance) / peakBalance) * 100
+      }
+      
+      return {
+          trade: i + 1,
+          balance: runningBalance,
+          profit: d.profit,
+          time: d.openTime,
+          drawdown: Math.max(0, drawdown) // Ensure no negative drawdown
+      }
+  })
+
+  // --- Monte Carlo Simulation ---
+  // Run 1000 simulations
+  const runMonteCarlo = (trades, iterations = 1000) => {
+      const results = []
+      const pnls = trades.map(t => t.profit)
+      
+      for(let i=0; i<iterations; i++) {
+          // Fisher-Yates Shuffle
+          const shuffled = [...pnls]
+          for(let j=shuffled.length-1; j>0; j--) {
+              const k = Math.floor(Math.random() * (j+1));
+              [shuffled[j], shuffled[k]] = [shuffled[k], shuffled[j]];
+          }
+          
+          // Calculate Max DD and Final Profit for this iteration
+          let simBalance = 0
+          let simPeak = 0
+          let simMaxDD = 0
+          
+          for(const p of shuffled) {
+              simBalance += p
+              if(simBalance > simPeak) simPeak = simBalance
+              const dd = simPeak - simBalance
+              if(dd > simMaxDD) simMaxDD = dd
+          }
+          
+          results.push({ maxDD: simMaxDD, profit: simBalance })
+      }
+      
+      // Sort to find percentiles (Worst Case = 95th percentile of DD)
+      results.sort((a, b) => b.maxDD - a.maxDD) // Descending DD
+      
+      const worstCaseDD = results[Math.floor(iterations * 0.05)]?.maxDD || 0 // 5% worst (highest DD)
+      const bestCaseDD = results[Math.floor(iterations * 0.95)]?.maxDD || 0
+      const medianDD = results[Math.floor(iterations * 0.5)]?.maxDD || 0
+      
+      return {
+          worstCaseDD,
+          bestCaseDD,
+          medianDD,
+          iterations
+      }
+  }
+
+  const monteCarloStats = runMonteCarlo(filteredData)
+
+  // SQN Calculation
+
+  const avgDurationWinners = countDurationWinners > 0 ? sumDurationWinners / countDurationWinners : 0
+  const avgDurationLosers = countDurationLosers > 0 ? sumDurationLosers / countDurationLosers : 0
+  const durationStats = {
+      avgDurationWinners,
+      avgDurationLosers,
+      hasDuration: avgDurationWinners > 0 || avgDurationLosers > 0
   }
 
   const stats = {
@@ -335,8 +439,47 @@ const calculateMaeMfe = ({ filteredData, isSimulating, simulatedSL, simulatedTP,
       wins: simWins,
       losses: simLosses,
       improvement: simTotalProfit - totalProfit
-    } : null
+    } : null,
+    equityCurve,
+     durationStats,
+     monteCarlo: monteCarloStats,
+     heatmap: generateHeatmapData(filteredData)
   }
+}
+
+// --- Heatmap Logic ---
+const generateHeatmapData = (trades) => {
+  // Initialize 7x24 grid with objects
+  const grid = Array(7).fill(null).map(() => 
+    Array(24).fill(null).map(() => ({
+      profit: 0,
+      count: 0,
+      wins: 0,
+      losses: 0,
+      grossProfit: 0,
+      grossLoss: 0
+    }))
+  )
+  
+  trades.forEach(t => {
+      if (!t.openTime) return
+      const date = new Date(t.openTime)
+      const day = date.getDay() // 0=Sun
+      const hour = date.getHours()
+      
+      const cell = grid[day][hour]
+      cell.profit += t.profit
+      cell.count += 1
+      if (t.profit > 0) {
+          cell.wins += 1
+          cell.grossProfit += t.profit
+      } else {
+          cell.losses += 1
+          cell.grossLoss += t.profit
+      }
+  })
+  
+  return grid
 }
 
 // --- Risk of Ruin Logic ---

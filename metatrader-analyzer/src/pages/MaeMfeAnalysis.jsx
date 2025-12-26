@@ -19,12 +19,15 @@ const formatDuration = (ms) => {
     return `${seconds}s`
 }
 
+import { EChartsEquityCurve } from '../components/charts/EChartsEquityCurve'
 import { EChartsMaeMfeScatter } from '../components/charts/EChartsMaeMfeScatter'
 import { EChartsOptimizationArea } from '../components/charts/EChartsOptimizationArea'
-import { EChartsTimeDistributionBar } from '../components/charts/EChartsTimeDistributionBar'
+import EChartsTimeDistribution from '../components/charts/EChartsTimeDistribution'
 import { EChartsBarChart } from '../components/charts/EChartsBarChart'
 import { EChartsProbabilityChart } from '../components/charts/EChartsProbabilityChart'
 import EChartsEfficiencyScatter from '../components/charts/EChartsEfficiencyScatter'
+import { EChartsHeatmap } from '../components/charts/EChartsHeatmap'
+import { EChartsUnderwater } from '../components/charts/EChartsUnderwater'
 
 export default function MaeMfeAnalysis() {
   const [data, setData] = useState([])
@@ -62,7 +65,11 @@ export default function MaeMfeAnalysis() {
     scatterData: { winners: [], losers: [], profitable: [] },
     simulation: null,
     diagnostics: { missedOpps: [], dangerousWinners: [] },
-    advanced: { optimizationCurve: [], mfeProbability: [] }
+    advanced: { optimizationCurve: [], mfeProbability: [] },
+    equityCurve: [],
+    durationStats: null,
+    heatmap: null,
+    monteCarlo: null
   })
   const [rrSimulationResults, setRrSimulationResults] = useState([])
   const [rrBaseSL, setRrBaseSL] = useState(0)
@@ -78,12 +85,23 @@ export default function MaeMfeAnalysis() {
     workerRef.current.onmessage = (e) => {
       // Handle both old and new format for safety, though we just updated worker
       const data = e.data
+      
+      if (data.success === false) {
+          console.error("Analysis Worker Error:", data.error)
+          setIsCalculating(false)
+          return
+      }
+
       if (data.type === 'MAE_MFE_ANALYSIS' || (!data.type && data.stats)) {
-          setAnalysisResults(data.result || data)
+          const result = data.result || data
+          // Ensure we have valid data before updating state
+          if (result && (result.stats || result.histograms)) {
+              setAnalysisResults(result)
+          }
           setIsCalculating(false)
       } else if (data.type === 'RR_SIMULATION') {
-          setRrSimulationResults(data.result.scenarios || [])
-          setRrBaseSL(data.result.baseSL || 0)
+          setRrSimulationResults(data.result?.scenarios || [])
+          setRrBaseSL(data.result?.baseSL || 0)
       }
     }
 
@@ -92,7 +110,7 @@ export default function MaeMfeAnalysis() {
     }
   }, [])
 
-  const { stats, histograms, scatterData, simulation, diagnostics } = analysisResults
+  const { stats, histograms, scatterData, simulation, diagnostics, equityCurve, durationStats, heatmap, monteCarlo } = analysisResults
 
   const fileInputRef = useRef(null)
 
@@ -125,6 +143,21 @@ export default function MaeMfeAnalysis() {
                 }
             }
 
+            // Try to find close time
+            const closeTimeStr = row['Close Time'] || row['Close time']
+            let closeTime = 0
+            if (closeTimeStr) {
+                const date = new Date(closeTimeStr)
+                if (!isNaN(date.getTime())) {
+                    closeTime = date.getTime()
+                }
+            }
+
+            let duration = 0
+            if (closeTime > openTime) {
+                duration = closeTime - openTime
+            }
+
             if (isNaN(mae) || isNaN(mfe)) return null
 
             return {
@@ -134,7 +167,9 @@ export default function MaeMfeAnalysis() {
               profit: profit,
               type: row['Type'],
               symbol: row['Symbol'],
-              openTime: openTime
+              openTime: openTime,
+              closeTime: closeTime,
+              duration: duration
             }
           })
           .filter(Boolean)
@@ -146,8 +181,12 @@ export default function MaeMfeAnalysis() {
           histograms: { mae: [], mfe: [], efficiency: [] },
           scatterData: { winners: [], losers: [], profitable: [] },
           simulation: null,
+          equityCurve: [],
+          durationStats: null,
           diagnostics: { missedOpps: [], dangerousWinners: [] },
-          advanced: { optimizationCurve: [], mfeProbability: [] }
+          advanced: { optimizationCurve: [], mfeProbability: [] },
+          heatmap: null,
+          monteCarlo: null
         })
       }
     })
@@ -463,15 +502,111 @@ export default function MaeMfeAnalysis() {
                 <Text color="gray.500" fontSize="xs">Net Profit / Suma MFE</Text>
               </Box>
             </Card>
+            <Card>
+              <Box>
+                <Text color="gray.400" fontSize="sm">SQN (System Quality)</Text>
+                <Text color={stats?.sqn > 2.5 ? "green.300" : stats?.sqn > 1.6 ? "yellow.300" : "red.300"} fontSize="2xl" fontWeight="bold">
+                  {stats?.sqn?.toFixed(2) || 'N/A'}
+                </Text>
+                <Text color="gray.500" fontSize="xs">Expectancy * Sqrt(N)</Text>
+              </Box>
+            </Card>
+            {durationStats?.hasDuration && (
+                <Card>
+                  <Box>
+                    <Text color="gray.400" fontSize="sm">Duración (Win vs Loss)</Text>
+                    <Text color="white" fontSize="lg" fontWeight="bold">
+                      {formatDuration(durationStats.avgDurationWinners)}
+                    </Text>
+                    <Text color="red.300" fontSize="xs">
+                      Loss: {formatDuration(durationStats.avgDurationLosers)}
+                    </Text>
+                  </Box>
+                </Card>
+            )}
           </SimpleGrid>
 
-          {/* Time Frequency Chart */}
-          {histograms?.timeDistribution && (
-              <Card title="Distribución de Frecuencia Operativa" right={<TooltipIcon text="Muestra cuánto tiempo pasa entre una operación y la siguiente. Ayuda a entender si operas en ráfagas o de forma espaciada." />}>
-                  <Box height="300px" width="100%">
-                      <EChartsTimeDistributionBar data={histograms.timeDistribution} />
+          {/* Equity Curve */}
+          {equityCurve && equityCurve.length > 0 && (
+            <>
+              <Card 
+                  title={
+                      <Flex align="center" gap={2}>
+                          <Icon as={FaChartLine} color="green.400" />
+                          <Text>Curva de Equidad (Equity Curve)</Text>
+                      </Flex>
+                  }
+                  right={<TooltipIcon text="Evolución acumulada del Profit/Loss trade a trade." />}
+              >
+                  <Box mt={4}>
+                      <EChartsEquityCurve data={equityCurve} />
                   </Box>
               </Card>
+
+              {/* Drawdown Chart */}
+              <Card 
+                  title={
+                      <Flex align="center" gap={2}>
+                          <Icon as={FaChartLine} color="red.400" />
+                          <Text>Análisis de Drawdown (Underwater Chart)</Text>
+                      </Flex>
+                  }
+                  right={<TooltipIcon text="Porcentaje de caída desde el máximo histórico de la cuenta en cada momento." />}
+              >
+                  <Box mt={4}>
+                      <EChartsUnderwater data={equityCurve} />
+                  </Box>
+              </Card>
+            </>
+          )}
+
+          {/* Monte Carlo Simulation */}
+          {monteCarlo && (
+             <Card 
+                title={
+                    <Flex align="center" gap={2}>
+                        <Icon as={FaFlask} color="purple.400" />
+                        <Text>Simulación de Montecarlo (1000 iteraciones)</Text>
+                    </Flex>
+                }
+                right={<TooltipIcon text="Simulación de 1000 escenarios aleatorios (barajando tus trades) para estimar el riesgo de ruina y drawdowns probables." />}
+             >
+                <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} mt={4}>
+                    <Box bg="gray.900" p={4} borderRadius="md">
+                         <Text color="gray.400" fontSize="sm">Peor Caso Drawdown (95%)</Text>
+                         <Text color="red.400" fontSize="2xl" fontWeight="bold">-{formatCurrency(monteCarlo.worstCaseDD)}</Text>
+                         <Text color="gray.500" fontSize="xs">Tienes un 5% de probabilidad de sufrir esto o peor.</Text>
+                    </Box>
+                    <Box bg="gray.900" p={4} borderRadius="md">
+                         <Text color="gray.400" fontSize="sm">Drawdown Mediano</Text>
+                         <Text color="yellow.400" fontSize="2xl" fontWeight="bold">-{formatCurrency(monteCarlo.medianDD)}</Text>
+                         <Text color="gray.500" fontSize="xs">Lo más probable en un escenario aleatorio.</Text>
+                    </Box>
+                    <Box bg="gray.900" p={4} borderRadius="md">
+                         <Text color="gray.400" fontSize="sm">Mejor Caso Drawdown (5%)</Text>
+                         <Text color="green.400" fontSize="2xl" fontWeight="bold">-{formatCurrency(monteCarlo.bestCaseDD)}</Text>
+                         <Text color="gray.500" fontSize="xs">En el mejor de los casos (suerte).</Text>
+                    </Box>
+                </SimpleGrid>
+             </Card>
+          )}
+
+          {/* Time Frequency Chart */}
+          {filteredData.length > 0 && (
+             <>
+                <EChartsTimeDistribution trades={filteredData} title="Distribución de Frecuencia Operativa" />
+                
+                {heatmap && (
+                    <Card
+                        title="Heatmap de Rendimiento (Día vs Hora)"
+                        right={<TooltipIcon text="Muestra tu Profit acumulado por día de la semana y hora del día. Verde = Profit, Rojo = Loss." />}
+                    >
+                        <Box mt={4}>
+                            <EChartsHeatmap data={heatmap} />
+                        </Box>
+                    </Card>
+                )}
+             </>
           )}
 
           {/* RR Analysis Section */}
@@ -567,7 +702,7 @@ export default function MaeMfeAnalysis() {
                 right={<TooltipIcon text="Mide qué tanto 'sufrimiento' (MAE) tuviste vs el potencial (MFE). >80% es una entrada perfecta (Sniper). <50% es una entrada peligrosa." />}
             >
                 <Box h="250px" mt={4}>
-                    <EChartsBarChart data={histograms.efficiency} layout="vertical" height="250px" />
+                    <EChartsBarChart data={histograms?.efficiency || []} layout="vertical" height="250px" />
                 </Box>
             </Card>
 
@@ -584,14 +719,14 @@ export default function MaeMfeAnalysis() {
                         </Table.Row>
                     </Table.Header>
                     <Table.Body>
-                        {diagnostics.missedOpps.map(t => (
+                        {diagnostics?.missedOpps?.map(t => (
                             <Table.Row key={t.ticket}>
                                 <Table.Cell color="white">{t.ticket}</Table.Cell>
                                 <Table.Cell color="green.300" fontWeight="bold" isNumeric>{formatCurrency(t.mfe)}</Table.Cell>
                                 <Table.Cell color="red.400" isNumeric>{formatCurrency(t.profit)}</Table.Cell>
                             </Table.Row>
                         ))}
-                        {diagnostics.missedOpps.length === 0 && (
+                        {(!diagnostics?.missedOpps || diagnostics.missedOpps.length === 0) && (
                             <Table.Row>
                                 <Table.Cell colSpan={3} textAlign="center" color="gray.500">Sin datos</Table.Cell>
                             </Table.Row>
@@ -613,14 +748,14 @@ export default function MaeMfeAnalysis() {
                         </Table.Row>
                     </Table.Header>
                     <Table.Body>
-                        {diagnostics.dangerousWinners.map(t => (
+                        {diagnostics?.dangerousWinners?.map(t => (
                             <Table.Row key={t.ticket}>
                                 <Table.Cell color="white">{t.ticket}</Table.Cell>
                                 <Table.Cell color="red.300" fontWeight="bold" isNumeric>-{formatCurrency(t.mae)}</Table.Cell>
                                 <Table.Cell color="green.400" isNumeric>{formatCurrency(t.profit)}</Table.Cell>
                             </Table.Row>
                         ))}
-                         {diagnostics.dangerousWinners.length === 0 && (
+                         {(!diagnostics?.dangerousWinners || diagnostics.dangerousWinners.length === 0) && (
                             <Table.Row>
                                 <Table.Cell colSpan={3} textAlign="center" color="gray.500">Sin datos</Table.Cell>
                             </Table.Row>
@@ -637,7 +772,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Muestra la frecuencia de las Excursiones Adversas Máximas (MAE). Ayuda a identificar cuánto suele ir el precio en contra antes de cerrarse o recuperarse. Útil para optimizar Stop Loss." />}
             >
               <Box h="300px" mt={4}>
-                <EChartsBarChart data={histograms.mae} color="#ef4444" />
+                <EChartsBarChart data={histograms?.mae || []} color="#ef4444" />
               </Box>
             </Card>
 
@@ -646,7 +781,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Muestra la frecuencia de las Excursiones Favorables Máximas (MFE). Indica el potencial máximo de ganancia alcanzado durante las operaciones. Útil para optimizar Take Profit." />}
             >
               <Box h="300px" mt={4}>
-                <EChartsBarChart data={histograms.mfe} color="#22c55e" />
+                <EChartsBarChart data={histograms?.mfe || []} color="#22c55e" />
               </Box>
             </Card>
           </SimpleGrid>
@@ -667,7 +802,7 @@ export default function MaeMfeAnalysis() {
               right={<TooltipIcon text="Compara el beneficio realmente capturado (Profit) vs el máximo que estuvo disponible (MFE). Puntos cercanos a la línea diagonal indican alta eficiencia de salida (se capturó casi todo el movimiento)." />}
             >
                 <Box h="400px" mt={4}>
-                    <EChartsEfficiencyScatter data={scatterData.profitable} maxMfe={stats?.maxMfe || 100} />
+                    <EChartsEfficiencyScatter data={scatterData?.profitable || []} maxMfe={stats?.maxMfe || 100} />
                 </Box>
             </Card>
           </SimpleGrid>
