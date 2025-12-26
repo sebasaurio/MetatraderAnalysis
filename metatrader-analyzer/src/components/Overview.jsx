@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
 import Card from './ui/Card'
-import { LineChart, Line, BarChart, Bar, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { formatCurrency } from '../shared/config/format'
 import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown, buildUnderwater } from '../shared/utils/series'
 import { Box, SimpleGrid, Stat, Heading, Text, Flex } from '@chakra-ui/react'
 import CalendarHeatmap from './charts/CalendarHeatmap'
+import { EChartsEquityCurve } from './charts/EChartsEquityCurve'
+import { EChartsUnderwater } from './charts/EChartsUnderwater'
+import { EChartsBarChart } from './charts/EChartsBarChart'
 
 function useOverall(trades) {
   return useMemo(() => {
@@ -151,25 +153,7 @@ export default function Overview({ trades }) {
         <Box gridColumn={{ lg: "span 2" }}>
             <Card title="Curva de Equity">
                 <Box h="300px">
-                    <ResponsiveContainer>
-                    <AreaChart data={equitySeries} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                        <defs>
-                            <linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#34d399" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#34d399" stopOpacity={0}/>
-                            </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                        <XAxis dataKey="time" tick={{ fontSize: 12, fill: '#9CA3AF' }} hide />
-                        <YAxis tick={{ fontSize: 12, fill: '#9CA3AF' }} width={60} />
-                        <Tooltip 
-                        contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                        itemStyle={{ color: '#f3f4f6' }}
-                        formatter={(val) => formatCurrency(val)}
-                        />
-                        <Area type="monotone" dataKey="equity" stroke="#34d399" fillOpacity={1} fill="url(#colorEquity)" strokeWidth={2} isAnimationActive={false} />
-                    </AreaChart>
-                    </ResponsiveContainer>
+                    <EChartsEquityCurve data={equitySeries} height="300px" />
                 </Box>
             </Card>
         </Box>
@@ -183,44 +167,13 @@ export default function Overview({ trades }) {
       <SimpleGrid columns={{ base: 1, lg: 2 }} gap={8} mb={10}>
         <Card title="Drawdown (Underwater)">
             <Box h="250px">
-                <ResponsiveContainer>
-                    <AreaChart data={underwaterSeries} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                        <defs>
-                            <linearGradient id="colorUnderwater" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.5}/>
-                                <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                            </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.5} />
-                        <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#9CA3AF' }} minTickGap={50} />
-                        <YAxis tick={{ fontSize: 10, fill: '#9CA3AF' }} width={60} />
-                        <Tooltip 
-                            contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                            itemStyle={{ color: '#ef4444' }}
-                            formatter={(val) => formatCurrency(val)}
-                            labelStyle={{ color: '#9CA3AF' }}
-                        />
-                        <Area type="stepAfter" dataKey="drawdown" stroke="#ef4444" fill="url(#colorUnderwater)" strokeWidth={1} isAnimationActive={false} />
-                    </AreaChart>
-                </ResponsiveContainer>
+                <EChartsUnderwater data={underwaterSeries} height="250px" />
             </Box>
         </Card>
 
         <Card title="Daily PNL Distribution">
           <Box h="250px">
-            <ResponsiveContainer>
-              <BarChart data={daily} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#9CA3AF' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#9CA3AF' }} width={60} />
-                <Tooltip 
-                   contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-                   itemStyle={{ color: '#f3f4f6' }}
-                   formatter={(val) => formatCurrency(val)}
-                />
-                <Bar dataKey="pnl" barSize={10} fill="#22c55e" />
-              </BarChart>
-            </ResponsiveContainer>
+            <EChartsBarChart data={daily} dataKey="pnl" categoryKey="day" height="250px" color="#22c55e" />
           </Box>
         </Card>
       </SimpleGrid>

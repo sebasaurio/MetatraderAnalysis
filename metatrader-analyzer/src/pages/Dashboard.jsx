@@ -4,9 +4,11 @@ import { parseCsvFile, parseCsvText } from '../services/csv'
 import Overview from '../components/Overview'
 import Card from '../components/ui/Card'
 import { formatCurrency } from '../shared/config/format'
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, BarChart, Bar, Tooltip } from 'recharts'
+import { EChartsEquityCurve } from '../components/charts/EChartsEquityCurve'
+import { EChartsUnderwater } from '../components/charts/EChartsUnderwater'
+import { EChartsBarChart } from '../components/charts/EChartsBarChart'
 import { selectFilteredTrades, applyWeights } from '../features/trades/selectors'
-import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
+import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown, buildUnderwater } from '../shared/utils/series'
 import FilterBar from '../components/FilterBar'
 import { Box, Flex, Heading, Text, Button, Input, SimpleGrid, Stat, Icon } from '@chakra-ui/react'
 import { toaster } from '../components/ui/toaster'
@@ -30,6 +32,7 @@ export default function Dashboard() {
   const equitySeries = useMemo(() => buildEquitySeries(filteredTrades), [filteredTrades])
   const balance = equitySeries.length ? equitySeries[equitySeries.length - 1].equity : 0
   const maxDD = useMemo(() => computeMaxDrawdown(equitySeries), [equitySeries])
+  const underwaterSeries = useMemo(() => buildUnderwater(filteredTrades), [filteredTrades])
   const daily = useMemo(() => buildDailyPnl(filteredTrades), [filteredTrades])
   const bestDay = daily.length ? Math.max(...daily.map(d => d.pnl)) : 0
   const worstDay = daily.length ? Math.min(...daily.map(d => d.pnl)) : 0
@@ -96,11 +99,7 @@ export default function Dashboard() {
                 <Stat.ValueText color={balance >= 0 ? 'green.400' : 'red.400'}>{formatCurrency(balance)}</Stat.ValueText>
               </Stat.Root>
               <Box h="60px" mt={2}>
-                <ResponsiveContainer>
-                  <LineChart data={equitySeries} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                    <Line type="monotone" dataKey="equity" stroke="#7c83ff" strokeWidth={2} dot={false} isAnimationActive={false} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <EChartsEquityCurve data={equitySeries} isMini={true} height="60px" color="#7c83ff" />
               </Box>
             </Card>
 
@@ -110,11 +109,7 @@ export default function Dashboard() {
                 <Stat.ValueText color="red.400">{formatCurrency(-Math.abs(maxDD))}</Stat.ValueText>
               </Stat.Root>
               <Box h="60px" mt={2}>
-                <ResponsiveContainer>
-                  <LineChart data={equitySeries.map(p=>({ ...p, equity:-p.equity }))} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                    <Line type="monotone" dataKey="equity" stroke="#ef4444" strokeWidth={2} dot={false} isAnimationActive={false} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <EChartsUnderwater data={underwaterSeries} isMini={true} height="60px" />
               </Box>
             </Card>
 
@@ -137,12 +132,7 @@ export default function Dashboard() {
                 <Stat.Label color="gray.400">Por día</Stat.Label>
               </Stat.Root>
               <Box h="60px" mt={2}>
-                <ResponsiveContainer>
-                  <BarChart data={daily} margin={{ top: 2, right: 6, left: 6, bottom: 2 }}>
-                    <Tooltip formatter={(value)=>[formatCurrency(value),'PNL']} cursor={{ fill: 'rgba(255,255,255,0.06)' }} contentStyle={{ backgroundColor: '#1f2937', border: 'none' }} />
-                    <Bar dataKey="pnl" barSize={6} fill="#7c83ff" />
-                  </BarChart>
-                </ResponsiveContainer>
+                <EChartsBarChart data={daily} dataKey="pnl" categoryKey="day" isMini={true} height="60px" color="#7c83ff" />
               </Box>
             </Card>
           </SimpleGrid>
