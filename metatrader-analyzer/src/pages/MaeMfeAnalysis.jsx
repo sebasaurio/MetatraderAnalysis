@@ -110,7 +110,7 @@ export default function MaeMfeAnalysis() {
 
   // Initialize Worker
   useEffect(() => {
-    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url))
+    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url), { type: 'module' })
     
     workerRef.current.onmessage = (e) => {
       // Handle both old and new format for safety, though we just updated worker

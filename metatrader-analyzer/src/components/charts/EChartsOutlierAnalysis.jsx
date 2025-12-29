@@ -18,6 +18,9 @@ export const EChartsOutlierAnalysis = ({ data, height = "400px" }) => {
             tooltip: {
                 trigger: 'item',
                 formatter: (params) => {
+                    // Safety check for array destructuring
+                    if (!Array.isArray(params.data)) return '';
+
                     const [mae, mfe, ticket, profit, dist] = params.data;
                     const isOutlier = dist > threshold;
                     return `

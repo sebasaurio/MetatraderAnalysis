@@ -10,7 +10,7 @@ export default function MonteCarloAnalysis({ trades = [] }) {
   const workerRef = useRef(null)
 
   useEffect(() => {
-    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url))
+    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url), { type: 'module' })
     
     workerRef.current.onmessage = (e) => {
         if (e.data.type === 'MONTE_CARLO') {
