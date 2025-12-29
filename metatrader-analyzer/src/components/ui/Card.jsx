@@ -16,6 +16,7 @@ export default function Card({ title, children, right, id, className, onClick, a
       _hover={onClick ? { borderColor: 'blue.500' } : undefined}
       transition="all 0.2s"
       {...props}
+      mb={6}
     >
       {(title || right) && (
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>

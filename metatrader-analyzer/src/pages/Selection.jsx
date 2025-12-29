@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import {
   Box, Flex, Heading, Text, Table, Badge, Button,
-  HStack, VStack, Checkbox, IconButton,
-  Tabs, SimpleGrid
+  HStack, VStack, Checkbox, SimpleGrid, Input
 } from '@chakra-ui/react'
 import { useStore } from '../store/useStore'
 import { computeStats } from '../features/strategy/selectors'
@@ -26,6 +25,12 @@ import {
 } from '../components/charts'
 import Card from '../components/ui/Card'
 import WeightEditor, { DEFAULT_WEIGHTS } from '../components/WeightEditor'
+import Sparkline from '../components/ui/Sparkline'
+import PortfolioOverview from '../components/PortfolioOverview'
+import PortfolioOptimizer from '../components/PortfolioOptimizer'
+import StrategyComparisonModal from '../components/StrategyComparisonModal'
+import DetailedReportModal from '../components/DetailedReportModal'
+import { calculatePearsonCorrelation } from '../workers/analysis/utils/math'
 
 function median(arr) {
   const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y)
@@ -69,8 +74,7 @@ function computeScore(s, strategyTrades, TH, weights) {
   const ddLevel = assessDrawdown(s.maxDdAbs, strategyTrades, TH)
   const wrLevel = assessWinRate(s.winRate, TH)
   const pfLevel = assessProfitFactor(pf, TH)
-  const maxLevel = [ddLevel, wrLevel, pfLevel].sort((a,b)=>levelScore(b)-levelScore(a))[0]
-
+  
   const medAbs = median(strategyTrades.map(t => Math.abs(Number(t.netProfit || 0)))) || 1
   const ddMultiple = s.maxDdAbs > 0 ? (s.maxDdAbs / medAbs) : 0
 
@@ -96,8 +100,6 @@ function computeScore(s, strategyTrades, TH, weights) {
 
   const ddPenalty = 1 / (1 + ddMultiple)
   
-  // Normalizamos por el peso total y aplicamos penalización de DD
-  // Multiplicamos por factor para mantener escala similar a anterior
   return (weightedSum / totalW) * 33 * ddPenalty
 }
 
@@ -105,33 +107,124 @@ export default function Selection() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
   const [thresholds, setThresholds] = useState(getAlertThresholds())
   const [weights, setWeights] = useState(DEFAULT_WEIGHTS)
+  const [portfolioWeights, setPortfolioWeights] = useState({})
   const [showConfig, setShowConfig] = useState(false)
+  const [showComparison, setShowComparison] = useState(false)
+  const [showDetailedReport, setShowDetailedReport] = useState(false)
   const [showSegmentation, setShowSegmentation] = useState(false)
+  
+  // Gating State
+  const [gating, setGating] = useState({
+    minTrades: 0,
+    minProfitFactor: 0,
+    maxDrawdown: 0 // 0 means no limit
+  })
 
   const allStrategiesTrades = useMemo(() => selectFilteredTrades(trades, filters, []), [trades, filters])
   const selectedTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
 
+  const weightedTrades = useMemo(() => {
+    if (selectedStrategies.length === 0) return []
+    const defaultW = 1 / selectedStrategies.length
+    return selectedTrades.map(t => {
+        const w = portfolioWeights[t.strategy] !== undefined ? portfolioWeights[t.strategy] : defaultW
+        return { ...t, netProfit: (t.netProfit || 0) * w }
+    })
+  }, [selectedTrades, portfolioWeights, selectedStrategies])
+
   const stats = useMemo(() => computeStats(allStrategiesTrades), [allStrategiesTrades])
+
+  const selectedStats = useMemo(() => {
+    return selectedStrategies.map(name => {
+        const s = stats.find(st => st.strategy === name)
+        // Add trades for comparison modal if needed
+        if (s) {
+             const t = allStrategiesTrades.filter(tr => tr.strategy === name)
+             return { ...s, trades: t, name: s.strategy }
+        }
+        return s
+    }).filter(Boolean)
+  }, [selectedStrategies, stats, allStrategiesTrades])
   
-  // Calcular scores y niveles para cada estrategia
+  // Pre-calculate Daily Returns for Correlation
+  const { dailyReturnsMap, allDates } = useMemo(() => {
+    const map = new Map()
+    const dates = new Set()
+    
+    allStrategiesTrades.forEach(t => {
+        const d = new Date(t.closeTime || t.openTime).toISOString().split('T')[0]
+        dates.add(d)
+        if (!map.has(t.strategy)) map.set(t.strategy, new Map())
+        const stratMap = map.get(t.strategy)
+        stratMap.set(d, (stratMap.get(d) || 0) + (t.netProfit || 0))
+    })
+    
+    return { 
+        dailyReturnsMap: map, 
+        allDates: Array.from(dates).sort() 
+    }
+  }, [allStrategiesTrades])
+
+  // Compute Analysis
   const strategyAnalysis = useMemo(() => {
-    return stats.map(s => {
+    // 1. Filter by Gating
+    let candidates = stats.filter(s => {
+        if (s.total < gating.minTrades) return false
+        if (s.profitFactor < gating.minProfitFactor) return false
+        if (gating.maxDrawdown > 0 && s.maxDdAbs > gating.maxDrawdown) return false
+        return true
+    })
+
+    // 2. Compute Scores & Metrics
+    return candidates.map(s => {
        const strTrades = allStrategiesTrades.filter(t => t.strategy === s.strategy)
+       
+       // Sparkline Data (Cumulative Profit normalized points)
+       // We'll take ~50 points max for performance
+       const equityCurve = []
+       let cum = 0
+       strTrades.sort((a,b) => new Date(a.closeTime) - new Date(b.closeTime))
+       strTrades.forEach(t => {
+           cum += t.netProfit
+           equityCurve.push(cum)
+       })
+       // Downsample for sparkline if too large
+       const sparklineData = equityCurve.length > 50 
+         ? equityCurve.filter((_, i) => i % Math.ceil(equityCurve.length / 50) === 0)
+         : equityCurve
+
        const score = computeScore(s, strTrades, thresholds, weights)
        
        const pfLevel = assessProfitFactor(s.profitFactor, thresholds)
        const wrLevel = assessWinRate(s.winRate, thresholds)
        const ddLevel = assessDrawdown(s.maxDdAbs, strTrades, thresholds)
        
+       // Correlation vs Selection
+       let avgCorr = null
+       if (selectedStrategies.length > 0) {
+           const vecA = allDates.map(d => dailyReturnsMap.get(s.strategy)?.get(d) || 0)
+           let sumC = 0
+           let countC = 0
+           selectedStrategies.forEach(sel => {
+               if (sel === s.strategy) return // Don't correlate with self in this metric (optional)
+               const vecB = allDates.map(d => dailyReturnsMap.get(sel)?.get(d) || 0)
+               sumC += calculatePearsonCorrelation(vecA, vecB)
+               countC++
+           })
+           if (countC > 0) avgCorr = sumC / countC
+       }
+
        return {
          ...s,
          score,
          pfLevel,
          wrLevel,
-         ddLevel
+         ddLevel,
+         sparklineData,
+         avgCorr
        }
     }).sort((a,b) => b.score - a.score)
-  }, [stats, allStrategiesTrades, thresholds, weights])
+  }, [stats, allStrategiesTrades, thresholds, weights, gating, selectedStrategies, dailyReturnsMap, allDates])
 
   const handleToggle = (strategy) => {
     if (selectedStrategies.includes(strategy)) {
@@ -149,23 +242,104 @@ export default function Selection() {
   return (
     <Box p={6}>
       <Flex direction="column" gap={4} mb={6}>
-        <Flex justify="space-between" align="center">
-            <Heading size="lg" color="white">Selección de Estrategias</Heading>
+        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
             <HStack>
-                <Button size="sm" onClick={() => setShowSegmentation(!showSegmentation)}>
+                <Badge fontSize="lg" colorScheme="blue" px={3} py={1} borderRadius="md">
+                    Seleccionadas: {selectedStrategies.length}
+                </Badge>
+                {selectedStrategies.length === 2 && (
+                    <Button size="sm" colorScheme="purple" variant="outline" onClick={() => setShowComparison(true)}>
+                        Comparar (2)
+                    </Button>
+                )}
+                {selectedStrategies.length > 0 && (
+                    <Button size="sm" variant="ghost" onClick={() => setShowDetailedReport(true)}>
+                        Ver Reporte Detallado
+                    </Button>
+                )}
+            </HStack>
+            
+            <HStack>
+                <Button 
+                    size="sm" 
+                    variant={showSegmentation ? 'solid' : 'outline'} 
+                    colorScheme={showSegmentation ? 'blue' : 'gray'}
+                    onClick={() => setShowSegmentation(!showSegmentation)}
+                >
                     {showSegmentation ? 'Ocultar Análisis Avanzado' : 'Mostrar Análisis Avanzado'}
                 </Button>
-                <Button size="sm" onClick={() => setShowConfig(!showConfig)}>
-                    {showConfig ? 'Ocultar Configuración' : 'Configurar Alertas y Pesos'}
+                <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    onClick={() => setShowConfig(!showConfig)}
+                >
+                    Configurar Filtros
                 </Button>
             </HStack>
         </Flex>
         <FilterBar />
+        
+        {/* Hard Gating Bar */}
+        <Card>
+            <Flex gap={6} align="end" wrap="wrap">
+                <Box>
+                    <Text fontSize="xs" mb={1} color="gray.400">Mínimo Trades</Text>
+                    <Input 
+                        size="sm" 
+                        type="number" 
+                        w="100px"
+                        value={gating.minTrades} 
+                        onChange={e => setGating({...gating, minTrades: Number(e.target.value)})} 
+                    />
+                </Box>
+                <Box>
+                    <Text fontSize="xs" mb={1} color="gray.400">Min Profit Factor</Text>
+                    <Input 
+                        size="sm" 
+                        type="number" 
+                        step="0.1"
+                        w="100px"
+                        value={gating.minProfitFactor} 
+                        onChange={e => setGating({...gating, minProfitFactor: Number(e.target.value)})} 
+                    />
+                </Box>
+                <Box>
+                    <Text fontSize="xs" mb={1} color="gray.400">Max Drawdown ($)</Text>
+                    <Input 
+                        size="sm" 
+                        type="number" 
+                        placeholder="Sin Límite"
+                        w="120px"
+                        value={gating.maxDrawdown === 0 ? '' : gating.maxDrawdown} 
+                        onChange={e => setGating({...gating, maxDrawdown: Number(e.target.value)})} 
+                    />
+                </Box>
+                <Box pb={1}>
+                    <Text fontSize="xs" color="gray.500">
+                        Mostrando {strategyAnalysis.length} de {stats.length} estrategias
+                    </Text>
+                </Box>
+            </Flex>
+        </Card>
       </Flex>
+
+      {/* Portfolio Overview - Phase 2 & 3 */}
+      {selectedStrategies.length > 0 && (
+        <>
+            <PortfolioOptimizer 
+                selectedStrategies={selectedStrategies} 
+                weights={portfolioWeights} 
+                setWeights={setPortfolioWeights} 
+            />
+            <Box mt={6}>
+                <PortfolioOverview trades={weightedTrades} />
+            </Box>
+        </>
+      )}
 
       {showConfig && (
         <SimpleGrid columns={{base: 1, lg: 2}} spacing={6} mb={8}>
-            <Card title="Umbrales de Alerta">
+            <Card title="Umbrales de Alerta (Visual)">
                 <ThresholdEditor thresholds={thresholds} onChange={setThresholds} />
             </Card>
             <Card title="Pesos del Score">
@@ -176,14 +350,14 @@ export default function Selection() {
       
       {showSegmentation && (
         <VStack spacing={8} mb={8} align="stretch">
-            <RegimeSegmentation trades={selectedTrades} />
+            <RegimeSegmentation trades={weightedTrades} />
             
             <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6}>
                 <Card title="Correlación entre Estrategias (Seleccionadas)">
                      <EChartsCorrelationMatrix trades={selectedTrades} selectedStrategies={selectedStrategies} />
                 </Card>
                 <Card title="Mapa de Calor (Retornos Diarios)">
-                     <EChartsCalendarHeatmap trades={selectedTrades} />
+                     <EChartsCalendarHeatmap trades={weightedTrades} />
                 </Card>
             </SimpleGrid>
 
@@ -206,9 +380,9 @@ export default function Selection() {
                 selectedStrategies={selectedStrategies}
             />
 
-            <LiveOpsSimulator trades={selectedTrades} />
+            <LiveOpsSimulator trades={weightedTrades} />
             
-            <MonteCarloAnalysis trades={selectedTrades} />
+            <MonteCarloAnalysis trades={weightedTrades} />
         </VStack>
       )}
 
@@ -218,7 +392,9 @@ export default function Selection() {
             <Table.Row>
               <Table.ColumnHeader color="gray.400">Sel</Table.ColumnHeader>
               <Table.ColumnHeader color="gray.400">Estrategia</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400">Curva</Table.ColumnHeader>
               <Table.ColumnHeader color="gray.400" isNumeric>Score</Table.ColumnHeader>
+              <Table.ColumnHeader color="gray.400" isNumeric>Corr. Sel</Table.ColumnHeader>
               <Table.ColumnHeader color="gray.400" isNumeric>Profit Factor</Table.ColumnHeader>
               <Table.ColumnHeader color="gray.400" isNumeric>Win Rate</Table.ColumnHeader>
               <Table.ColumnHeader color="gray.400" isNumeric>Max DD ($)</Table.ColumnHeader>
@@ -243,8 +419,21 @@ export default function Selection() {
                 <Table.Cell fontWeight="bold">
                     {s.strategy}
                 </Table.Cell>
+                <Table.Cell>
+                    <Sparkline data={s.sparklineData} width={80} height={25} />
+                </Table.Cell>
                 <Table.Cell isNumeric fontWeight="bold" color="blue.300">
                     {s.score.toFixed(1)}
+                </Table.Cell>
+                <Table.Cell isNumeric>
+                    {s.avgCorr !== null ? (
+                        <Badge 
+                            colorScheme={s.avgCorr > 0.7 ? 'red' : s.avgCorr < 0.3 ? 'green' : 'yellow'}
+                            variant="subtle"
+                        >
+                            {s.avgCorr.toFixed(2)}
+                        </Badge>
+                    ) : '-'}
                 </Table.Cell>
                 <Table.Cell isNumeric>
                     <HStack justify="end">
@@ -294,6 +483,20 @@ export default function Selection() {
             </Card>
           </Box>
       )}
+
+      {/* Modals */}
+      <StrategyComparisonModal 
+        isOpen={showComparison} 
+        onClose={() => setShowComparison(false)} 
+        strategyA={selectedStats[0]} 
+        strategyB={selectedStats[1]} 
+      />
+      
+      <DetailedReportModal
+        isOpen={showDetailedReport}
+        onClose={() => setShowDetailedReport(false)}
+        strategies={selectedStats}
+      />
     </Box>
   )
 }
