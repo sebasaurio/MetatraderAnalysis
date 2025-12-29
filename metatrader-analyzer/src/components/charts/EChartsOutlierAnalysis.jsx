@@ -18,6 +18,11 @@ export const EChartsOutlierAnalysis = ({ data, height = "400px" }) => {
             tooltip: {
                 trigger: 'item',
                 formatter: (params) => {
+                    // Handle MarkPoint (Diamond symbols for outliers)
+                    if (params.componentType === 'markPoint') {
+                        return `<div style="font-weight:bold; color: #f43f5e">⚠️ Outlier Detectado</div>`;
+                    }
+
                     // Safety check for array destructuring
                     if (!Array.isArray(params.data)) return '';
 

@@ -146,8 +146,8 @@ export default function Overview({ trades }) {
         </Card>
       </SimpleGrid>
 
-      <SimpleGrid columns={{ base: 1, lg: 3 }} gap={8} mb={10}>
-        <Box gridColumn={{ lg: "span 2" }}>
+      <SimpleGrid columns={{ base: 1, xl: 3 }} gap={12} mb={12}>
+        <Box gridColumn={{ xl: "span 2" }}>
             <Card title="Curva de Equity">
                 <Box h="300px">
                     <EChartsEquityCurve data={equitySeries} height="300px" />
@@ -161,7 +161,7 @@ export default function Overview({ trades }) {
         </Box>
       </SimpleGrid>
 
-      <SimpleGrid columns={{ base: 1, lg: 2 }} gap={8} mb={10}>
+      <SimpleGrid columns={{ base: 1, xl: 2 }} gap={12} mb={12}>
         <Card title="Drawdown (Underwater)">
             <Box h="250px">
                 <EChartsUnderwater data={underwaterSeries} height="250px" />

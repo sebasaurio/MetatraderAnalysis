@@ -9,15 +9,18 @@ import { calculateDurationAnalysis } from './analysis/handlers/durationHandler.j
 import { calculateSmartInsights } from './analysis/handlers/insightsHandler.js'
 import { calculateAnomalyDetection } from './analysis/handlers/anomalyHandler.js'
 import { calculateComparison } from './analysis/handlers/comparisonHandler.js'
+import { calculateAdvancedExpectancy, calculateEfficientFrontier } from './analysis/handlers/expectancyHandler.js'
 
 self.onmessage = (e) => {
   const data = e.data
   // Handle old format (backward compatibility) or new format with type
-  const type = data.type || 'MAE_MFE_ANALYSIS'
   const payload = data.payload || data
+  const type = data.type || (payload.filteredData ? 'MAE_MFE_ANALYSIS' : 'UNKNOWN')
   const id = data.id // To match response with request if needed
 
   const handlers = {
+      'RUN_ADVANCED_EXPECTANCY': { fn: calculateAdvancedExpectancy, resType: 'ADVANCED_EXPECTANCY_RESULT' },
+      'RUN_EFFICIENT_FRONTIER': { fn: calculateEfficientFrontier, resType: 'EFFICIENT_FRONTIER_RESULT' },
       'RUN_OPTIMIZATION_MATRIX': { fn: calculateOptimizationMatrix, resType: 'OPTIMIZATION_MATRIX_RESULT' },
       'RUN_KMEANS_CLUSTERING': { fn: calculateKMeans, resType: 'KMEANS_RESULT' },
       'RUN_DURATION_ANALYSIS': { fn: calculateDurationAnalysis, resType: 'DURATION_ANALYSIS_RESULT' },

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react'
-import { Box, Flex, Text, SimpleGrid, VStack, HStack, Stack, Badge, Slider, Input, Table } from '@chakra-ui/react'
+import React, { useMemo, useState, useEffect, useRef } from 'react'
+import { Box, Flex, Text, SimpleGrid, VStack, HStack, Stack, Badge, Slider, Input, Table, Spinner } from '@chakra-ui/react'
 import Card from '../components/ui/Card'
 import { useStore } from '../store/useStore'
 import { selectFilteredTrades } from '../features/trades/selectors'
@@ -25,11 +25,46 @@ import ScenarioSimulator from '../components/charts/ScenarioSimulator'
 import EChartsEfficiencyScatter from '../components/charts/EChartsEfficiencyScatter'
 import EChartsExpectancyRanking from '../components/charts/EChartsExpectancyRanking'
 import EChartsRollingPortfolioExpectancy from '../components/charts/EChartsRollingPortfolioExpectancy'
+import ConfidenceIntervalCard from '../components/ConfidenceIntervalCard'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
   
+  // Worker Ref
+  const workerRef = useRef(null)
+  const [advancedStats, setAdvancedStats] = useState(null)
+  const [isWorkerLoading, setIsWorkerLoading] = useState(false)
+
+  // Initialize Worker
+  useEffect(() => {
+    workerRef.current = new Worker(new URL('../workers/analysis.worker.js', import.meta.url), { type: 'module' })
+    
+    workerRef.current.onmessage = (e) => {
+        const { type, result, success } = e.data
+        if (type === 'ADVANCED_EXPECTANCY_RESULT' && success) {
+            setAdvancedStats(result)
+            setIsWorkerLoading(false)
+        }
+    }
+
+    return () => workerRef.current.terminate()
+  }, [])
+
+  // Trigger Worker Calculation
+  useEffect(() => {
+    if (filteredTrades.length > 0 && workerRef.current) {
+        setIsWorkerLoading(true)
+        workerRef.current.postMessage({
+            type: 'RUN_ADVANCED_EXPECTANCY',
+            payload: {
+                trades: filteredTrades,
+                iterations: 2000
+            }
+        })
+    }
+  }, [filteredTrades])
+
   // We compute stats for ALL strategies to allow selection, regardless of current global filter if needed, 
   // but usually we want to analyze what's in the current view. 
   // However, for "Portfolio Builder" we might want to see all available strategies.
@@ -278,16 +313,56 @@ export default function ExpectancyAnalysis() {
   }, [stats, portfolioSelection])
 
   return (
-    <div className="page-container">
+    <Box p={8} className="page-container">
       <div className="header-actions">
         <h1 className="page-title">Análisis de Esperanza Matemática</h1>
         <FilterBar />
       </div>
 
-      <VStack spacing={12} align="stretch" pb={16}>
+      <VStack spacing={24} align="stretch" pb={32}>
+
+        {/* --- Advanced Expectancy (Worker Results) --- */}
+        {isWorkerLoading ? (
+            <Flex justify="center" align="center" minH="200px">
+                <Spinner size="xl" color="blue.500" />
+                <Text ml={4} color="gray.400">Calculando Intervalos de Confianza...</Text>
+            </Flex>
+        ) : advancedStats && (
+            <SimpleGrid columns={{ base: 1, xl: 3 }} gap={2}>
+                <Box gridColumn={{ base: "span 1", xl: "span 2" }}>
+                    <ConfidenceIntervalCard 
+                        expectancy={advancedStats.baseExpectancy}
+                        ciLower={advancedStats.ci95Lower}
+                        ciUpper={advancedStats.ci95Upper}
+                        iterations={advancedStats.iterations}
+                        robustExpectancy={advancedStats.robustExpectancy}
+                    />
+                </Box>
+                <Card title="Calidad del Sistema (SQN & Kelly)">
+                     <VStack spacing={6} align="stretch" justify="center" h="100%">
+                        <Box textAlign="center">
+                            <Text fontSize="sm" color="gray.400">System Quality Number (SQN)</Text>
+                            <Text fontSize="4xl" fontWeight="bold" color={advancedStats.sqn >= 3 ? '#4ade80' : advancedStats.sqn >= 2 ? '#fbbf24' : '#f87171'}>
+                                {advancedStats.sqn.toFixed(2)}
+                            </Text>
+                            <Badge colorScheme={advancedStats.sqn >= 3 ? 'green' : advancedStats.sqn >= 2 ? 'yellow' : 'red'}>
+                                {advancedStats.sqn < 1.6 ? 'Pobre' : advancedStats.sqn < 3 ? 'Promedio' : 'Excelente'}
+                            </Badge>
+                        </Box>
+                        <Box textAlign="center" borderTop="1px solid" borderColor="gray.700" pt={4}>
+                            <Text fontSize="sm" color="gray.400">Criterio de Kelly (Teórico)</Text>
+                            <Text fontSize="2xl" fontWeight="bold" color={advancedStats.kelly > 0 ? '#4ade80' : '#f87171'}>
+                                {(advancedStats.kelly * 100).toFixed(2)}%
+                            </Text>
+                            <Text fontSize="xs" color="gray.500">Riesgo sugerido por trade (Agresivo)</Text>
+                        </Box>
+                     </VStack>
+                </Card>
+            </SimpleGrid>
+        )}
         
         {/* --- Top Section: Scatter & Explanation --- */}
-        <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+        <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
           <Card title="Esperanza vs Frecuencia" minH="450px">
             <EChartsEfficiencyScatter data={scatterData} />
             <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
@@ -307,13 +382,13 @@ export default function ExpectancyAnalysis() {
         </SimpleGrid>
 
         {portfolioStats && (
-            <Box mb={12}>
+            <Box mb={20}>
                 <RobustnessMetrics trades={portfolioStats.sortedTrades} />
             </Box>
         )}
 
         {portfolioStats && (
-            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+            <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
               <Card title="Posición en Matriz de Esperanza">
                 <EChartsExpectancyMatrix 
                   currentWinRate={portfolioStats.winRate} 
@@ -331,7 +406,7 @@ export default function ExpectancyAnalysis() {
 
         {/* --- Probability Cone & Risk of Ruin --- */}
         {portfolioStats && portfolioStats.expectancy > 0 && (
-            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+            <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
                 <Card title="Proyección de Cono de Probabilidad (Próximos 100 Trades)">
                     <EChartsProbabilityConeChart 
                         expectancy={portfolioStats.expectancy} 
@@ -361,7 +436,7 @@ export default function ExpectancyAnalysis() {
         {/* --- Advanced Distribution Analysis --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
             <>
-                <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+                <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
                     <EChartsStreakDistributionChart trades={portfolioStats.sortedTrades} />
                     <EChartsRMultipleChart trades={portfolioStats.sortedTrades} />
                 </SimpleGrid>
@@ -381,7 +456,7 @@ export default function ExpectancyAnalysis() {
 
         {/* --- Robustness Analysis (Monte Carlo & Outliers) --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
-            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+            <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
                 <MonteCarloAnalysis trades={portfolioStats.sortedTrades} />
                 <OutlierAnalysis trades={portfolioStats.sortedTrades} />
             </SimpleGrid>
@@ -389,7 +464,7 @@ export default function ExpectancyAnalysis() {
 
         {/* --- Stability & Stagnation (Expert Tools) --- */}
         {portfolioStats && portfolioStats.totalTrades > 50 && (
-            <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={12}>
+            <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
                 <StabilityAnalysis trades={portfolioStats.sortedTrades} />
                 <EChartsStagnationAnalysis trades={portfolioStats.sortedTrades} />
             </SimpleGrid>
@@ -402,11 +477,11 @@ export default function ExpectancyAnalysis() {
 
         {/* --- Portfolio Builder Section --- */}
         <Card title="Simulador de Portafolio: Selección y Resultado Combinado">
-            <SimpleGrid columns={{ base: 1, md: 3 }} spacing={8}>
+            <SimpleGrid columns={{ base: 1, md: 3 }} gap={2}>
                 {/* Selection List */}
                 <Box gridColumn={{ base: "span 1", md: "span 2" }}>
                     <Text mb={4} fontSize="sm" color="gray.400">Selecciona las estrategias para ver su Esperanza combinada:</Text>
-                    <SimpleGrid columns={{ base: 2, sm: 3, md: 4 }} spacing={2} maxHeight="300px" overflowY="auto" css={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { background: '#333' } }}>
+                    <SimpleGrid columns={{ base: 2, sm: 3, md: 4 }} spacing={4} maxHeight="300px" overflowY="auto" css={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { background: '#333' } }}>
                         {stats.map(s => (
                             <HStack 
                                 key={s.strategy} 
@@ -683,6 +758,6 @@ export default function ExpectancyAnalysis() {
           </Card>
 
       </VStack>
-    </div>
+    </Box>
   )
 }
