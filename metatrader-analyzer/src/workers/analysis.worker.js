@@ -928,6 +928,255 @@ const calculateDurationAnalysis = ({ filteredData }) => {
     }
 }
 
+// --- Smart Insights (Rule-Based Recommendations) ---
+const calculateSmartInsights = ({ filteredData }) => {
+    if (!filteredData || filteredData.length === 0) return { insights: [] }
+
+    const insights = []
+    const winners = filteredData.filter(d => d.profit > 0)
+    const losers = filteredData.filter(d => d.profit < 0)
+    
+    const count = filteredData.length
+    const winRate = (winners.length / count) * 100
+
+    // 1. Stop Loss Efficiency (Are stops too wide?)
+    if (losers.length > 5) {
+        const avgMaeLosers = losers.reduce((sum, d) => sum + d.mae, 0) / losers.length
+        const maxMaeLosers = Math.max(...losers.map(d => d.mae))
+        // If average MAE is much smaller than Max MAE (proxy for SL), it means many losers go way past where they "failed"
+        // Or if we assume the user's SL is roughly the Max MAE observed (imperfect heuristic but useful)
+        
+        // Better: Check "Wasted Risk". If Avg MAE of losers is -10, but some losers go to -50.
+        // Insight: "Your average losing trade goes against you by ${avgMaeLosers.toFixed(1)} pips. Consider tightening stops to around this level."
+        insights.push({
+            type: 'risk',
+            title: 'Optimización de Stop Loss',
+            description: `Tu MAE promedio en perdedoras es ${avgMaeLosers.toFixed(1)}. Si tus SL son mucho más amplios, estás regalando dinero.`,
+            impact: 'High',
+            score: 80
+        })
+    }
+
+    // 2. Leaving Money on the Table (MFE vs Profit)
+    if (winners.length > 5) {
+        const avgMfeWinners = winners.reduce((sum, d) => sum + d.mfe, 0) / winners.length
+        const avgProfitWinners = winners.reduce((sum, d) => sum + d.profit, 0) / winners.length // Note: Profit is currency, MFE is usually pips/points. 
+        // We can't compare directly without conversion. 
+        // Instead, let's look at "MFE Efficiency" if available in data, or assume Profit is proportional.
+        // Let's stick to Pips if possible. If MFE is pips, we need Profit in Pips.
+        // Assuming user data might not have "Profit in Pips".
+        // Alternative: Look at "Retracement". MFE - EndProfit.
+        
+        // Heuristic: If we have MFE (positive excursion), did we capture it?
+        // We don't know the "Close Price" vs "High Price" easily without pips.
+        // But we can check if MFE is high but Profit is low (simulation).
+    }
+
+    // 3. Toxic Hours (Time of Day Analysis)
+    const hours = {}
+    filteredData.forEach(d => {
+        if (!d.openTime) return
+        const h = new Date(d.openTime).getHours()
+        if (!hours[h]) hours[h] = { profit: 0, count: 0 }
+        hours[h].profit += d.profit
+        hours[h].count++
+    })
+
+    const toxicHours = Object.entries(hours)
+        .filter(([h, stats]) => stats.profit < 0 && stats.count > 3)
+        .sort((a, b) => a[1].profit - b[1].profit) // Worst first
+
+    if (toxicHours.length > 0) {
+        const worstHour = toxicHours[0][0]
+        insights.push({
+            type: 'timing',
+            title: 'Horas Tóxicas Detectadas',
+            description: `Evita operar a las ${worstHour}:00. Has perdido ${toxicHours[0][1].profit.toFixed(2)} en esa hora acumulativamente.`,
+            impact: 'Medium',
+            score: 60
+        })
+    }
+
+    // 4. Holding Time (Duration)
+    const longTrades = filteredData.filter(d => d.duration > 240) // > 4 hours
+    if (longTrades.length > 5) {
+        const winRateLong = (longTrades.filter(d => d.profit > 0).length / longTrades.length) * 100
+        if (winRateLong < winRate - 10) {
+             insights.push({
+                type: 'behavior',
+                title: 'Fatiga en Trades Largos',
+                description: `Tus trades de >4 horas tienen un Win Rate del ${winRateLong.toFixed(1)}%, inferior a tu promedio (${winRate.toFixed(1)}%). Considera cerrar antes.`,
+                impact: 'Medium',
+                score: 70
+            })
+        }
+    }
+
+    return { insights }
+}
+
+// --- Anomaly Detection (Outlier Analysis) ---
+const calculateAnomalyDetection = ({ filteredData }) => {
+    if (!filteredData || filteredData.length === 0) return { anomalies: [], scatter: [], threshold: 0 }
+
+    // 1. Run K-Means (or assume a single cluster if we want global outliers, 
+    // but K-Means helps respect local density if there are multiple strategies)
+    // Let's use K=3 to find main clusters.
+    const kMeansResult = calculateKMeans({ filteredData, k: 3 })
+    const { points, centroids } = kMeansResult
+
+    // 2. Calculate distance of each point to its assigned centroid
+    // Note: K-Means already calculated assignment, but we need the actual distance value for stats
+    const distances = points.map(p => {
+        const centroid = centroids[p.cluster]
+        // Normalize again to be consistent with K-Means logic? 
+        // K-Means used normalized 0-1 range. We should stick to that for "distance" metric validity.
+        // We need to reconstruct the normalized values used in K-Means.
+        // Or simpler: Just calculate Mahalanobis-like distance or Euclidean on raw if scales are similar.
+        // MAE and MFE are usually same scale (pips/points). So raw Euclidean is okay-ish, 
+        // but normalized is safer if one axis is much larger.
+        // Let's re-normalize as in K-Means.
+        
+        const maxMae = Math.max(...points.map(d => d.mae)) || 1
+        const maxMfe = Math.max(...points.map(d => d.mfe)) || 1
+        
+        const normX = p.mae / maxMae
+        const normY = p.mfe / maxMfe
+        const centX = centroid.mae / maxMae
+        const centY = centroid.mfe / maxMfe
+        
+        const dist = Math.sqrt(Math.pow(normX - centX, 2) + Math.pow(normY - centY, 2))
+        return { ...p, dist }
+    })
+
+    // 3. Calculate Stats on Distances
+    const distValues = distances.map(d => d.dist)
+    const meanDist = distValues.reduce((a, b) => a + b, 0) / distValues.length
+    const stdDevDist = Math.sqrt(distValues.map(x => Math.pow(x - meanDist, 2)).reduce((a, b) => a + b, 0) / distValues.length)
+
+    // 4. Identify Outliers (e.g., > Mean + 2*StdDev)
+    // Using 2.5 sigma for "rare" events (approx top 1-2%)
+    const threshold = meanDist + (2.5 * stdDevDist)
+
+    const anomalies = distances.filter(d => d.dist > threshold)
+    
+    // Sort anomalies by severity (distance)
+    anomalies.sort((a, b) => b.dist - a.dist)
+
+    return {
+        anomalies,
+        scatter: distances, // Return all points with their distances for coloring
+        threshold,
+        stats: { meanDist, stdDevDist, count: anomalies.length }
+    }
+}
+
+// --- Comparison Analysis (A/B Testing) ---
+const calculateMean = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length
+
+const calculateVariance = (arr, mean) => {
+    return arr.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (arr.length - 1)
+}
+
+const performTTest = (sample1, sample2) => {
+    if (!sample1.length || !sample2.length) return { tScore: 0, pValue: 1, significant: false }
+    
+    const n1 = sample1.length
+    const n2 = sample2.length
+    const m1 = calculateMean(sample1)
+    const m2 = calculateMean(sample2)
+    const v1 = calculateVariance(sample1, m1)
+    const v2 = calculateVariance(sample2, m2)
+    
+    // Welch's t-test (unequal variances)
+    const se = Math.sqrt((v1 / n1) + (v2 / n2))
+    
+    if (se === 0) return { tScore: 0, pValue: 1, significant: false, mean1: m1, mean2: m2, diff: 0 }
+    
+    const tScore = (m1 - m2) / se
+    
+    // Degrees of freedom (Welch-Satterthwaite equation)
+    const dfNum = Math.pow((v1/n1 + v2/n2), 2)
+    const dfDen = (Math.pow(v1/n1, 2)/(n1-1)) + (Math.pow(v2/n2, 2)/(n2-1))
+    const df = dfNum / dfDen
+    
+    // Critical value for 95% confidence (approx 1.96 for large N, strictly should use t-distribution table)
+    // For N > 30, t-dist approaches normal dist.
+    const criticalValue = 1.96 
+    const significant = Math.abs(tScore) > criticalValue
+    
+    return { mean1: m1, mean2: m2, diff: m1 - m2, tScore, df, significant }
+}
+
+const performZTest = (p1, n1, p2, n2) => {
+    // Two-proportion Z-test
+    if (n1 === 0 || n2 === 0) return { zScore: 0, significant: false, diff: 0 }
+    
+    const pCombined = (p1 * n1 + p2 * n2) / (n1 + n2)
+    const se = Math.sqrt(pCombined * (1 - pCombined) * (1/n1 + 1/n2))
+    
+    if (se === 0) return { zScore: 0, significant: false, diff: 0 }
+    
+    const zScore = (p1 - p2) / se
+    const significant = Math.abs(zScore) > 1.96 // 95% confidence
+    
+    return { zScore, significant, diff: p1 - p2 }
+}
+
+const calculateComparison = ({ dataA, dataB }) => {
+    if (!dataA || !dataB) throw new Error("Missing data for comparison")
+    
+    // Extract metrics
+    const profitsA = dataA.map(d => d.profit)
+    const profitsB = dataB.map(d => d.profit)
+    
+    const maeA = dataA.map(d => d.mae)
+    const maeB = dataB.map(d => d.mae)
+    
+    // Win Rates
+    const winsA = dataA.filter(d => d.profit > 0).length
+    const winsB = dataB.filter(d => d.profit > 0).length
+    const nA = dataA.length
+    const nB = dataB.length
+    
+    const wrA = winsA / nA
+    const wrB = winsB / nB
+    
+    // SQN Calculation (SQN = sqrt(N) * (AvgProfit / StdDevProfit))
+    const calcSQN = (profits) => {
+        if (!profits.length) return 0
+        const mean = calculateMean(profits)
+        const stdDev = Math.sqrt(calculateVariance(profits, mean))
+        if (stdDev === 0) return 0
+        return Math.sqrt(profits.length) * (mean / stdDev)
+    }
+    
+    // Perform Tests
+    const profitTest = performTTest(profitsA, profitsB)
+    const maeTest = performTTest(maeA, maeB)
+    const winRateTest = performZTest(wrA, nA, wrB, nB)
+    
+    return {
+        metricsA: {
+            avgProfit: profitTest.mean1,
+            winRate: wrA * 100,
+            sqn: calcSQN(profitsA),
+            totalProfit: profitsA.reduce((a,b)=>a+b, 0)
+        },
+        metricsB: {
+            avgProfit: profitTest.mean2,
+            winRate: wrB * 100,
+            sqn: calcSQN(profitsB),
+            totalProfit: profitsB.reduce((a,b)=>a+b, 0)
+        },
+        tests: {
+            profit: profitTest,
+            mae: maeTest,
+            winRate: winRateTest
+        }
+    }
+}
+
 self.onmessage = (e) => {
   const data = e.data
   // Handle old format (backward compatibility) or new format with type
@@ -961,6 +1210,36 @@ self.onmessage = (e) => {
           self.postMessage({ type: 'DURATION_ANALYSIS_RESULT', result, success: true })
       } catch (err) {
           self.postMessage({ type: 'DURATION_ANALYSIS_RESULT', error: err.message, success: false })
+      }
+      return
+  }
+
+  if (type === 'RUN_SMART_INSIGHTS') {
+      try {
+          const result = calculateSmartInsights(payload)
+          self.postMessage({ type: 'SMART_INSIGHTS_RESULT', result, success: true })
+      } catch (err) {
+          self.postMessage({ type: 'SMART_INSIGHTS_RESULT', error: err.message, success: false })
+      }
+      return
+  }
+
+  if (type === 'RUN_ANOMALY_DETECTION') {
+      try {
+          const result = calculateAnomalyDetection(payload)
+          self.postMessage({ type: 'ANOMALY_DETECTION_RESULT', result, success: true })
+      } catch (err) {
+          self.postMessage({ type: 'ANOMALY_DETECTION_RESULT', error: err.message, success: false })
+      }
+      return
+  }
+
+  if (type === 'RUN_COMPARISON_ANALYSIS') {
+      try {
+          const result = calculateComparison(payload)
+          self.postMessage({ type: 'COMPARISON_ANALYSIS_RESULT', result, success: true })
+      } catch (err) {
+          self.postMessage({ type: 'COMPARISON_ANALYSIS_RESULT', error: err.message, success: false })
       }
       return
   }

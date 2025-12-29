@@ -3,7 +3,7 @@ import Papa from 'papaparse'
 import Card from '../components/ui/Card'
 import TooltipIcon from '../components/ui/TooltipIcon'
 import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text, Table, Tabs } from '@chakra-ui/react'
-import { FaUpload, FaFlask, FaStethoscope, FaBalanceScale, FaChartLine, FaClock } from 'react-icons/fa'
+import { FaUpload, FaFlask, FaStethoscope, FaBalanceScale, FaChartLine, FaClock, FaLightbulb, FaExclamationTriangle, FaDice } from 'react-icons/fa'
 import { formatCurrency } from '../shared/config/format'
 
 const formatDuration = (ms) => {
@@ -31,6 +31,9 @@ import { EChartsUnderwater } from '../components/charts/EChartsUnderwater'
 import { EChartsOptimizationMatrix } from '../components/charts/EChartsOptimizationMatrix'
 import { EChartsClusterScatter } from '../components/charts/EChartsClusterScatter'
 import { EChartsDurationAnalysis } from '../components/charts/EChartsDurationAnalysis'
+import { EChartsOutlierAnalysis } from '../components/charts/EChartsOutlierAnalysis'
+import { EChartsMonteCarloLines } from '../components/charts/EChartsMonteCarloLines'
+import ComparisonMode from '../components/ComparisonMode'
 
 export default function MaeMfeAnalysis() {
   const [data, setData] = useState([])
@@ -49,6 +52,18 @@ export default function MaeMfeAnalysis() {
   // Duration Analysis State
   const [durationData, setDurationData] = useState(null)
   const [isDurationAnalyzing, setIsDurationAnalyzing] = useState(false)
+
+  // Smart Insights State
+  const [smartInsights, setSmartInsights] = useState([])
+  const [isAnalyzingInsights, setIsAnalyzingInsights] = useState(false)
+
+  // Anomaly Detection State
+  const [anomalyData, setAnomalyData] = useState(null)
+  const [isAnalyzingAnomalies, setIsAnalyzingAnomalies] = useState(false)
+
+  // Monte Carlo State
+  const [monteCarloData, setMonteCarloData] = useState(null)
+  const [isMonteCarloRunning, setIsMonteCarloRunning] = useState(false)
 
   // Simulation State
   const [simulatedSL, setSimulatedSL] = useState(0)
@@ -123,15 +138,44 @@ export default function MaeMfeAnalysis() {
       } else if (data.type === 'DURATION_ANALYSIS_RESULT') {
           setDurationData(data.result)
           setIsDurationAnalyzing(false)
+      } else if (data.type === 'SMART_INSIGHTS_RESULT') {
+          setSmartInsights(data.result.insights || [])
+          setIsAnalyzingInsights(false)
+      } else if (data.type === 'ANOMALY_DETECTION_RESULT') {
+          setAnomalyData(data.result)
+          setIsAnalyzingAnomalies(false)
+      } else if (data.type === 'MONTE_CARLO') {
+          setMonteCarloData(data.result)
+          setIsMonteCarloRunning(false)
       } else if (data.type === 'RR_SIMULATION_RESULT') {
           setRrSimulationResults(data.result.scenarios || [])
           setRrBaseSL(data.result.baseSL || 0)
           setIsCalculating(false)
+      } else if (data.type === 'COMPARISON_ANALYSIS_RESULT') {
+          // This message is handled inside ComparisonMode via the same workerRef if attached,
+          // OR we can dispatch a custom event, OR pass it down.
+          // Since ComparisonMode listens to the workerRef (if implemented there), we might duplicate logic.
+          // Actually, in my ComparisonMode implementation I added a listener to workerRef.
+          // BUT, worker.onmessage is a single handler. Overwriting it here works, but inside ComparisonMode it would overwrite this one!
+          // FIX: We need to handle it HERE and pass data to window or event.
+          // Since ComparisonMode is a child, we can't easily pass props down into the route if this was routed, 
+          // but here it is a component.
+          // Let's dispatch a window event that ComparisonMode can listen to.
+          window.dispatchEvent(new CustomEvent('comparison-result', { detail: data }))
       }
+    }
+
+    // Expose comparison runner
+    window.runComparison = (dataA, dataB) => {
+        workerRef.current.postMessage({
+            type: 'RUN_COMPARISON_ANALYSIS',
+            payload: { dataA, dataB }
+        })
     }
 
     return () => {
       workerRef.current.terminate()
+      delete window.runComparison
     }
   }, [])
 
@@ -179,6 +223,39 @@ export default function MaeMfeAnalysis() {
         type: 'RUN_DURATION_ANALYSIS',
         payload: {
             filteredData: filteredData
+        }
+    })
+  }
+
+  // Run Smart Insights
+  const runSmartInsights = () => {
+    if (!filteredData || filteredData.length === 0) return
+    setIsAnalyzingInsights(true)
+    workerRef.current.postMessage({
+        type: 'RUN_SMART_INSIGHTS',
+        payload: { filteredData }
+    })
+  }
+
+  // Run Anomaly Detection
+  const runAnomalyDetection = () => {
+    if (!filteredData || filteredData.length === 0) return
+    setIsAnalyzingAnomalies(true)
+    workerRef.current.postMessage({
+        type: 'RUN_ANOMALY_DETECTION',
+        payload: { filteredData }
+    })
+  }
+
+  // Run Monte Carlo
+  const runMonteCarlo = () => {
+    if (!filteredData || filteredData.length === 0) return
+    setIsMonteCarloRunning(true)
+    workerRef.current.postMessage({
+        type: 'MONTE_CARLO',
+        payload: { 
+            trades: filteredData,
+            numSims: 50 // Keep it light for browser
         }
     })
   }
@@ -318,7 +395,14 @@ export default function MaeMfeAnalysis() {
 
   return (
     <Box p={6}>
-      <Flex direction="column" gap={6} mb={10}>
+      <Tabs.Root defaultValue="single" variant="line">
+        <Tabs.List mb={6}>
+          <Tabs.Trigger value="single">Análisis Individual</Tabs.Trigger>
+          <Tabs.Trigger value="comparison">Comparativa A/B (Testing)</Tabs.Trigger>
+        </Tabs.List>
+
+        <Tabs.Content value="single">
+          <Flex direction="column" gap={6} mb={10}>
         <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
           <Heading size="lg" color="white">MAE vs MFE Analysis</Heading>
           
@@ -525,6 +609,54 @@ export default function MaeMfeAnalysis() {
                 </SimpleGrid>
               )}
             </Flex>
+          </Card>
+
+          {/* Smart Insights (AI) */}
+          <Card
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaLightbulb} color="yellow.400" />
+                      <Text>Smart Insights (AI Assistant)</Text>
+                  </Flex>
+              }
+              right={
+                  <Flex gap={2} align="center">
+                    <Button
+                        size="xs"
+                        colorScheme={isAnalyzingInsights ? "gray" : "yellow"}
+                        variant="solid"
+                        isLoading={isAnalyzingInsights}
+                        loadingText="Analizando..."
+                        onClick={runSmartInsights}
+                        leftIcon={<Icon as={FaLightbulb} />}
+                        color="black"
+                    >
+                        Generar Recomendaciones
+                    </Button>
+                    <TooltipIcon text="Genera consejos personalizados basados en el análisis estadístico de tus patrones de error y acierto." />
+                  </Flex>
+              }
+          >
+              {smartInsights.length > 0 ? (
+                  <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+                      {smartInsights.map((insight, idx) => (
+                          <Box key={idx} bg="gray.900" p={4} borderRadius="md" borderLeft="4px solid" borderColor={insight.impact === 'High' ? 'red.400' : insight.impact === 'Medium' ? 'yellow.400' : 'blue.400'}>
+                              <Flex align="center" gap={2} mb={1}>
+                                  <Text fontWeight="bold" color="white">{insight.title}</Text>
+                                  {insight.impact === 'High' && <Text fontSize="xs" bg="red.900" color="red.200" px={2} borderRadius="full">ALTO IMPACTO</Text>}
+                              </Flex>
+                              <Text color="gray.400" fontSize="sm">{insight.description}</Text>
+                          </Box>
+                      ))}
+                  </SimpleGrid>
+              ) : (
+                  <Flex direction="column" align="center" justify="center" p={6} bg="gray.900" borderRadius="md" borderStyle="dashed" borderWidth="1px" borderColor="gray.700">
+                      <Icon as={FaLightbulb} boxSize={8} color="yellow.500" opacity={0.5} mb={2} />
+                      <Text color="gray.500" textAlign="center" fontSize="sm">
+                          Haz clic en "Generar Recomendaciones" para que la IA analice tus patrones.
+                      </Text>
+                  </Flex>
+              )}
           </Card>
 
           {/* Stats Cards */}
@@ -770,6 +902,99 @@ export default function MaeMfeAnalysis() {
               )}
           </Card>
 
+          {/* Anomaly Detection (ML) */}
+          <Card
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaExclamationTriangle} color="red.500" />
+                      <Text>Detección de Anomalías (Outlier Analysis)</Text>
+                  </Flex>
+              }
+              right={
+                  <Flex gap={2} align="center">
+                    <Button
+                        size="xs"
+                        colorScheme={isAnalyzingAnomalies ? "gray" : "red"}
+                        isLoading={isAnalyzingAnomalies}
+                        loadingText="Detectando..."
+                        onClick={runAnomalyDetection}
+                        leftIcon={<Icon as={FaExclamationTriangle} />}
+                    >
+                        Detectar Anomalías (ML)
+                    </Button>
+                    <TooltipIcon text="Utiliza algoritmos de detección de outliers (basado en K-Means Distance) para encontrar trades con comportamiento estadísticamente extraño." />
+                  </Flex>
+              }
+          >
+              {anomalyData ? (
+                  <Box>
+                      <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} mb={4}>
+                          <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="red.500">
+                              <Text color="gray.400" fontSize="xs">Anomalías Detectadas</Text>
+                              <Flex align="baseline" gap={2}>
+                                  <Text color="red.400" fontSize="xl" fontWeight="bold">
+                                      {anomalyData.stats.count}
+                                  </Text>
+                                  <Text color="gray.500" fontSize="xs">
+                                      ({((anomalyData.stats.count / filteredData.length) * 100).toFixed(1)}% del total)
+                                  </Text>
+                              </Flex>
+                          </Box>
+                          <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="blue.500">
+                              <Text color="gray.400" fontSize="xs">Umbral de Rareza (Distance)</Text>
+                              <Text color="blue.300" fontSize="xl" fontWeight="bold">
+                                  {anomalyData.threshold.toFixed(4)}
+                              </Text>
+                              <Text color="gray.500" fontSize="xs">
+                                  (Mean + 2.5σ)
+                              </Text>
+                          </Box>
+                      </SimpleGrid>
+                      
+                      <Box height="400px" mb={4}>
+                          <EChartsOutlierAnalysis data={anomalyData} height="400px" />
+                      </Box>
+
+                      {anomalyData.anomalies.length > 0 && (
+                        <Box overflowX="auto">
+                            <Heading size="xs" color="gray.400" mb={2}>Top 5 Anomalías Más Extremas</Heading>
+                            <Table.Root size="sm" striped>
+                                <Table.Header>
+                                    <Table.Row>
+                                        <Table.ColumnHeader color="gray.400">Ticket</Table.ColumnHeader>
+                                        <Table.ColumnHeader color="gray.400" isNumeric>MAE</Table.ColumnHeader>
+                                        <Table.ColumnHeader color="gray.400" isNumeric>MFE</Table.ColumnHeader>
+                                        <Table.ColumnHeader color="gray.400" isNumeric>Rareza (Score)</Table.ColumnHeader>
+                                    </Table.Row>
+                                </Table.Header>
+                                <Table.Body>
+                                    {anomalyData.anomalies.slice(0, 5).map(t => (
+                                        <Table.Row key={t.ticket}>
+                                            <Table.Cell color="white">#{t.ticket}</Table.Cell>
+                                            <Table.Cell color="red.300" isNumeric>{t.mae.toFixed(1)}</Table.Cell>
+                                            <Table.Cell color="green.300" isNumeric>{t.mfe.toFixed(1)}</Table.Cell>
+                                            <Table.Cell color="orange.300" fontWeight="bold" isNumeric>{t.dist.toFixed(4)}</Table.Cell>
+                                        </Table.Row>
+                                    ))}
+                                </Table.Body>
+                            </Table.Root>
+                        </Box>
+                      )}
+                  </Box>
+              ) : (
+                  <Flex direction="column" align="center" justify="center" p={10} bg="gray.900" borderRadius="md" borderStyle="dashed" borderWidth="1px" borderColor="gray.700">
+                      <Icon as={FaExclamationTriangle} boxSize={12} color="red.500" opacity={0.5} mb={4} />
+                      <Heading size="sm" color="gray.300" mb={2}>Detección de Anomalías</Heading>
+                      <Text color="gray.500" textAlign="center" maxWidth="400px" mb={6}>
+                          Identifica automáticamente trades "raros" que se desvían significativamente del comportamiento normal de tu estrategia (Outliers).
+                      </Text>
+                      <Button colorScheme="red" onClick={runAnomalyDetection} leftIcon={<Icon as={FaExclamationTriangle} />}>
+                          Ejecutar Detección (ML)
+                      </Button>
+                  </Flex>
+              )}
+          </Card>
+
           {/* Duration Analysis */}
           <Card
               title={
@@ -825,6 +1050,64 @@ export default function MaeMfeAnalysis() {
                       </Text>
                       <Button colorScheme="orange" onClick={runDurationAnalysis} leftIcon={<Icon as={FaFlask} />}>
                           Analizar Impacto de Duración
+                      </Button>
+                  </Flex>
+              )}
+          </Card>
+
+          {/* Monte Carlo Simulation */}
+          <Card
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaDice} color="purple.400" />
+                      <Text>Simulación de Monte Carlo (Robustez)</Text>
+                  </Flex>
+              }
+              right={
+                  <Flex gap={2} align="center">
+                    <Button
+                        size="xs"
+                        colorScheme={isMonteCarloRunning ? "gray" : "purple"}
+                        isLoading={isMonteCarloRunning}
+                        loadingText="Simulando..."
+                        onClick={runMonteCarlo}
+                        leftIcon={<Icon as={FaDice} />}
+                    >
+                        Ejecutar Simulación
+                    </Button>
+                    <TooltipIcon text="Genera 50 curvas de equity aleatorias barajando tus trades. Ayuda a visualizar qué tan probable es sufrir un Drawdown peor que el histórico." />
+                  </Flex>
+              }
+          >
+              {monteCarloData ? (
+                  <Box>
+                      <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} mb={4}>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="red.500">
+                            <Text color="gray.400" fontSize="xs">Max Drawdown (Peor Caso 95%)</Text>
+                            <Text color="red.400" fontWeight="bold">-{formatCurrency(monteCarloData.stats.p95Dd)}</Text>
+                        </Box>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="blue.500">
+                            <Text color="gray.400" fontSize="xs">Max Drawdown (Mediana)</Text>
+                            <Text color="white" fontWeight="bold">-{formatCurrency(monteCarloData.stats.medianDd)}</Text>
+                        </Box>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="green.500">
+                            <Text color="gray.400" fontSize="xs">Profit Final (Mediana)</Text>
+                            <Text color="green.400" fontWeight="bold">{formatCurrency(monteCarloData.stats.medianProfit)}</Text>
+                        </Box>
+                      </SimpleGrid>
+                      <Box height="400px">
+                          <EChartsMonteCarloLines data={monteCarloData.chartData} height="400px" />
+                      </Box>
+                  </Box>
+              ) : (
+                  <Flex direction="column" align="center" justify="center" p={10} bg="gray.900" borderRadius="md" borderStyle="dashed" borderWidth="1px" borderColor="gray.700">
+                      <Icon as={FaDice} boxSize={12} color="purple.500" opacity={0.5} mb={4} />
+                      <Heading size="sm" color="gray.300" mb={2}>Simulación de Monte Carlo</Heading>
+                      <Text color="gray.500" textAlign="center" maxWidth="400px" mb={6}>
+                          ¿Tu estrategia es robusta o solo tuviste suerte con el orden de los trades? Baraja tus operaciones y descúbrelo.
+                      </Text>
+                      <Button colorScheme="purple" onClick={runMonteCarlo} leftIcon={<Icon as={FaDice} />}>
+                          Ejecutar Simulación
                       </Button>
                   </Flex>
               )}
@@ -1047,6 +1330,12 @@ export default function MaeMfeAnalysis() {
           </SimpleGrid>
         </Flex>
       )}
+        </Tabs.Content>
+
+        <Tabs.Content value="comparison">
+            <ComparisonMode workerRef={workerRef} />
+        </Tabs.Content>
+      </Tabs.Root>
     </Box>
   )
 }
