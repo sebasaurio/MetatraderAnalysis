@@ -62,14 +62,28 @@ export const BaseEChart = ({ option, height = '300px', ...props }) => {
     };
 
     const finalOption = useMemo(() => {
+        // Helper to merge axis/grid options correctly handling arrays vs objects
+        const mergeOption = (themeOpt, userOpt) => {
+            if (Array.isArray(userOpt)) {
+                // If user provides an array (e.g., multiple axes), we don't merge with theme object directly
+                // Instead, we map over the user array and merge each item with the theme if needed
+                // OR we just return the user array as is, assuming they handle full config for advanced charts.
+                // For safety, let's just return the user array if it's an array.
+                // Merging a single theme object into an array of axes is ambiguous.
+                return userOpt;
+            }
+            // If user provides an object (or undefined), merge with theme object
+            return { ...themeOpt, ...(userOpt || {}) };
+        };
+
         return {
             ...theme,
             ...option,
-            grid: { ...theme.grid, ...(option.grid || {}) },
-            xAxis: { ...theme.xAxis, ...(option.xAxis || {}) },
-            yAxis: { ...theme.yAxis, ...(option.yAxis || {}) },
+            grid: mergeOption(theme.grid, option.grid),
+            xAxis: mergeOption(theme.xAxis, option.xAxis),
+            yAxis: mergeOption(theme.yAxis, option.yAxis),
             tooltip: { ...theme.tooltip, ...(option.tooltip || {}) },
-            dataZoom: option.dataZoom || undefined // Only add zoom if explicitly requested or let user override
+            dataZoom: option.dataZoom || undefined
         };
     }, [option]);
 

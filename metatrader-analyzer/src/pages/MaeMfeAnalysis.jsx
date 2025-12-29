@@ -3,7 +3,7 @@ import Papa from 'papaparse'
 import Card from '../components/ui/Card'
 import TooltipIcon from '../components/ui/TooltipIcon'
 import { Box, Button, Flex, Heading, Icon, NativeSelect, SimpleGrid, Text, Table, Tabs } from '@chakra-ui/react'
-import { FaUpload, FaFlask, FaStethoscope, FaBalanceScale, FaChartLine } from 'react-icons/fa'
+import { FaUpload, FaFlask, FaStethoscope, FaBalanceScale, FaChartLine, FaClock } from 'react-icons/fa'
 import { formatCurrency } from '../shared/config/format'
 
 const formatDuration = (ms) => {
@@ -28,6 +28,9 @@ import { EChartsProbabilityChart } from '../components/charts/EChartsProbability
 import EChartsEfficiencyScatter from '../components/charts/EChartsEfficiencyScatter'
 import { EChartsHeatmap } from '../components/charts/EChartsHeatmap'
 import { EChartsUnderwater } from '../components/charts/EChartsUnderwater'
+import { EChartsOptimizationMatrix } from '../components/charts/EChartsOptimizationMatrix'
+import { EChartsClusterScatter } from '../components/charts/EChartsClusterScatter'
+import { EChartsDurationAnalysis } from '../components/charts/EChartsDurationAnalysis'
 
 export default function MaeMfeAnalysis() {
   const [data, setData] = useState([])
@@ -35,6 +38,18 @@ export default function MaeMfeAnalysis() {
   const [filterSymbol, setFilterSymbol] = useState('All')
   const [filterType, setFilterType] = useState('All')
   
+  // Optimization Matrix State
+  const [optimizationMatrix, setOptimizationMatrix] = useState(null)
+  const [isOptimizing, setIsOptimizing] = useState(false)
+
+  // Clustering State
+  const [clusterData, setClusterData] = useState(null)
+  const [isClustering, setIsClustering] = useState(false)
+
+  // Duration Analysis State
+  const [durationData, setDurationData] = useState(null)
+  const [isDurationAnalyzing, setIsDurationAnalyzing] = useState(false)
+
   // Simulation State
   const [simulatedSL, setSimulatedSL] = useState(0)
   const [simulatedTP, setSimulatedTP] = useState(0)
@@ -99,9 +114,19 @@ export default function MaeMfeAnalysis() {
               setAnalysisResults(result)
           }
           setIsCalculating(false)
-      } else if (data.type === 'RR_SIMULATION') {
-          setRrSimulationResults(data.result?.scenarios || [])
-          setRrBaseSL(data.result?.baseSL || 0)
+      } else if (data.type === 'OPTIMIZATION_MATRIX_RESULT') {
+          setOptimizationMatrix(data.result)
+          setIsOptimizing(false)
+      } else if (data.type === 'KMEANS_RESULT') {
+          setClusterData(data.result)
+          setIsClustering(false)
+      } else if (data.type === 'DURATION_ANALYSIS_RESULT') {
+          setDurationData(data.result)
+          setIsDurationAnalyzing(false)
+      } else if (data.type === 'RR_SIMULATION_RESULT') {
+          setRrSimulationResults(data.result.scenarios || [])
+          setRrBaseSL(data.result.baseSL || 0)
+          setIsCalculating(false)
       }
     }
 
@@ -109,6 +134,54 @@ export default function MaeMfeAnalysis() {
       workerRef.current.terminate()
     }
   }, [])
+
+  // Run Optimization Matrix
+  const runOptimization = () => {
+    if (!data || data.length === 0) return
+    setIsOptimizing(true)
+    
+    // Determine reasonable ranges based on data
+    const maxMae = Math.max(...data.map(d => d.mae), 0) || 100
+    const maxMfe = Math.max(...data.map(d => d.mfe), 0) || 200
+    
+    const rangeSL = { min: 10, max: Math.min(maxMae * 1.5, 500) }
+    const rangeTP = { min: 10, max: Math.min(maxMfe * 1.5, 1000) }
+
+    workerRef.current.postMessage({
+        type: 'RUN_OPTIMIZATION_MATRIX',
+        payload: {
+            filteredData: filteredData,
+            rangeSL,
+            rangeTP,
+            steps: 25 // 25x25 grid
+        }
+    })
+  }
+
+  // Run Clustering
+  const runClustering = () => {
+    if (!filteredData || filteredData.length === 0) return
+    setIsClustering(true)
+    workerRef.current.postMessage({
+        type: 'RUN_KMEANS_CLUSTERING',
+        payload: {
+            filteredData: filteredData,
+            k: 4
+        }
+    })
+  }
+
+  // Run Duration Analysis
+  const runDurationAnalysis = () => {
+    if (!filteredData || filteredData.length === 0) return
+    setIsDurationAnalyzing(true)
+    workerRef.current.postMessage({
+        type: 'RUN_DURATION_ANALYSIS',
+        payload: {
+            filteredData: filteredData
+        }
+    })
+  }
 
   const { stats, histograms, scatterData, simulation, diagnostics, equityCurve, durationStats, heatmap, monteCarlo } = analysisResults
 
@@ -590,6 +663,172 @@ export default function MaeMfeAnalysis() {
                 </SimpleGrid>
              </Card>
           )}
+
+          {/* Optimization Matrix (AI) */}
+          <Card 
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaChartLine} color="purple.400" />
+                      <Text>Matriz de Optimización 2D (AI Search)</Text>
+                  </Flex>
+              }
+              right={
+                  <Flex gap={2} align="center">
+                    <Button 
+                        size="xs" 
+                        colorScheme={isOptimizing ? "gray" : "purple"} 
+                        isLoading={isOptimizing}
+                        loadingText="Calculando..."
+                        onClick={runOptimization}
+                        leftIcon={<Icon as={FaFlask} />}
+                    >
+                        Ejecutar Grid Search
+                    </Button>
+                    <TooltipIcon text="Ejecuta una búsqueda exhaustiva (Grid Search) simulando miles de combinaciones de SL y TP para encontrar la 'Zona Caliente' de máxima rentabilidad." />
+                  </Flex>
+              }
+          >
+              {optimizationMatrix ? (
+                  <Box>
+                      <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} mb={4}>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="purple.500">
+                            <Text color="gray.400" fontSize="xs">Mejor Configuración (Max Profit)</Text>
+                            <Text color="white" fontWeight="bold">SL: {optimizationMatrix.bestSL} | TP: {optimizationMatrix.bestTP}</Text>
+                        </Box>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="green.500">
+                            <Text color="gray.400" fontSize="xs">Profit Potencial</Text>
+                            <Text color="green.400" fontWeight="bold">{formatCurrency(optimizationMatrix.maxProfit)}</Text>
+                        </Box>
+                        <Box bg="gray.900" p={3} borderRadius="md">
+                            <Text color="gray.500" fontSize="xs" fontStyle="italic">
+                                Basado en simulación histórica. No garantiza resultados futuros.
+                            </Text>
+                        </Box>
+                      </SimpleGrid>
+                      <Box height="500px">
+                          <EChartsOptimizationMatrix data={optimizationMatrix} height="500px" />
+                      </Box>
+                  </Box>
+              ) : (
+                  <Flex direction="column" align="center" justify="center" p={10} bg="gray.900" borderRadius="md" borderStyle="dashed" borderWidth="1px" borderColor="gray.700">
+                      <Icon as={FaFlask} boxSize={12} color="purple.500" opacity={0.5} mb={4} />
+                      <Heading size="sm" color="gray.300" mb={2}>Optimización Inteligente</Heading>
+                      <Text color="gray.500" textAlign="center" maxWidth="400px" mb={6}>
+                          Descubre la configuración óptima de Stop Loss y Take Profit mediante un algoritmo de búsqueda masiva.
+                      </Text>
+                      <Button colorScheme="purple" onClick={runOptimization} leftIcon={<Icon as={FaFlask} />}>
+                          Iniciar Análisis (Grid Search)
+                      </Button>
+                  </Flex>
+              )}
+          </Card>
+
+          {/* Clustering Analysis */}
+          <Card
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaChartLine} color="blue.400" />
+                      <Text>Clustering de Comportamiento (K-Means)</Text>
+                  </Flex>
+              }
+              right={
+                  <Flex gap={2} align="center">
+                    <Button
+                        size="xs"
+                        colorScheme={isClustering ? "gray" : "blue"}
+                        isLoading={isClustering}
+                        loadingText="Agrupando..."
+                        onClick={runClustering}
+                        leftIcon={<Icon as={FaFlask} />}
+                    >
+                        Ejecutar Clustering
+                    </Button>
+                    <TooltipIcon text="Utiliza el algoritmo K-Means para agrupar automáticamente tus trades en 4 categorías según su perfil de MAE y MFE." />
+                  </Flex>
+              }
+          >
+              {clusterData ? (
+                  <Box>
+                      <Text color="gray.400" fontSize="sm" mb={4}>
+                          Se han identificado 4 grupos de trades con comportamientos similares. Observa los centroides (puntos grandes) para entender el perfil promedio de cada grupo.
+                      </Text>
+                      <Box height="400px">
+                          <EChartsClusterScatter data={clusterData} height="400px" />
+                      </Box>
+                  </Box>
+              ) : (
+                  <Flex direction="column" align="center" justify="center" p={10} bg="gray.900" borderRadius="md" borderStyle="dashed" borderWidth="1px" borderColor="gray.700">
+                      <Icon as={FaChartLine} boxSize={12} color="blue.500" opacity={0.5} mb={4} />
+                      <Heading size="sm" color="gray.300" mb={2}>Análisis de Clustering</Heading>
+                      <Text color="gray.500" textAlign="center" maxWidth="400px" mb={6}>
+                          Agrupa tus trades automáticamente para detectar patrones de comportamiento ocultos (ej. "Ganadores Suertudos" vs "Perdedores Rápidos").
+                      </Text>
+                      <Button colorScheme="blue" onClick={runClustering} leftIcon={<Icon as={FaFlask} />}>
+                          Ejecutar Clustering
+                      </Button>
+                  </Flex>
+              )}
+          </Card>
+
+          {/* Duration Analysis */}
+          <Card
+              title={
+                  <Flex align="center" gap={2}>
+                      <Icon as={FaClock} color="orange.400" />
+                      <Text>Predicción de Duración (Time Impact)</Text>
+                  </Flex>
+              }
+              right={
+                  <Flex gap={2} align="center">
+                    <Button
+                        size="xs"
+                        colorScheme={isDurationAnalyzing ? "gray" : "orange"}
+                        isLoading={isDurationAnalyzing}
+                        loadingText="Analizando..."
+                        onClick={runDurationAnalysis}
+                        leftIcon={<Icon as={FaFlask} />}
+                    >
+                        Ejecutar Análisis
+                    </Button>
+                    <TooltipIcon text="Analiza la correlación entre la duración del trade y su resultado (Profit/MAE). ¿Mantener trades abiertos aumenta el riesgo?" />
+                  </Flex>
+              }
+          >
+              {durationData ? (
+                  <Box>
+                      <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} mb={4}>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="orange.500">
+                            <Text color="gray.400" fontSize="xs">Correlación Duración vs MAE</Text>
+                            <Text color={Math.abs(durationData.correlations.durationVsMae) > 0.5 ? "orange.400" : "white"} fontWeight="bold">
+                                {durationData.correlations.durationVsMae?.toFixed(2) || 0} 
+                                {Math.abs(durationData.correlations.durationVsMae) > 0.5 ? " (Alta)" : " (Baja)"}
+                            </Text>
+                        </Box>
+                        <Box bg="gray.900" p={3} borderRadius="md" borderLeft="4px solid" borderColor="blue.500">
+                            <Text color="gray.400" fontSize="xs">Correlación Duración vs Profit</Text>
+                            <Text color={Math.abs(durationData.correlations.durationVsProfit) > 0.5 ? "blue.400" : "white"} fontWeight="bold">
+                                {durationData.correlations.durationVsProfit?.toFixed(2) || 0}
+                                {Math.abs(durationData.correlations.durationVsProfit) > 0.5 ? " (Alta)" : " (Baja)"}
+                            </Text>
+                        </Box>
+                      </SimpleGrid>
+                      <Box height="400px">
+                          <EChartsDurationAnalysis data={durationData} height="400px" />
+                      </Box>
+                  </Box>
+              ) : (
+                  <Flex direction="column" align="center" justify="center" p={10} bg="gray.900" borderRadius="md" borderStyle="dashed" borderWidth="1px" borderColor="gray.700">
+                      <Icon as={FaClock} boxSize={12} color="orange.500" opacity={0.5} mb={4} />
+                      <Heading size="sm" color="gray.300" mb={2}>Impacto del Tiempo</Heading>
+                      <Text color="gray.500" textAlign="center" maxWidth="400px" mb={6}>
+                          Descubre si la "paciencia paga" o si los trades largos tienden a ser perdedores. Analiza WinRate y MAE por rangos de tiempo.
+                      </Text>
+                      <Button colorScheme="orange" onClick={runDurationAnalysis} leftIcon={<Icon as={FaFlask} />}>
+                          Analizar Impacto de Duración
+                      </Button>
+                  </Flex>
+              )}
+          </Card>
 
           {/* Time Frequency Chart */}
           {filteredData.length > 0 && (

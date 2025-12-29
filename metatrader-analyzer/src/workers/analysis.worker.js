@@ -696,13 +696,274 @@ const calculateCorrelationMatrix = ({ trades, selectedStrategies }) => {
 }
 
 
+// --- Optimization Matrix (2D Grid Search) ---
+const calculateOptimizationMatrix = ({ filteredData, rangeSL, rangeTP, steps = 20 }) => {
+    if (!filteredData || filteredData.length === 0 || !rangeSL || !rangeTP) {
+        return { matrix: [], maxProfit: 0, bestSL: 0, bestTP: 0 }
+    }
+
+    const stepSL = (rangeSL.max - rangeSL.min) / steps
+    const stepTP = (rangeTP.max - rangeTP.min) / steps
+
+    let bestSL = 0
+    let bestTP = 0
+    let maxProfit = -Infinity
+
+    // Create a 2D matrix: X=TP, Y=SL, Value=Profit
+    // Format for ECharts Heatmap: [x_index, y_index, value] or [TP, SL, Profit]
+    const matrix = []
+    
+    // We want discrete values for axes
+    const slValues = []
+    const tpValues = []
+
+    for (let i = 0; i <= steps; i++) {
+        slValues.push(parseFloat((rangeSL.min + i * stepSL).toFixed(1)))
+        tpValues.push(parseFloat((rangeTP.min + i * stepTP).toFixed(1)))
+    }
+
+    for (let i = 0; i < slValues.length; i++) { // Y-axis (SL)
+        const currentSL = slValues[i]
+        
+        for (let j = 0; j < tpValues.length; j++) { // X-axis (TP)
+            const currentTP = tpValues[j]
+            
+            let currentProfit = 0
+            
+            // Fast simulation loop
+            for (let k = 0; k < filteredData.length; k++) {
+                const d = filteredData[k]
+                // Inline simulation logic for speed (avoid function call overhead)
+                let tradeProfit = d.profit
+                if (d.mae >= currentSL && currentSL > 0) {
+                    tradeProfit = -currentSL
+                } else if (d.mfe >= currentTP && currentTP > 0) {
+                    tradeProfit = currentTP
+                }
+                currentProfit += tradeProfit
+            }
+
+            // Store result: [X_Index(TP), Y_Index(SL), Value(Profit)]
+            // We store indices to map back to axis arrays later, or raw values if using continuous axis
+            // For ECharts Heatmap Cartesian: [X_Value, Y_Value, Z_Value]
+            matrix.push([j, i, parseFloat(currentProfit.toFixed(2))])
+
+            if (currentProfit > maxProfit) {
+                maxProfit = currentProfit
+                bestSL = currentSL
+                bestTP = currentTP
+            }
+        }
+    }
+
+    return { 
+        matrix, 
+        maxProfit, 
+        bestSL, 
+        bestTP,
+        xAxis: tpValues,
+        yAxis: slValues
+    }
+}
+
+// --- K-Means Clustering ---
+const calculateKMeans = ({ filteredData, k = 4 }) => {
+    if (!filteredData || filteredData.length === 0) return { clusters: [], centroids: [] }
+
+    // Features: [MAE, MFE]
+    // Normalize data to 0-1 range to ensure equal weight
+    const maxMae = Math.max(...filteredData.map(d => d.mae)) || 1
+    const maxMfe = Math.max(...filteredData.map(d => d.mfe)) || 1
+
+    const points = filteredData.map(d => ({
+        ...d,
+        x: d.mae / maxMae,
+        y: d.mfe / maxMfe,
+        originalMae: d.mae,
+        originalMfe: d.mfe
+    }))
+
+    // Initialize centroids randomly
+    let centroids = []
+    for (let i = 0; i < k; i++) {
+        centroids.push({
+            x: Math.random(),
+            y: Math.random()
+        })
+    }
+
+    let iterations = 0
+    let moved = true
+    while (moved && iterations < 50) {
+        moved = false
+        iterations++
+
+        // Assign points to clusters
+        const clusters = Array(k).fill().map(() => [])
+        
+        points.forEach(p => {
+            let minDist = Infinity
+            let clusterIndex = 0
+            
+            centroids.forEach((c, i) => {
+                const dist = Math.sqrt(Math.pow(p.x - c.x, 2) + Math.pow(p.y - c.y, 2))
+                if (dist < minDist) {
+                    minDist = dist
+                    clusterIndex = i
+                }
+            })
+            
+            clusters[clusterIndex].push(p)
+            p.cluster = clusterIndex
+        })
+
+        // Recalculate centroids
+        centroids = centroids.map((c, i) => {
+            const cluster = clusters[i]
+            if (cluster.length === 0) return c // Keep old centroid if empty
+
+            const avgX = cluster.reduce((sum, p) => sum + p.x, 0) / cluster.length
+            const avgY = cluster.reduce((sum, p) => sum + p.y, 0) / cluster.length
+
+            if (Math.abs(c.x - avgX) > 0.001 || Math.abs(c.y - avgY) > 0.001) {
+                moved = true
+            }
+
+            return { x: avgX, y: avgY }
+        })
+    }
+
+    // Denormalize centroids for display
+    const finalCentroids = centroids.map((c, i) => ({
+        id: i,
+        mae: c.x * maxMae,
+        mfe: c.y * maxMfe,
+        count: points.filter(p => p.cluster === i).length
+    }))
+
+    // Return points with cluster assignment
+    return {
+        points: points.map(p => ({
+            mae: p.originalMae,
+            mfe: p.originalMfe,
+            profit: p.profit,
+            ticket: p.ticket,
+            cluster: p.cluster
+        })),
+        centroids: finalCentroids
+    }
+}
+
+// --- Duration Analysis ---
+const calculateDurationAnalysis = ({ filteredData }) => {
+    if (!filteredData || filteredData.length === 0) return { scatter: [], buckets: [], correlations: {} }
+
+    // Prepare Scatter Data
+    const scatter = filteredData.map(d => ({
+        duration: d.duration || 0, // minutes
+        mae: d.mae,
+        profit: d.profit,
+        ticket: d.ticket
+    })).filter(d => d.duration > 0)
+
+    // Calculate Correlations (Pearson)
+    const calculateCorrelation = (x, y) => {
+        const n = x.length
+        if (n === 0) return 0
+        const sumX = x.reduce((a, b) => a + b, 0)
+        const sumY = y.reduce((a, b) => a + b, 0)
+        const sumXY = x.reduce((sum, xi, i) => sum + xi * y[i], 0)
+        const sumX2 = x.reduce((sum, xi) => sum + xi * xi, 0)
+        const sumY2 = y.reduce((sum, yi) => sum + yi * yi, 0)
+
+        const numerator = n * sumXY - sumX * sumY
+        const denominator = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY))
+        return denominator === 0 ? 0 : numerator / denominator
+    }
+
+    const durations = scatter.map(d => d.duration)
+    const maes = scatter.map(d => d.mae)
+    const profits = scatter.map(d => d.profit)
+
+    const durationVsMae = calculateCorrelation(durations, maes)
+    const durationVsProfit = calculateCorrelation(durations, profits)
+
+    // Duration Buckets Analysis
+    // Buckets: < 5min, 5-30min, 30min-1h, 1h-4h, 4h-24h, > 24h
+    const buckets = [
+        { label: '< 5m', min: 0, max: 5 },
+        { label: '5m-30m', min: 5, max: 30 },
+        { label: '30m-1h', min: 30, max: 60 },
+        { label: '1h-4h', min: 60, max: 240 },
+        { label: '4h-24h', min: 240, max: 1440 },
+        { label: '> 24h', min: 1440, max: Infinity }
+    ]
+
+    const bucketResults = buckets.map(b => {
+        const trades = scatter.filter(d => d.duration >= b.min && d.duration < b.max)
+        const count = trades.length
+        if (count === 0) return { ...b, count: 0, avgMae: 0, avgProfit: 0, winRate: 0 }
+
+        const avgMae = trades.reduce((sum, t) => sum + t.mae, 0) / count
+        const avgProfit = trades.reduce((sum, t) => sum + t.profit, 0) / count
+        const wins = trades.filter(t => t.profit > 0).length
+        const winRate = (wins / count) * 100
+
+        return {
+            ...b,
+            count,
+            avgMae,
+            avgProfit,
+            winRate
+        }
+    })
+
+    return {
+        scatter,
+        buckets: bucketResults,
+        correlations: {
+            durationVsMae,
+            durationVsProfit
+        }
+    }
+}
+
 self.onmessage = (e) => {
   const data = e.data
-  
   // Handle old format (backward compatibility) or new format with type
   const type = data.type || 'MAE_MFE_ANALYSIS'
   const payload = data.payload || data
   const id = data.id // To match response with request if needed
+
+  if (type === 'RUN_OPTIMIZATION_MATRIX') {
+      try {
+          const result = calculateOptimizationMatrix(payload)
+          self.postMessage({ type: 'OPTIMIZATION_MATRIX_RESULT', result, success: true })
+      } catch (err) {
+          self.postMessage({ type: 'OPTIMIZATION_MATRIX_RESULT', error: err.message, success: false })
+      }
+      return
+  }
+  
+  if (type === 'RUN_KMEANS_CLUSTERING') {
+      try {
+          const result = calculateKMeans(payload)
+          self.postMessage({ type: 'KMEANS_RESULT', result, success: true })
+      } catch (err) {
+          self.postMessage({ type: 'KMEANS_RESULT', error: err.message, success: false })
+      }
+      return
+  }
+
+  if (type === 'RUN_DURATION_ANALYSIS') {
+      try {
+          const result = calculateDurationAnalysis(payload)
+          self.postMessage({ type: 'DURATION_ANALYSIS_RESULT', result, success: true })
+      } catch (err) {
+          self.postMessage({ type: 'DURATION_ANALYSIS_RESULT', error: err.message, success: false })
+      }
+      return
+  }
 
   let result;
   
@@ -725,8 +986,8 @@ self.onmessage = (e) => {
             break;
         default:
             // Fallback for old calls that might just pass the object
-            if (data.filteredData) {
-                result = calculateMaeMfe(data)
+            if (payload.filteredData) {
+                result = calculateMaeMfe(payload)
             }
             break;
       }
