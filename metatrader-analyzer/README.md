@@ -1,155 +1,118 @@
 # Metatrader Analyzer
 
-Dashboard interactivo para analizar resultados de trading (MetaTrader) a partir de archivos CSV. Permite cargar un reporte, validar columnas, agrupar por estrategia (extraída del comentario de la orden), aplicar filtros y visualizar KPIs y métricas clave con gráficos.
+## 1. Descripción del Proyecto
 
-## Descripción e intención
+**Metatrader Analyzer** es una herramienta web avanzada diseñada para el análisis exhaustivo de datos de trading provenientes de plataformas como Metatrader 4 (MT4) y Metatrader 5 (MT5). Su objetivo principal es proporcionar a los traders una visión profunda y estadística de su rendimiento, permitiendo identificar patrones, optimizar estrategias y gestionar el riesgo de manera efectiva.
 
-- Unificar el análisis de backtests y/o resultados reales exportados desde MetaTrader o herramientas afines (como QuantAnalyzer) en un único panel.
-- Identificar estrategias robustas y descartar las débiles mediante KPIs (Win Rate, Profit Factor, Expectancy, Drawdown, etc.).
-- Visualizar la evolución de la curva de equity, drawdowns, estacionalidad mensual, distribución de retornos, correlaciones entre estrategias y métricas rodantes.
-- Facilitar la comparación y selección de estrategias y símbolos bajo distintos filtros y ventanas temporales.
+### Funcionalidad Principal
+La aplicación procesa archivos CSV exportados (soportando formatos nativos y de herramientas como StrategyQuant) para generar:
+*   **Dashboards Interactivos**: Visualización de métricas clave (Profit Factor, Win Rate, Drawdown, etc.).
+*   **Análisis de Curvas de Equidad**: Gráficos detallados del crecimiento de la cuenta.
+*   **Gestión de Riesgo**: Simulaciones de Monte Carlo, análisis de Ruina (Risk of Ruin) y métricas de estabilidad.
+*   **Análisis Temporal**: Mapas de calor (Heatmaps), distribución por horas/días y análisis de duración de operaciones.
+*   **Optimización de Portafolio**: Herramientas para analizar correlaciones y optimizar la asignación de estrategias.
+*   **Análisis MAE/MFE**: Evaluación de la eficiencia de las entradas y salidas (Maximum Adverse Excursion / Maximum Favorable Excursion).
 
-## Características clave
+### Tecnologías Utilizadas
+El proyecto está construido con un stack moderno y eficiente:
+*   **Frontend**: [React 19](https://react.dev/)
+*   **Build Tool**: [Vite](https://vitejs.dev/)
+*   **Lenguaje**: JavaScript (ES6+)
+*   **Visualización de Datos**: [Apache ECharts](https://echarts.apache.org/) (vía `echarts-for-react`)
+*   **Gestión de Estado**: [Zustand](https://github.com/pmndrs/zustand)
+*   **Procesamiento de Datos**: [PapaParse](https://www.papaparse.com/) (CSV parsing), [date-fns](https://date-fns.org/)
+*   **UI Components**: Chakra UI, Framer Motion
+*   **Rendimiento**: Web Workers para cálculos intensivos en segundo plano.
 
-- Carga de CSV con validación de columnas requeridas.
-- Detección de estrategia a partir de `Order comment` (patrón tipo `Strategy_...`).
-- Filtros por rango de fechas, símbolo y comentario.
-- Resumen global de KPIs y tarjetas por estrategia con indicadores de severidad.
-- Selección de estrategias para enfocar los gráficos y métricas.
-- Tabla de trades mostrando las columnas originales del CSV (hasta 1000 filas por rendimiento).
-- Persistencia de ciertos ajustes UI vía `localStorage` (por ejemplo, ordenamiento/agrupación en las tarjetas KPI).
+### Requisitos del Sistema
+*   **Node.js**: Versión 18.0.0 o superior recomendada.
+*   **Navegador Web**: Chrome, Firefox, Edge o Safari (versiones recientes).
+*   **Sistema Operativo**: Windows, macOS o Linux.
 
-## Formato de datos (CSV)
+---
 
-Este proyecto espera un CSV con las siguientes columnas mínimas:
+## 2. Instrucciones de Instalación
 
-- `Type`
-- `Ticket`
-- `Symbol`
-- `Lots`
-- `Buy/sell`
-- `Open Price`
-- `Close price`
-- `Open time`
-- `Close time`
-- `Open date`
-- `Close date`
-- `Profit`
-- `Swap`
-- `Commission`
-- `Net profit`
-- `T/P`
-- `S/L`
-- `Pips`
-- `Result`
-- `Trade duration (hours)`
-- `Magic number`
-- `Order comment`
-- `Account`
+Sigue estos pasos para configurar el entorno de desarrollo local:
 
-Notas:
-- Fechas/horas se parsean con `date-fns` y el formato habitual del export (p.ej. `yyyy/MM/dd HH:mm:ss`).
-- La estrategia se infiere desde `Order comment` usando un patrón tipo `Strategy_1_2_3` (si no coincide, se usa `Unknown`).
+### 1. Clonar el Repositorio
+Si tienes acceso al repositorio git:
+```bash
+git clone <url-del-repositorio>
+cd metatrader-analyzer
+```
 
-## Visualizaciones incluidas
+### 2. Instalar Dependencias
+Asegúrate de estar en el directorio raíz del proyecto (`metatrader-analyzer`) y ejecuta:
+```bash
+npm install
+```
 
-- Equity acumulada por estrategia.
-- Underwater (Drawdown %) por estrategia.
-- Rendimiento mensual agregado.
-- Histograma de retornos por trade.
-- Dispersión duración vs retorno.
-- Rendimiento por día de semana y hora.
-- Dispersión de retornos por estrategia (rango min–max y mediana).
-- Matriz de correlación de rendimientos diarios entre estrategias.
-- Métricas rodantes (Win Rate y Expectancy) en ventana móvil.
+### 3. Ejecutar en Desarrollo
+Para iniciar el servidor local de desarrollo:
+```bash
+npm run dev
+```
+La aplicación estará disponible generalmente en `http://localhost:5173`.
 
-## KPIs y cálculos
+### 4. Construir para Producción
+Para generar los archivos optimizados para despliegue:
+```bash
+npm run build
+```
 
-- `Win Rate`, `Profit Factor`, `Expectancy`, `Payoff Ratio`.
-- Sumatorios y promedios por estrategia de `Net profit`, `Pips`, `Commission`, `Swap`.
-- Duraciones: mínimo, máximo, promedio y mediana.
-- Umbrales de alertas configurables (ver `src/shared/config/alerts.js`):
-  - `profitFactor`: warning/critical
-  - `winRatePct`: warning/critical
-  - `drawdownMultipleOfMedianProfitAbs`: warning/critical
-  - Se puede sobreescribir vía `localStorage` o `window.CONFIG.alertThresholds`.
+---
 
-## Requisitos
+## 3. Guía de Uso
 
-- Node.js 18+ (recomendado)
-- npm 9+
+### Carga de Datos
+1.  Al abrir la aplicación, se presentará una interfaz para cargar datos.
+2.  Arrastra y suelta tu archivo `.csv` o `.htm` (reporte de Metatrader) en el área designada.
+3.  La aplicación procesará automáticamente las operaciones y generará los reportes.
 
-## Instalación y ejecución
+### Navegación Principal
+*   **Dashboard**: Resumen ejecutivo con KPIs principales (Beneficio Neto, DD Máximo, Factor de Recuperación).
+*   **Overview**: Vista detallada del rendimiento acumulado.
+*   **Charts**: Colección de gráficos especializados (Curva de Equidad, Drawdown, Histogramas de Retorno).
+*   **Risk**: Herramientas de simulación de riesgo y análisis de probabilidad de ruina.
+*   **Trades**: Tabla detallada de todas las operaciones con filtros avanzados.
+*   **MAE/MFE**: Gráficos de dispersión para analizar la calidad de las entradas.
+*   **Expectancy**: Análisis de la esperanza matemática de las estrategias.
 
-1. Instalar dependencias:
-   - `npm install`
-2. Ejecutar en desarrollo:
-   - `npm run dev`
-   - Abrir `http://localhost:5173/`
-3. Build de producción:
-   - `npm run build`
-4. Previsualización del build:
-   - `npm run preview`
+### Opciones de Configuración
+*   **Filtros**: Puedes filtrar por fecha, símbolo, tipo de operación (Buy/Sell) y "Magic Number" para aislar estrategias específicas.
+*   **Configuración de Riesgo**: En la sección de riesgo, puedes ajustar parámetros como el capital inicial y el riesgo por operación para las simulaciones.
 
-## Uso
+---
 
-- Desde el header del dashboard:
-  - Subir un archivo `.csv` con el formato esperado.
-  - O cargar el CSV de ejemplo con el botón `Cargar CSV` (usa `public/QuantAnalyzer1.csv`).
-- Aplicar filtros (fecha, símbolo, comentario) para acotar el set de trades.
-- Seleccionar estrategias desde las tarjetas KPI o el reporte para enfocar gráficos y métricas.
-- Explorar las secciones del sidebar para navegar entre visualizaciones.
+## 4. Información para Contribuciones
 
-## Arquitectura y estructura
+Si deseas contribuir al desarrollo de Metatrader Analyzer:
 
-- `React` + `Vite` (dev server y build rápido).
-- Estado global con `Zustand` (`src/store/useStore.js`).
-- Parseo de CSV con `PapaParse` (`src/services/csv.js`) y normalización de tipos/fechas.
-- Gráficos con `Recharts` (`src/components/charts/*`).
-- Utilidades y configuración en `src/shared/*`.
-- Componentes UI reutilizables en `src/components/ui/*`.
+### Reporte de Issues
+Si encuentras un error o tienes una sugerencia:
+1.  Verifica si el problema ya ha sido reportado.
+2.  Abre un nuevo "Issue" describiendo el error, los pasos para reproducirlo y el comportamiento esperado.
 
-Estructura de carpetas principal:
+### Estándares de Código
+*   **Linting**: El proyecto utiliza ESLint. Ejecuta `npm run lint` antes de enviar cambios.
+*   **Estilo**: Sigue las convenciones de React Hooks y componentes funcionales.
+*   **Commits**: Usa mensajes de commit descriptivos (ej: `feat: add kelly criterion chart`, `fix: csv parsing error`).
 
-- `src/App.jsx`: Orquestador del dashboard, carga de CSV y layout.
-- `src/services/csv.js`: Validación de encabezados, parseo y normalización.
-- `src/store/useStore.js`: Estado global (trades, headers, filtros, selección, errores).
-- `src/features/strategy/*`: Selectores y cálculos de KPIs por estrategia.
-- `src/components/charts/*`: Gráficos (equity, drawdown, mensual, histogramas, correlación, etc.).
-- `src/components/StrategyKpiCards.jsx`: Tarjetas KPI con agrupación por severidad y opciones de UI.
-- `src/components/StrategyReport.jsx`: Tabla/resumen por estrategia y selección masiva.
-- `src/components/TradesTable.jsx`: Render de columnas originales del CSV (muestra hasta 1000 filas).
-- `public/QuantAnalyzer1.csv`: Ejemplo de dataset.
+### Proceso de Pull Requests
+1.  Haz un Fork del repositorio.
+2.  Crea una rama para tu feature (`git checkout -b feature/nueva-funcionalidad`).
+3.  Realiza tus cambios y haz commit.
+4.  Haz push a tu rama (`git push origin feature/nueva-funcionalidad`).
+5.  Abre un Pull Request hacia la rama `main`.
 
-## Dependencias
+---
 
-- `react`, `react-dom`
-- `zustand`
-- `papaparse`
-- `recharts`
-- `date-fns`
-- `react-icons`
-- `vite`
+## 5. Licencia y Créditos
 
-## Limitaciones y supuestos
+### Licencia
+Este proyecto está configurado como **Privado** (`"private": true` en package.json). Todos los derechos están reservados al autor/propietario del repositorio. No se permite su distribución o uso comercial sin autorización explícita.
 
-- El CSV debe incluir todas las columnas requeridas (si faltan, se mostrará un error).
-- La métrica `Net profit` se asume como la base para equity/drawdown y agregados.
-- La tabla limita el render a 1000 filas por rendimiento (se puede ampliar con virtualización si se requiere).
-- Los formatos de fecha/hora deben coincidir con el export del origen.
-
-## Roadmap sugerido
-
-- Arrastrar y soltar (drag & drop) para importar CSV.
-- Exportar reportes (PDF/CSV) de KPIs y gráficos.
-- UI para ajustar umbrales de alertas y preferencias avanzadas.
-- Virtualización completa en tabla de trades para datasets muy grandes.
-- Soporte para múltiples archivos y comparación lado a lado.
-
-## Contribuir
-
-- Issues, mejoras y PRs son bienvenidos. Mantener el estilo y estructura del proyecto.
-
-## Licencia
-
-- No especificada. Ajustar según necesidades del equipo/proyecto.
+### Autores y Colaboradores
+*   **Desarrollador Principal**: [Tu Nombre / Organización]
+*   **Créditos de Librerías**: Agradecimientos a los creadores de React, Vite, ECharts y todas las librerías open-source utilizadas en este proyecto.
