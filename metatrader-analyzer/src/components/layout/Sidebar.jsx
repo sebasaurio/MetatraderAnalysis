@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp } from 'react-icons/fi'
-import { FiShield } from 'react-icons/fi'
+import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp, FiCloud, FiShield } from 'react-icons/fi'
+import CloudFileManager from '../cloud/CloudFileManager'
+import { useAuthStore } from '../../store/useAuthStore'
 
 export default function Sidebar({ tradesCount = 0 }) {
   const location = useLocation()
   const isCharts = location.pathname.startsWith('/charts')
   const [openCharts, setOpenCharts] = useState(isCharts)
+  const [isCloudOpen, setIsCloudOpen] = useState(false)
+  const { user } = useAuthStore()
 
   useEffect(() => {
     setOpenCharts(isCharts)
@@ -75,8 +78,13 @@ export default function Sidebar({ tradesCount = 0 }) {
         </NavLink>
       </nav>
       <div className="sidebar-footer">
+        <button className="nav-item" onClick={() => setIsCloudOpen(true)} style={{ width: '100%', justifyContent: 'flex-start', marginBottom: '8px' }}>
+          <span className="nav-icon"><FiCloud /></span>
+          <span className="nav-label">{user ? 'Mi Nube' : 'Iniciar Sesión'}</span>
+        </button>
         <span className="muted">v1.0</span>
       </div>
+      <CloudFileManager isOpen={isCloudOpen} onClose={() => setIsCloudOpen(false)} />
     </aside>
   )
 }

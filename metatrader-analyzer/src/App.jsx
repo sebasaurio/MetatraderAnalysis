@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './routes/Layout'
 import Dashboard from './pages/Dashboard'
@@ -11,10 +11,18 @@ import DataCleaner from './pages/DataCleaner'
 import ExpectancyAnalysis from './pages/ExpectancyAnalysis'
 import MaeMfeAnalysis from './pages/MaeMfeAnalysis'
 import { Toaster } from './components/ui/toaster'
+import { useAuthStore } from './store/useAuthStore'
 import './index.css'
 import './App.css'
 
 function App() {
+  const initAuth = useAuthStore(state => state.initAuth)
+
+  useEffect(() => {
+    const unsub = initAuth()
+    return () => unsub()
+  }, [initAuth])
+
   return (
     <>
       <Toaster />
