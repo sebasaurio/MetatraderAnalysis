@@ -2,10 +2,9 @@ import React, { useMemo } from 'react'
 import ReactECharts from 'echarts-for-react'
 import * as echarts from 'echarts'
 import { formatCurrency } from '../../shared/config/format'
-import { format } from 'date-fns'
 
 export const EChartsDrawdownChart = ({ data, height = '300px' }) => {
-  // data is equityCurve array: { trade, balance, profit, time, drawdown }
+  // data is equityCurve array: { trade, balance, profit, time }
   if (!data || data.length === 0) return null
 
   const { equityData, peakData, ddData, maxDD, maxDDTrade } = useMemo(() => {
@@ -18,16 +17,16 @@ export const EChartsDrawdownChart = ({ data, height = '300px' }) => {
     const peakData = []
     const ddData = []
 
-    data.forEach((item, idx) => {
+    data.forEach((item) => {
       if (item.balance > peak) peak = item.balance
       const dd = peak - item.balance
       if (dd > maxDD) {
         maxDD = dd
         maxDDTrade = item.trade
       }
-      equityData.push([item.time || idx, item.balance])
-      peakData.push([item.time || idx, peak])
-      ddData.push([item.time || idx, -dd])
+      equityData.push([item.trade, item.balance])
+      peakData.push([item.trade, peak])
+      ddData.push([item.trade, -dd])
     })
 
     return { equityData, peakData, ddData, maxDD, maxDDTrade }
@@ -48,13 +47,13 @@ export const EChartsDrawdownChart = ({ data, height = '300px' }) => {
         const peak = params.find(p => p.seriesName === 'Peak')
         const dd = params.find(p => p.seriesName === 'Drawdown')
 
-        const date = equity?.axisValue ? format(new Date(equity.axisValue), 'dd MMM yyyy') : ''
+        const trade = equity?.axisValue ?? ''
         const eqVal = equity?.value?.[1] ?? 0
         const pkVal = peak?.value?.[1] ?? 0
         const ddVal = Math.abs(dd?.value?.[1] ?? 0)
         const ddPct = pkVal > 0 ? ((ddVal / pkVal) * 100).toFixed(1) : '0.0'
 
-        return `<div style="font-size:11px;color:#94a3b8;margin-bottom:8px">${date}</div>
+        return `<div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Trade #${trade}</div>
             <div style="display:grid;grid-template-columns:auto auto;gap:4px 24px;font-size:12px">
                 <span style="color:#64748b">Equity</span><span style="font-weight:700;color:#e2e8f0">${formatCurrency(eqVal)}</span>
                 <span style="color:#64748b">Peak</span><span style="font-weight:600;color:#4ade80">${formatCurrency(pkVal)}</span>
@@ -73,12 +72,13 @@ export const EChartsDrawdownChart = ({ data, height = '300px' }) => {
     },
     grid: { top: 20, right: 30, bottom: 55, left: 70 },
     xAxis: {
-      type: 'time',
+      type: 'category',
+      data: data.map(d => d.trade),
       axisLabel: {
-        formatter: (value) => format(new Date(value), 'MMM yy'),
         color: '#64748b',
         fontSize: 10,
-        fontFamily: 'Inter, system-ui'
+        fontFamily: 'Inter, system-ui',
+        interval: Math.floor(data.length / 8)
       },
       axisLine: { lineStyle: { color: '#1e293b' } },
       splitLine: { show: false }
