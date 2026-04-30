@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import Select from 'react-select'
 import { useStore } from '../store/useStore'
 import { usePrefsStore } from '../store/usePrefsStore'
-import { Flex, Box, Input, Button, NativeSelect, Text, VStack, HStack, Icon } from '@chakra-ui/react'
-import { FiSave, FiChevronDown, FiChevronUp } from 'react-icons/fi'
+import { Flex, Box, Input, Button, NativeSelect, Text, VStack, HStack, Icon, Checkbox } from '@chakra-ui/react'
+import { FiSave, FiChevronDown, FiChevronUp, FiFilter } from 'react-icons/fi'
 import FancyNumberInput from './ui/FancyNumberInput'
 import { AnimatePresence, motion } from 'framer-motion'
 
@@ -12,6 +12,30 @@ export default function FilterBar() {
   const { filterPresets, addFilterPreset, removeFilterPreset } = usePrefsStore()
   const [presetName, setPresetName] = useState('')
   const [showAdvanced, setShowAdvanced] = useState(false)
+  const [strategyDropdownOpen, setStrategyDropdownOpen] = useState(false)
+  const strategyDropdownRef = useRef(null)
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (strategyDropdownRef.current && !strategyDropdownRef.current.contains(e.target)) {
+        setStrategyDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  function toggleStrategy(strategy) {
+    if (selectedStrategies.includes(strategy)) {
+      setSelectedStrategies(selectedStrategies.filter(s => s !== strategy))
+    } else {
+      setSelectedStrategies([...selectedStrategies, strategy])
+    }
+  }
+
+  function clearStrategies() {
+    setSelectedStrategies([])
+  }
 
   const stripBrackets = (s) => String(s ?? '').replace(/\[[^\]]*\]/g, '').trim()
 
@@ -189,24 +213,83 @@ export default function FilterBar() {
               />
             </Box>
           </VStack>
-          <VStack className="filter-item" align="start" spacing={1} w="220px">
+          <VStack className="filter-item" align="start" spacing={1} w="220px" ref={strategyDropdownRef}>
             <Text className="filter-label">Estrategias</Text>
-            <Box w="100%">
-              <Select
-                isMulti
-                isClearable
-                className="react-select"
-                classNamePrefix="rs"
-                placeholder="Selecciona..."
-                options={strategyOptions}
-                value={strategyOptions.filter(o => selectedStrategies.includes(o.value))}
-                onChange={(vals) => setSelectedStrategies((vals || []).map(v => v.value))}
-                menuPortalTarget={document.body}
-                styles={selectStyles}
-                theme={selectTheme}
-                menuPlacement="auto"
-                menuShouldScrollIntoView
-              />
+            <Box w="100%" position="relative">
+              <Button
+                size="sm"
+                w="100%"
+                h="38px"
+                borderRadius="10px"
+                bg="var(--surface)"
+                border="1px solid var(--border)"
+                color="var(--text)"
+                fontSize="13px"
+                onClick={() => setStrategyDropdownOpen(!strategyDropdownOpen)}
+                _hover={{ borderColor: 'var(--accent)' }}
+                display="flex"
+                justifyContent="space-between"
+              >
+                <Text truncate>
+                  {selectedStrategies.length === 0
+                    ? 'Todas'
+                    : `${selectedStrategies.length} sel.`}
+                </Text>
+                <Icon as={FiChevronDown} ml={2} />
+              </Button>
+              {strategyDropdownOpen && (
+                <Box
+                  position="absolute"
+                  top="100%"
+                  left={0}
+                  mt={1}
+                  w="220px"
+                  bg="var(--panel)"
+                  border="1px solid var(--border)"
+                  borderRadius="10px"
+                  boxShadow="0 8px 24px rgba(0,0,0,0.35)"
+                  zIndex={9999}
+                  maxH="300px"
+                  overflowY="auto"
+                >
+                  {strategies.length > 1 && (
+                    <Flex justify="space-between" p={2} borderBottom="1px solid var(--border)">
+                      <Button size="xs" variant="ghost" colorScheme="blue" onClick={() => { setSelectedStrategies([...strategies]); setStrategyDropdownOpen(false) }}>
+                        Todas
+                      </Button>
+                      <Button size="xs" variant="ghost" colorScheme="red" onClick={clearStrategies}>
+                        Ninguna
+                      </Button>
+                    </Flex>
+                  )}
+                  <VStack spacing={0} align="stretch" p={1}>
+                    {strategies.map(strategy => (
+                      <Flex
+                        key={strategy}
+                        align="center"
+                        gap={2}
+                        p={2}
+                        borderRadius="6px"
+                        cursor="pointer"
+                        bg={selectedStrategies.includes(strategy) ? 'rgba(99,102,241,0.15)' : 'transparent'}
+                        _hover={{ bg: selectedStrategies.includes(strategy) ? 'rgba(99,102,241,0.25)' : 'rgba(255,255,255,0.05)' }}
+                        onClick={() => toggleStrategy(strategy)}
+                      >
+                        <Checkbox.Root
+                          checked={selectedStrategies.includes(strategy)}
+                          size="sm"
+                        >
+                          <Checkbox.HiddenInput />
+                          <Checkbox.Control borderColor="var(--border)">
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                        </Checkbox.Root>
+                        <Text fontSize="13px" color="var(--text)" truncate>{stripBrackets(strategy)}</Text>
+                      </Flex>
+                    ))}
+                  </VStack>
+                </Box>
+              )}
             </Box>
           </VStack>
         </HStack>

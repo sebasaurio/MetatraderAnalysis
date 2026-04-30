@@ -1296,6 +1296,212 @@
   background: rgba(99, 102, 241, 0.08);
 }
 
+/* TradesTable Compact UI */
+.trades-table-section .table-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.table-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.table-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 8px;
+  flex: 0 0 220px;
+}
+
+.table-search .search-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.table-search .search-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+  padding: 6px 0;
+  width: 100%;
+}
+
+.table-search .search-input::placeholder {
+  color: var(--muted);
+}
+
+.table-search .clear-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.table-search .clear-btn:hover {
+  color: var(--text);
+}
+
+.quick-filters {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.filter-pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.export-wrapper {
+  position: relative;
+  margin-left: auto;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.export-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  min-width: 120px;
+  z-index: 50;
+}
+
+.export-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.export-menu button:hover {
+  background: rgba(99, 102, 241, 0.15);
+}
+
+.table-header-row-sort th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.table-header-row-sort th:hover {
+  color: var(--text);
+}
+
+.table-header-row-sort th.sorted {
+  color: var(--accent);
+}
+
+.th-content {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.compact-cell {
+  padding: 8px 12px !important;
+}
+
+.symbol-text {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.side-badge {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.side-badge.buy {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+}
+
+.side-badge.sell {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+}
+
+.date-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pnl-text {
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.pnl-text.positive {
+  color: #4ade80;
+}
+
+.pnl-text.negative {
+  color: #ef4444;
+}
+
+.strategy-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (max-width: 1024px) {
   .month-summary-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
