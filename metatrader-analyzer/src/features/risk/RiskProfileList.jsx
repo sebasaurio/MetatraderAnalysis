@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react'
 import { SimpleGrid, Text, Center, Button, Box } from '@chakra-ui/react'
 import RiskProfileCard from './RiskProfileCard'
+import RiskProfileTable from './RiskProfileTable'
 import { useRiskStore } from '../../store/useRiskStore'
 import { FiPlus } from 'react-icons/fi'
 
-export default function RiskProfileList({ searchTerm, filterType, sortBy, onEdit, onSimulate }) {
+export default function RiskProfileList({ searchTerm, filterType, sortBy, viewMode, onEdit, onSimulate, highlightProfileId }) {
   const { personalProfiles, fundedProfiles, deletePersonalProfile, deleteFundedProfile, duplicateProfile } = useRiskStore()
 
   const filteredProfiles = useMemo(() => {
@@ -66,12 +67,25 @@ export default function RiskProfileList({ searchTerm, filterType, sortBy, onEdit
     )
   }
 
+  if (viewMode === 'table') {
+    return (
+      <RiskProfileTable
+        profiles={filteredProfiles}
+        onEdit={onEdit}
+        onDelete={handleDelete}
+        onDuplicate={handleDuplicate}
+        onSimulate={onSimulate}
+        highlightProfileId={highlightProfileId}
+      />
+    )
+  }
+
   return (
     <SimpleGrid columns={{ base: 1, md: 2, lg: 3, xl: 4 }} spacing={6}>
       {filteredProfiles.map(profile => (
-        <RiskProfileCard 
-          key={profile.id} 
-          profile={profile} 
+        <RiskProfileCard
+          key={profile.id}
+          profile={profile}
           type={profile.type}
           onEdit={onEdit}
           onDelete={handleDelete}

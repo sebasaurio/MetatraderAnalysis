@@ -1,24 +1,26 @@
 import React from 'react'
-import { Flex, Input, NativeSelect, HStack, Box } from '@chakra-ui/react'
-import { FiSearch } from 'react-icons/fi'
+import { Flex, Input, NativeSelect, HStack, Box, Button } from '@chakra-ui/react'
+import { FiSearch, FiGrid, FiList } from 'react-icons/fi'
 
-export default function RiskFilterBar({ 
-  searchTerm, 
-  onSearchChange, 
-  filterType, 
+export default function RiskFilterBar({
+  searchTerm,
+  onSearchChange,
+  filterType,
   onFilterTypeChange,
   sortBy,
-  onSortChange
+  onSortChange,
+  viewMode,
+  onViewModeChange
 }) {
   return (
-    <Flex gap={4} mb={6} direction={{ base: 'column', md: 'row' }} align="center">
+    <Flex gap={4} direction={{ base: 'column', md: 'row' }} align="center">
       <Box position="relative" maxW={{ base: '100%', md: '320px' }} w="full">
         <Box position="absolute" left="3" top="50%" transform="translateY(-50%)" zIndex="1" pointerEvents="none" color="gray.300">
           <FiSearch />
         </Box>
-        <Input 
+        <Input
           pl="10"
-          placeholder="Buscar cuenta..." 
+          placeholder="Buscar cuenta..."
           value={searchTerm}
           onChange={(e) => onSearchChange(e.target.value)}
           bg="gray.900"
@@ -30,14 +32,14 @@ export default function RiskFilterBar({
       </Box>
 
       <HStack w="full" spacing={4} justify={{ base: 'space-between', md: 'flex-start' }}>
-        <NativeSelect.Root 
+        <NativeSelect.Root
           maxW="200px"
           _hover={{ borderColor: "whiteAlpha.400" }}
         >
-          <NativeSelect.Field 
-            value={filterType} 
+          <NativeSelect.Field
+            value={filterType}
             onChange={(e) => onFilterTypeChange(e.target.value)}
-            bg="gray.900" 
+            bg="gray.900"
             border="1px solid"
             borderColor="whiteAlpha.200"
           >
@@ -50,14 +52,14 @@ export default function RiskFilterBar({
           <NativeSelect.Indicator />
         </NativeSelect.Root>
 
-        <NativeSelect.Root 
+        <NativeSelect.Root
           maxW="200px"
           _hover={{ borderColor: "whiteAlpha.400" }}
         >
-          <NativeSelect.Field 
-            value={sortBy} 
+          <NativeSelect.Field
+            value={sortBy}
             onChange={(e) => onSortChange(e.target.value)}
-            bg="gray.900" 
+            bg="gray.900"
             border="1px solid"
             borderColor="whiteAlpha.200"
           >
@@ -68,6 +70,27 @@ export default function RiskFilterBar({
           </NativeSelect.Field>
           <NativeSelect.Indicator />
         </NativeSelect.Root>
+
+        <HStack bg="gray.900" border="1px solid" borderColor="whiteAlpha.200" borderRadius="md" p={1}>
+          <Button
+            size="sm"
+            variant={viewMode === 'cards' ? 'solid' : 'ghost'}
+            colorScheme={viewMode === 'cards' ? 'blue' : 'gray'}
+            onClick={() => onViewModeChange('cards')}
+            aria-label="Vista tarjetas"
+          >
+            <FiGrid />
+          </Button>
+          <Button
+            size="sm"
+            variant={viewMode === 'table' ? 'solid' : 'ghost'}
+            colorScheme={viewMode === 'table' ? 'blue' : 'gray'}
+            onClick={() => onViewModeChange('table')}
+            aria-label="Vista tabla"
+          >
+            <FiList />
+          </Button>
+        </HStack>
       </HStack>
     </Flex>
   )

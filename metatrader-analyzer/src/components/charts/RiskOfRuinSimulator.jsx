@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Box, Text, VStack, HStack, SimpleGrid, Slider, Flex, Badge, CircularProgress, CircularProgressLabel } from '@chakra-ui/react'
+import { Box, Text, VStack, HStack, SimpleGrid, Slider, Flex, Badge } from '@chakra-ui/react'
 import { formatCurrency } from '../../shared/config/format'
 import Card from '../ui/Card'
 import { motion } from 'framer-motion'
@@ -62,23 +62,43 @@ export default function RiskOfRuinSimulator({ winRate, avgWin, avgLoss }) {
         {/* Main Display - Gauge */}
         <Flex justify="center" py={4}>
           <Box position="relative">
-            <CircularProgress
-              value={Math.min(100, stats.ror)}
-              size="160px"
-              thickness="12px"
-              color={`${riskColor}.400`}
-              trackColor="gray.700"
-              capIsRound
-            >
-              <CircularProgressLabel>
-                <VStack spacing={0}>
-                  <Text fontSize="2xl" fontWeight="bold" color={`${riskColor}.300`}>
-                    {stats.ror.toFixed(1)}%
-                  </Text>
-                  <Text fontSize="xs" color="gray.400">Prob. Ruina</Text>
-                </VStack>
-              </CircularProgressLabel>
-            </CircularProgress>
+            <svg viewBox="0 0 120 120" style={{ width: '160px', height: '160px' }}>
+              {/* Background circle */}
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="#334155"
+                strokeWidth="12"
+              />
+              {/* Progress arc */}
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke={riskColor === 'green' ? '#4ade80' : riskColor === 'yellow' ? '#fbbf24' : riskColor === 'orange' ? '#fb923c' : '#f87171'}
+                strokeWidth="10"
+                strokeDasharray={`${2 * Math.PI * 50 * Math.min(stats.ror, 100) / 100} ${2 * Math.PI * 50}`}
+                strokeLinecap="round"
+                transform="rotate(-90 60 60)"
+              />
+              {/* Center text */}
+              <text
+                x="60"
+                y="55"
+                textAnchor="middle"
+                fill={riskColor === 'green' ? '#9fdb9d' : riskColor === 'yellow' ? '#fcd34d' : riskColor === 'orange' ? '#fdba74' : '#fca5a5'}
+                fontSize="22"
+                fontWeight="bold"
+              >
+                {stats.ror.toFixed(1)}%
+              </text>
+              <text x="60" y="72" textAnchor="middle" fill="#94a3b8" fontSize="9">
+                Prob. Ruina
+              </text>
+            </svg>
           </Box>
         </Flex>
 

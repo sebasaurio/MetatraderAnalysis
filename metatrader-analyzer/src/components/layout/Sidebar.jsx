@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp, FiShield, FiMenu, FiX, FiPieChart } from 'react-icons/fi'
+import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp, FiShield, FiMenu, FiX, FiPieChart, FiUser, FiBriefcase } from 'react-icons/fi'
 
 const navItems = [
   { to: '/dashboard', icon: FiGrid, label: 'Dashboard' },
   { to: '/portfolio', icon: FiPieChart, label: 'Portfolio' },
   { to: '/expectancy', icon: FiTarget, label: 'Esperanza' },
   { to: '/selection', icon: FiCheckCircle, label: 'Selección' },
-  { to: '/risk', icon: FiShield, label: 'Riesgo' },
+]
+
+const riskSubmenu = [
+  { to: '/risk', label: 'Dashboard', icon: FiGrid },
+  { to: '/risk?tab=personal', label: 'Perfil Personal', icon: FiUser },
+  { to: '/risk?tab=funded', label: 'Perfil Fondeo', icon: FiBriefcase },
+]
+
+const bottomNavItems = [
+  { to: '/trades', icon: FiList, label: 'Trades', badge: true },
+  { to: '/mae-mfe', icon: FiTrendingUp, label: 'MAE/MFE' },
+  { to: '/cleaner', icon: FiEdit, label: 'Editor CSV' },
 ]
 
 const chartSubmenu = [
@@ -24,16 +35,12 @@ const chartSubmenu = [
   { to: '/charts/benchmark', label: 'Benchmark' },
 ]
 
-const bottomNavItems = [
-  { to: '/trades', icon: FiList, label: 'Trades', badge: true },
-  { to: '/mae-mfe', icon: FiTrendingUp, label: 'MAE/MFE' },
-  { to: '/cleaner', icon: FiEdit, label: 'Editor CSV' },
-]
-
 export default function Sidebar({ tradesCount = 0, isOpen, onToggle }) {
   const location = useLocation()
   const isCharts = location.pathname.startsWith('/charts')
+  const isRisk = location.pathname.startsWith('/risk')
   const [openCharts, setOpenCharts] = useState(isCharts)
+  const [openRisk, setOpenRisk] = useState(isRisk)
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024)
 
   useEffect(() => {
@@ -45,6 +52,10 @@ export default function Sidebar({ tradesCount = 0, isOpen, onToggle }) {
   useEffect(() => {
     setOpenCharts(isCharts)
   }, [isCharts])
+
+  useEffect(() => {
+    setOpenRisk(isRisk)
+  }, [isRisk])
 
   const NavItem = ({ to, icon: Icon, label, badge, exact = false }) => (
     <NavLink
@@ -78,6 +89,51 @@ export default function Sidebar({ tradesCount = 0, isOpen, onToggle }) {
           {navItems.map(item => (
             <NavItem key={item.to} {...item} />
           ))}
+        </div>
+
+        <div className="nav-section">
+          <span className="nav-section-label">Riesgo</span>
+          <button
+            className={`nav-item has-submenu ${isRisk ? 'active' : ''}`}
+            onClick={() => setOpenRisk(prev => !prev)}
+          >
+            <span className="nav-icon"><FiShield /></span>
+            <span className="nav-label">Risk Control</span>
+            <motion.span
+              className="nav-caret"
+              animate={{ rotate: openRisk ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              <FiChevronDown />
+            </motion.span>
+          </button>
+
+          <AnimatePresence>
+            {openRisk && (
+              <motion.div
+                className="subnav"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                {riskSubmenu.map(item => {
+                  const Icon = item.icon
+                  const isActiveMatch = location.pathname + location.search === item.to
+                  return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={() => `nav-item subnav-item ${isActiveMatch ? 'active' : ''}`}
+                  >
+                    {Icon && <span className="nav-icon"><Icon /></span>}
+                    <span className="nav-label">{item.label}</span>
+                  </NavLink>
+                  )
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="nav-section">

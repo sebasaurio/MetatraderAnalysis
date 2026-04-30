@@ -20,7 +20,6 @@ export default function Card({ title, children, right, id, className = 'card', o
         transform: 'translateY(-2px)'
       } : undefined}
       {...props}
-      mb={6}
     >
       {(title || right) && (
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>

@@ -5,7 +5,7 @@ import Dashboard from './pages/Dashboard'
 import ChartRoute from './routes/ChartRoute'
 import Trades from './pages/Trades'
 import Selection from './pages/Selection'
-import RiskManagement from './pages/RiskManagement'
+import RiskControl from './pages/RiskControl'
 import DataCleaner from './pages/DataCleaner'
 import ExpectancyAnalysis from './pages/ExpectancyAnalysis'
 import MaeMfeAnalysis from './pages/MaeMfeAnalysis'
@@ -26,7 +26,7 @@ function App() {
           <Route path="/selection" element={<Selection />} />
           <Route path="/charts/:section" element={<ChartRoute />} />
           <Route path="/trades" element={<Trades />} />
-          <Route path="/risk" element={<RiskManagement />} />
+          <Route path="/risk" element={<RiskControl />} />
           <Route path="/mae-mfe" element={<MaeMfeAnalysis />} />
           <Route path="/cleaner" element={<DataCleaner />} />
           <Route path="/portfolio" element={<Portfolio />} />

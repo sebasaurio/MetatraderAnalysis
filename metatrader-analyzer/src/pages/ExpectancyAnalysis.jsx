@@ -26,6 +26,8 @@ import EChartsExpectancyFrequencyScatter from '../components/charts/EChartsExpec
 import EChartsExpectancyRanking from '../components/charts/EChartsExpectancyRanking'
 import EChartsRollingPortfolioExpectancy from '../components/charts/EChartsRollingPortfolioExpectancy'
 import ConfidenceIntervalCard from '../components/ConfidenceIntervalCard'
+import EChartsDrawdownDeepDive from '../components/charts/EChartsDrawdownDeepDive'
+import EChartsTradingSessionAnalysis from '../components/charts/EChartsTradingSessionAnalysis'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -474,6 +476,16 @@ export default function ExpectancyAnalysis() {
         {/* --- Expectancy Breakdown --- */}
         {portfolioStats && portfolioStats.totalTrades > 0 && (
             <EChartsExpectancyBreakdown trades={portfolioStats.sortedTrades} />
+        )}
+
+        {/* --- Advanced Analysis: Drawdown Deep Dive --- */}
+        {portfolioStats && portfolioStats.totalTrades > 0 && (
+            <EChartsDrawdownDeepDive trades={portfolioStats.sortedTrades} />
+        )}
+
+        {/* --- Advanced Analysis: Trading Sessions --- */}
+        {portfolioStats && portfolioStats.totalTrades > 0 && (
+            <EChartsTradingSessionAnalysis trades={portfolioStats.sortedTrades} />
         )}
 
         {/* --- Portfolio Builder Section --- */}

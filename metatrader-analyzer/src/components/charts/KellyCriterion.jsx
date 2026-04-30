@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Box, Text, VStack, HStack, SimpleGrid, Slider, Flex, Badge, CircularProgress, CircularProgressLabel } from '@chakra-ui/react'
+import { Box, Text, VStack, HStack, SimpleGrid, Slider, Flex, Badge } from '@chakra-ui/react'
 import Card from '../ui/Card'
 import { motion } from 'framer-motion'
 
