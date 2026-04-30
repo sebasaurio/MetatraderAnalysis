@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
+import { format } from 'date-fns'
 import Card from './ui/Card'
 import { formatCurrency } from '../shared/config/format'
 import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
 import { Box, SimpleGrid, Stat, Heading, Text, Flex, Badge, Progress } from '@chakra-ui/react'
-import { EChartsCalendarHeatmap, EChartsEquityCurve, EChartsDrawdownChart, EChartsBarChart } from './charts'
+import { EChartsCalendarHeatmap, EChartsDrawdownChart, EChartsBarChart, EChartsReturnsHistogram } from './charts'
 import { FiTrendingUp, FiTrendingDown, FiActivity, FiTarget } from 'react-icons/fi'
 
 function useOverall(trades) {
@@ -115,7 +116,7 @@ function StatTile({ label, value, color = 'gray.100', icon: IconEl, help }) {
 
 function RecentlyClosed({ trades }) {
     const last = useMemo(() =>
-        trades.slice().sort((a,b) => new Date(b.closeTime||b.openTime||0)-new Date(a.closeTime||a.openTime||0)).slice(0,10),
+        trades.slice().sort((a,b) => new Date(b.closeTime||b.openTime||0)-new Date(a.closeTime||a.openTime||0)).slice(0,20),
         [trades]
     )
     return (
@@ -123,7 +124,7 @@ function RecentlyClosed({ trades }) {
             <Text fontSize="11px" fontWeight="600" color="#64748b" textTransform="uppercase" letterSpacing="0.05em" mb={3}>
                 Últimos Trades
             </Text>
-            <Box display="grid" gap={2}>
+            <Box display="grid" gap={2} overflowY="auto" maxH="340px" pr={1}>
                 {last.map((t, idx) => (
                     <Flex key={t.ticket || idx}
                         justify="space-between"
@@ -147,13 +148,17 @@ function RecentlyClosed({ trades }) {
                                 <Text fontSize="10px" color="#64748b">{t.side || t.type || '—'}</Text>
                             </Box>
                         </Flex>
-                        <Text
-                            fontWeight="700"
-                            fontSize="13px"
-                            color={Number(t.netProfit||0) >= 0 ? '#22c55e' : '#ef4444'}
-                        >
-                            {Number(t.netProfit||0) >= 0 ? '+' : ''}{Number(t.netProfit||0).toFixed(2)}
-                        </Text>
+                        <Box textAlign="right">
+                            <Text fontWeight="700" fontSize="13px" color={Number(t.netProfit||0) >= 0 ? '#22c55e' : '#ef4444'}>
+                                {Number(t.netProfit||0) >= 0 ? '+' : ''}{Number(t.netProfit||0).toFixed(2)}
+                            </Text>
+                            <Text fontSize="10px" color="#64748b">
+                                {t.strategy || '—'}
+                            </Text>
+                            <Text fontSize="9px" color="#475569">
+                                {format(new Date(t.closeTime || t.openTime || Date.now()), 'dd MMM')}
+                            </Text>
+                        </Box>
                     </Flex>
                 ))}
             </Box>
@@ -233,15 +238,15 @@ export default function Overview({ trades }) {
                 <StatTile label="Fees Paid" value={formatCurrency(stats.totalFees)} color="#94a3b8" />
             </SimpleGrid>
 
-            {/* Equity Curve + Recent Trades */}
+            {/* Returns Distribution + Recent Trades */}
             <SimpleGrid columns={{ base: 1, xl: 3 }} gap={6} mb={10}>
                 <Box gridColumn={{ xl: "span 2" }}>
-                    <Card title="Curva de Equity" style={{ padding: '20px' }}>
-                        <EChartsEquityCurve data={equitySeries} height="360px" color="#3b82f6" />
+                    <Card title="Distribución de Retornos" style={{ padding: '20px' }}>
+                        <EChartsReturnsHistogram trades={trades} selectedStrategies={[]} height="360px" />
                     </Card>
                 </Box>
-                <Box>
-                    <Card title="Últimos Trades" style={{ padding: '20px' }}>
+                <Box h="360px">
+                    <Card title="Últimos Trades" style={{ padding: '20px', height: '100%' }}>
                         <RecentlyClosed trades={trades} />
                     </Card>
                 </Box>
