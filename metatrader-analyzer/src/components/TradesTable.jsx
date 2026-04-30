@@ -1,35 +1,34 @@
 import { useMemo, useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { TableVirtuoso } from 'react-virtuoso'
 import { usePrefsStore } from '../store/usePrefsStore'
+import { FiSearch, FiFilter, FiDownload, FiChevronDown, FiX, FiCheck } from 'react-icons/fi'
 
-// Lista de trades con búsqueda, orden, selección de columnas y exportación CSV
 export default function TradesTable({ trades, headers = [], rawByTicket = {} }) {
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState(headers[0] || '')
-  const [sortDir, setSortDir] = useState('asc') // 'asc' | 'desc'
+  const [sortDir, setSortDir] = useState('asc')
   const [showColumns, setShowColumns] = useState(false)
   const [groupByComment, setGroupByComment] = useState(true)
   const { tradesTableVisibleHeaders, setTradesTableVisibleHeaders } = usePrefsStore()
   const [visibleHeaders, setVisibleHeaders] = useState(() => (tradesTableVisibleHeaders?.length ? tradesTableVisibleHeaders : headers))
+  const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
-    // Cuando cambian los headers (tras cargar CSV), sincronizar visibilidad
-    if (!tradesTableVisibleHeaders?.length) {
-      setVisibleHeaders(headers)
-    } else {
-      // Mantener solo columnas que existan en los nuevos headers
-      const filtered = tradesTableVisibleHeaders.filter(h => headers.includes(h))
-      setVisibleHeaders(filtered.length ? filtered : headers)
+    if (!initialized && headers.length) {
+      setInitialized(true)
+      if (!tradesTableVisibleHeaders?.length) {
+        setVisibleHeaders(headers)
+      } else {
+        const filtered = tradesTableVisibleHeaders.filter(h => headers.includes(h))
+        setVisibleHeaders(filtered.length ? filtered : headers)
+      }
     }
-    if (!headers.includes(sortKey)) setSortKey(headers[0] || '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headers])
+  }, [headers, initialized])
 
   useEffect(() => {
-    // Persistir cambios de visibilidad
-    setTradesTableVisibleHeaders(visibleHeaders)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleHeaders])
+    if (!headers.includes(sortKey)) setSortKey(headers[0] || '')
+  }, [headers, sortKey])
 
   const rows = trades
   const isCommentHeader = (h) => String(h || '').toLowerCase().includes('comment') || String(h || '').toLowerCase().includes('comentario')
@@ -89,8 +88,9 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
 
   const toggleHeader = (h) => {
     setVisibleHeaders(prev => {
-      if (prev.includes(h)) return prev.filter(x => x !== h)
-      return [...prev, h]
+      const next = prev.includes(h) ? prev.filter(x => x !== h) : [...prev, h]
+      setTradesTableVisibleHeaders(next)
+      return next
     })
   }
 
@@ -166,87 +166,139 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
 
   const resultCount = filteredSorted.length
   const searchState = search.trim() ? (resultCount > 0 ? 'ok' : 'error') : ''
-  const sortState = sortKey ? 'ok' : ''
 
   if (!headers?.length) {
     return (
-      <section className="panel">
+      <motion.section
+        className="glass-card trades-table-section"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
         <h2>Trades ({trades.length})</h2>
         <p className="hint">Carga un CSV para ver columnas y datos.</p>
-      </section>
+      </motion.section>
     )
   }
 
   return (
-    <section className="panel">
-      <h2>Trades ({trades.length})</h2>
+    <motion.section
+      className="glass-card trades-table-section"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+    >
+      <div className="table-header">
+        <div className="table-title">
+          <h2>Operaciones</h2>
+          <span className="trade-count">{trades.length}</span>
+        </div>
+        <p className="table-subtitle">
+          Mostrando {displayRows.length} de {trades.length} registros
+        </p>
+      </div>
+
       <div className="table-controls">
         <div className="filters trade-filters">
-          <label className={searchState ? `valid-${searchState}` : ''}>
-            Buscar
+          <div className="filter-group">
+            <FiSearch className="filter-icon" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Ej: ticket, símbolo, comentario"
+              placeholder="Buscar..."
+              className={searchState ? `input-${searchState}` : ''}
             />
-          </label>
-          <label>
-            Agrupar
+          </div>
+
+          <div className="filter-group">
+            <FiFilter className="filter-icon" />
             <select value={groupByComment ? 'comment' : 'none'} onChange={(e) => setGroupByComment(e.target.value === 'comment')}>
               <option value="comment">Por comentario</option>
               <option value="none">Sin agrupar</option>
             </select>
-          </label>
-          <label className={sortState ? 'valid-ok' : ''}>
-            Ordenar por
+          </div>
+
+          <div className="filter-group">
             <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
-              <option value="">Selecciona columna</option>
+              <option value="">Ordenar por</option>
               {headers.map(h => <option key={h} value={h}>{h}</option>)}
             </select>
-          </label>
-          <label>
-            Dirección
             <select value={sortDir} onChange={(e) => setSortDir(e.target.value)}>
-              <option value="asc">Ascendente</option>
-              <option value="desc">Descendente</option>
+              <option value="asc">↑ Asc</option>
+              <option value="desc">↓ Desc</option>
             </select>
-          </label>
-          <label className="flex">
-            Acciones
-            <div className="actions-inline">
-              <button className="btn-secondary" onClick={() => setShowColumns(s => !s)}>
-                {showColumns ? 'Ocultar columnas' : 'Columnas'}
-              </button>
-              <button className="btn-primary" onClick={exportCsv}>Exportar CSV</button>
-            </div>
-          </label>
-        </div>
-      </div>
-      {showColumns && (
-        <div className="columns-panel">
-          {headers.map(h => (
-            <label key={h}>
-              <input
-                type="checkbox"
-                checked={visibleHeaders.includes(h)}
-                onChange={() => toggleHeader(h)}
-              />
-              {h}
-            </label>
-          ))}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setVisibleHeaders(headers)}>Todas</button>
-            <button onClick={() => setVisibleHeaders([])}>Ninguna</button>
+          </div>
+
+          <div className="filter-actions">
+            <motion.button
+              className={`btn-glass ${showColumns ? 'active' : ''}`}
+              onClick={() => setShowColumns(s => !s)}
+              whileTap={{ scale: 0.95 }}
+            >
+              <FiChevronDown style={{ transform: showColumns ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+              Columnas
+            </motion.button>
+            <motion.button
+              className="btn-glass btn-export"
+              onClick={exportCsv}
+              whileTap={{ scale: 0.95 }}
+            >
+              <FiDownload />
+              Exportar
+            </motion.button>
           </div>
         </div>
-      )}
+      </div>
+
+      <AnimatePresence>
+        {showColumns && (
+          <motion.div
+            className="columns-panel glass-card"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="columns-grid">
+              {headers.map(h => (
+                <label key={h} className={visibleHeaders.includes(h) ? 'checked' : ''}>
+                  <input
+                    type="checkbox"
+                    checked={visibleHeaders.includes(h)}
+                    onChange={() => toggleHeader(h)}
+                  />
+                  <span className="check-icon">{visibleHeaders.includes(h) ? <FiCheck /> : null}</span>
+                  {h}
+                </label>
+              ))}
+            </div>
+            <div className="columns-actions">
+              <button onClick={() => {
+                setVisibleHeaders(headers)
+                setTradesTableVisibleHeaders(headers)
+              }}
+              >
+                Todas
+              </button>
+              <button onClick={() => {
+                setVisibleHeaders([])
+                setTradesTableVisibleHeaders([])
+              }}
+              >
+                Ninguna
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="table-wrap">
         <TableVirtuoso
           data={displayRows}
-          style={{ height: '80vh' }}
+          style={{ height: '70vh' }}
           components={{
-            Table: (props) => <table {...props} className="table" />,
+            Table: (props) => <table {...props} className="table trades-data-table" />,
             TableHead: (props) => <thead {...props} />,
             TableRow: (props) => <tr {...props} />,
             TableBody: (props) => <tbody {...props} />,
@@ -277,6 +329,6 @@ export default function TradesTable({ trades, headers = [], rawByTicket = {} }) 
           }}
         />
       </div>
-    </section>
+    </motion.section>
   )
 }

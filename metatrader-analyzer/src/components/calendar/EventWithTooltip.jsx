@@ -6,6 +6,7 @@ export default function EventWithTooltip({ event }) {
   const items = event?.resource?.items || []
   const pnl = event?.resource?.pnl || 0
   const count = event?.resource?.count || 0
+  const isPositive = pnl >= 0
   
   // Calcular Win Rate
   const wins = items.filter(t => (t.netProfit || 0) > 0).length
@@ -23,13 +24,14 @@ export default function EventWithTooltip({ event }) {
   const histData = buildDayHistogram(items)
 
   return (
-    <div className='event-tooltip' style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 700, opacity: 0.9 }}>{count} ops</span>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, opacity: 0.9 }}>{winRate.toFixed(0)}% WR</span>
+    <div className="event-tooltip event-chip">
+      <div className="event-chip-top">
+        <span>{count} trades</span>
+        <span>{winRate.toFixed(0)}% WR</span>
       </div>
-      <div style={{ fontSize: '0.9rem', fontWeight: 800, lineHeight: 1.2 }}>
-        {pnl >= 0 ? '+' : ''}{fmtCurrency(pnl)}
+      <div className={`event-chip-pnl ${isPositive ? 'positive' : 'negative'}`}>
+        {isPositive ? '+' : ''}
+        {fmtCurrency(pnl)}
       </div>
       
       <div className='event-tooltip-content'>

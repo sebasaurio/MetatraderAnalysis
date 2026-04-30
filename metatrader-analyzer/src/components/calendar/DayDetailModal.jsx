@@ -1,7 +1,20 @@
 import { format } from 'date-fns'
 import esLocale from 'date-fns/locale/es'
+import { motion, AnimatePresence } from 'framer-motion'
 import { BaseEChart } from '../charts/BaseEChart'
 import { fmtCurrency, buildDayHistogram, buildSparklineData } from './utils'
+
+const backdropVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0.2 } },
+  exit: { opacity: 0, transition: { duration: 0.15 } }
+}
+
+const modalVariants = {
+  hidden: { opacity: 0, y: 20, scale: 0.95 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] } },
+  exit: { opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.15 } }
+}
 
 export default function DayDetailModal({
   detailEvent,
@@ -17,7 +30,6 @@ export default function DayDetailModal({
 }) {
   if (!detailEvent) return null
 
-  // Calculate stats
   const items = detailEvent?.resource?.items || []
   const total = items.length
   const winsArr = items.filter(t => Number(t.netProfit || 0) > 0)
@@ -48,235 +60,342 @@ export default function DayDetailModal({
   const topSymbols = Array.from(bySymbol.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
   const topStrategies = Array.from(byStrategy.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5)
 
+  const pnlValue = Number(detailEvent.resource?.pnl || 0)
+  const pnlColor = pnlValue >= 0 ? 'var(--profit)' : 'var(--loss)'
+
   return (
-    <div className="calendar-modal-overlay" onClick={onClose}>
-      <div className="calendar-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 900, width: '95%' }}>
-        {/* Header */}
-        <div className="calendar-modal-header" style={{ padding: '16px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div className="btn-group" style={{ gap: 0 }}>
-              {onNavigateDay && (
-                <button className="btn-secondary small" style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }} onClick={() => onNavigateDay(-1)} title="Día anterior">◀</button>
-              )}
-              {onNavigateDay && (
-                <button className="btn-secondary small" style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: 0 }} onClick={() => onNavigateDay(1)} title="Día siguiente">▶</button>
-              )}
+    <AnimatePresence>
+      <motion.div
+        className="modal-overlay"
+        variants={backdropVariants}
+        initial="hidden"
+        animate="visible"
+        exit="exit"
+        onClick={onClose}
+      >
+        <motion.div
+          className="modal-day-detail"
+          variants={modalVariants}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="modal-header">
+            <div className="modal-header-left">
+              <div className="btn-group-nav">
+                {onNavigateDay && (
+                  <motion.button
+                    className="btn-icon-nav"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => onNavigateDay(-1)}
+                    title="Día anterior"
+                  >
+                    ‹
+                  </motion.button>
+                )}
+                {onNavigateDay && (
+                  <motion.button
+                    className="btn-icon-nav"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => onNavigateDay(1)}
+                    title="Día siguiente"
+                  >
+                    ›
+                  </motion.button>
+                )}
+              </div>
+              <div className="modal-title-group">
+                <h3 className="modal-title">{format(detailEvent.start, 'PPP', { locale: esLocale })}</h3>
+                <div className="modal-subtitle">
+                  <span>{detailEvent.resource?.count || 0} operaciones</span>
+                  <span className="separator-dot" />
+                  <span>{(winRate*100).toFixed(0)}% Win Rate</span>
+                </div>
+              </div>
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', lineHeight: 1.2, fontWeight: 800 }}>{format(detailEvent.start, 'PPP', { locale: esLocale })}</h3>
-              <div style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
-                 <span>{detailEvent.resource?.count || 0} operaciones</span>
-                 <span style={{ width: 4, height: 4, background: 'var(--border)', borderRadius: '50%' }} />
-                 <span>{(winRate*100).toFixed(0)}% Win Rate</span>
+
+            <div className="modal-header-right">
+              <motion.div
+                className="modal-pnl"
+                style={{ color: pnlColor }}
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.1, duration: 0.3 }}
+              >
+                {pnlValue >= 0 ? '+' : ''}{fmtCurrency(pnlValue)}
+              </motion.div>
+              <div className="modal-actions">
+                <motion.button
+                  className="btn-text-action"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    if (onFilterByDate) {
+                      try {
+                        const ds = format(detailEvent.start, 'yyyy-MM-dd')
+                        onFilterByDate(ds)
+                        onClose()
+                      } catch (e) { /* noop */ }
+                    }
+                  }}
+                >
+                  Filtrar tabla
+                </motion.button>
+                <motion.button
+                  className="btn-text-action btn-close"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={onClose}
+                >
+                  Cerrar
+                </motion.button>
               </div>
             </div>
           </div>
-          
-          <div style={{ textAlign: 'right' }}>
-             <div style={{ fontSize: '1.75rem', fontWeight: 800, color: Number(detailEvent.resource?.pnl || 0) >= 0 ? '#10b981' : '#ef4444', lineHeight: 1 }}>
-                {Number(detailEvent.resource?.pnl || 0) >= 0 ? '+' : ''}{fmtCurrency(Number(detailEvent.resource?.pnl || 0))}
-             </div>
-             <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
-                <button 
-                  className="btn-text small" 
-                  style={{ color: 'var(--muted)', fontSize: 12, fontWeight: 600 }}
-                  onClick={() => { if (onFilterByDate) { try { const ds = format(detailEvent.start, 'yyyy-MM-dd'); onFilterByDate(ds); onClose(); } catch (e) { /* noop */ } } }}
-                >
-                  Filtrar tabla
-                </button>
-                <button className="btn-text small" style={{ color: 'var(--muted)', fontSize: 12, fontWeight: 600 }} onClick={onClose}>Cerrar</button>
-             </div>
-          </div>
-        </div>
 
-        <div className="calendar-modal-body" style={{ padding: '20px 24px', background: 'var(--bg)' }}>
-          
-          {/* Key Metrics Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 20 }}>
-             <div className="metric-card-simple">
-                <div className="label" style={{ fontWeight: 700 }}>Profit Factor</div>
-                <div className="value" style={{ fontWeight: 700 }}>{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
-             </div>
-             <div className="metric-card-simple">
-                <div className="label" style={{ fontWeight: 700 }}>Expectativa</div>
-                <div className="value" style={{ color: expectancy >= 0 ? '#065f46' : '#7f1d1d', fontWeight: 700 }}>{fmtCurrency(expectancy)}</div>
-             </div>
-             <div className="metric-card-simple">
-                <div className="label" style={{ fontWeight: 700 }}>Comisiones</div>
-                <div className="value text-muted" style={{ fontWeight: 700 }}>{fmtCurrency(totalFees)}</div>
-             </div>
-             <div className="metric-card-simple">
-                <div className="label" style={{ fontWeight: 700 }}>Lotes</div>
-                <div className="value text-muted" style={{ fontWeight: 700 }}>{(totalLots || 0).toFixed(2)}</div>
-             </div>
-             <div className="metric-card-simple">
-                <div className="label" style={{ fontWeight: 700 }}>Duración Media</div>
-                <div className="value text-muted" style={{ fontWeight: 700 }}>{(avgDurationHours || 0).toFixed(1)}h</div>
-             </div>
-          </div>
+          <div className="modal-body">
+            <motion.div
+              className="metrics-row"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.05, duration: 0.3 }}
+            >
+              <div className="metric-chip">
+                <span className="metric-chip-label">Profit Factor</span>
+                <span className="metric-chip-value">{Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</span>
+              </div>
+              <div className="metric-chip">
+                <span className="metric-chip-label">Expectativa</span>
+                <span className="metric-chip-value" style={{ color: expectancy >= 0 ? 'var(--profit)' : 'var(--loss)' }}>
+                  {fmtCurrency(expectancy)}
+                </span>
+              </div>
+              <div className="metric-chip">
+                <span className="metric-chip-label">Comisiones</span>
+                <span className="metric-chip-value">{fmtCurrency(totalFees)}</span>
+              </div>
+              <div className="metric-chip">
+                <span className="metric-chip-label">Lotes</span>
+                <span className="metric-chip-value">{(totalLots || 0).toFixed(2)}</span>
+              </div>
+              <div className="metric-chip">
+                <span className="metric-chip-label">Duración Media</span>
+                <span className="metric-chip-value">{(avgDurationHours || 0).toFixed(1)}h</span>
+              </div>
+            </motion.div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20, marginBottom: 20 }}>
-            {/* Chart Section */}
-            <div className="panel" style={{ padding: 16, margin: 0, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>Distribución Intradía</div>
-                  <div className="btn-group small" style={{ gap: 0 }}>
-                    <button className={`btn small ${chartMode==='hist'?'active':''}`} onClick={() => setChartMode && setChartMode('hist')} style={{ borderRadius: '4px 0 0 4px', borderRight: 0, background: chartMode==='hist'?'#e5e7eb':'transparent' }}>
+            <div className="modal-grid">
+              <motion.div
+                className="panel chart-panel"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1, duration: 0.3 }}
+              >
+                <div className="chart-panel-header">
+                  <span className="chart-panel-title">Distribución Intradía</span>
+                  <div className="btn-group-toggle">
+                    <motion.button
+                      className={`btn-toggle ${chartMode==='hist'?'active':''}`}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setChartMode && setChartMode('hist')}
+                    >
                       Histograma
-                    </button>
-                    <button className={`btn small ${chartMode==='spark'?'active':''}`} onClick={() => setChartMode && setChartMode('spark')} style={{ borderRadius: '0 4px 4px 0', background: chartMode==='spark'?'#e5e7eb':'transparent' }}>
+                    </motion.button>
+                    <motion.button
+                      className={`btn-toggle ${chartMode==='spark'?'active':''}`}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setChartMode && setChartMode('spark')}
+                    >
                       Curva
-                    </button>
+                    </motion.button>
                   </div>
                 </div>
                 {chartMode === 'hist' ? (
-                  <div style={{ width: '100%', height: 120 }}>
+                  <div className="chart-container">
                     <BaseEChart option={{
-                        tooltip: {
-                            trigger: 'item',
-                            backgroundColor: 'var(--panel)',
-                            borderColor: 'var(--border)',
-                            textStyle: { color: 'var(--text)' },
-                            formatter: (params) => {
-                                const d = params.data;
-                                return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`;
-                            }
-                        },
-                        grid: { top: 4, right: 12, bottom: 0, left: 12, containLabel: false },
-                        xAxis: { type: 'category', show: false, data: buildDayHistogram(items).map(d => d.bin) },
-                        yAxis: { type: 'value', show: false },
-                        series: [{
-                            type: 'bar',
-                            data: buildDayHistogram(items).map(d => ({
-                                value: d.count,
-                                start: d.start,
-                                end: d.end,
-                                itemStyle: { color: d.center >= 0 ? '#10b981' : '#ef4444' }
-                            })),
-                            barMaxWidth: 12
-                        }]
+                      tooltip: {
+                        trigger: 'item',
+                        backgroundColor: 'var(--panel)',
+                        borderColor: 'var(--border)',
+                        textStyle: { color: 'var(--text)' },
+                        formatter: (params) => {
+                          const d = params.data
+                          return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`
+                        }
+                      },
+                      grid: { top: 4, right: 12, bottom: 0, left: 12, containLabel: false },
+                      xAxis: { type: 'category', show: false, data: buildDayHistogram(items).map(d => d.bin) },
+                      yAxis: { type: 'value', show: false },
+                      series: [{
+                        type: 'bar',
+                        data: buildDayHistogram(items).map(d => ({
+                          value: d.count,
+                          start: d.start,
+                          end: d.end,
+                          itemStyle: { color: d.center >= 0 ? '#10b981' : '#ef4444' }
+                        })),
+                        barMaxWidth: 12
+                      }]
                     }} height="100%" />
                   </div>
                 ) : (
-                  <div style={{ width: '100%', height: 120 }}>
+                  <div className="chart-container">
                     <BaseEChart option={{
-                        tooltip: {
-                            trigger: 'axis',
-                            backgroundColor: 'var(--panel)',
-                            borderColor: 'var(--border)',
-                            textStyle: { color: 'var(--text)' },
-                            formatter: (params) => {
-                                const p = params[0];
-                                return `${format(p.data.time, 'HH:mm')}<br/>${fmtCurrency(p.value)} P/L`;
-                            }
-                        },
-                        grid: { top: 4, right: 12, bottom: 0, left: 12, containLabel: false },
-                        xAxis: { type: 'category', show: false, data: buildSparklineData(items).map(d => d.idx) },
-                        yAxis: { type: 'value', show: false },
-                        series: [{
-                            type: 'line',
-                            data: buildSparklineData(items).map(d => ({
-                                value: d.pnl,
-                                time: d.time
-                            })),
-                            smooth: true,
-                            symbol: 'none',
-                            lineStyle: { color: '#3b82f6', width: 2 }
-                        }]
+                      tooltip: {
+                        trigger: 'axis',
+                        backgroundColor: 'var(--panel)',
+                        borderColor: 'var(--border)',
+                        textStyle: { color: 'var(--text)' },
+                        formatter: (params) => {
+                          const p = params[0]
+                          return `${format(p.data.time, 'HH:mm')}<br/>${fmtCurrency(p.value)} P/L`
+                        }
+                      },
+                      grid: { top: 4, right: 12, bottom: 0, left: 12, containLabel: false },
+                      xAxis: { type: 'category', show: false, data: buildSparklineData(items).map(d => d.idx) },
+                      yAxis: { type: 'value', show: false },
+                      series: [{
+                        type: 'line',
+                        data: buildSparklineData(items).map(d => ({
+                          value: d.pnl,
+                          time: d.time
+                        })),
+                        smooth: true,
+                        symbol: 'none',
+                        lineStyle: { color: '#3b82f6', width: 2 }
+                      }]
                     }} height="100%" />
                   </div>
                 )}
-            </div>
+              </motion.div>
 
-            {/* Top Stats Section */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div className="panel" style={{ padding: 12, margin: 0, flex: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Estrategias</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {topStrategies.map(([s, c]) => (
-                        <span
-                          key={s}
-                          className={`chip ${highlightStrategy === s ? 'chip-active' : ''}`}
-                          onClick={() => setHighlightStrategy && setHighlightStrategy(prev => (prev === s ? '' : s))}
-                          style={{ cursor: 'pointer', fontSize: 11, fontWeight: 600, background: highlightStrategy === s ? 'rgba(99,102,241,0.2)' : 'var(--border)', color: highlightStrategy === s ? 'var(--accent)' : 'var(--text)' }}
-                        >
-                          {s} <span style={{ opacity: 0.6, marginLeft: 3 }}>{c}</span>
-                        </span>
-                      ))}
-                    </div>
-                </div>
-                 <div className="panel" style={{ padding: 12, margin: 0, flex: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Mejor / Peor</div>
-                    {bestTrade && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                            <span style={{ color: '#10b981', fontWeight: 700 }}>Mejor</span>
-                            <span style={{ fontWeight: 700 }}>{fmtCurrency(Number(bestTrade.netProfit || 0))}</span>
-                        </div>
-                    )}
-                    {worstTrade && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                            <span style={{ color: '#ef4444', fontWeight: 700 }}>Peor</span>
-                            <span style={{ fontWeight: 700 }}>{fmtCurrency(Number(worstTrade.netProfit || 0))}</span>
-                        </div>
-                    )}
-                </div>
-            </div>
-          </div>
-
-          {/* Trade List */}
-          <div className="panel" style={{ padding: 0, margin: 0, overflow: 'hidden', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)' }}>
-                <div style={{ fontWeight: 700 }}>Operaciones ({items.length})</div>
-                <div className="btn-group small" style={{ gap: 0 }}>
-                     <button className={`btn small`} onClick={() => setIsCompact(!isCompact)} style={{ background: 'transparent', border: '1px solid var(--border)', borderRadius: 4 }}>
-                        {isCompact ? 'Expandir' : 'Compactar'}
-                     </button>
-                </div>
-            </div>
-            <div style={{ maxHeight: 300, overflowY: 'auto' }}>
-                <table className="table small" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead style={{ position: 'sticky', top: 0, background: 'var(--panel)', zIndex: 10 }}>
-                    <tr>
-                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Símbolo</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Estrategia</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Tipo</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Hora</th>
-                        <th style={{ padding: '8px 16px', textAlign: 'right', fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>P/L</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {items.slice(0, isCompact ? 10 : items.length).map((t, idx) => (
-                        <tr key={t.ticket || idx} className={(highlightStrategy && t.strategy === highlightStrategy) ? 'row-highlight' : ''} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ padding: '8px 16px' }}>
-                            <span style={{ fontWeight: 700 }}>{t.symbol}</span>
-                            <div style={{ fontSize: 10, color: 'var(--muted)' }}>#{t.ticket}</div>
-                        </td>
-                        <td style={{ padding: '8px 16px', fontWeight: 600 }}>{t.strategy}</td>
-                        <td style={{ padding: '8px 16px' }}>
-                            <span className={`chip small ${t.operationType === 'buy' ? 'chip-blue' : 'chip-red'}`} style={{ padding: '2px 6px', fontSize: 10, fontWeight: 700 }}>
-                                {t.operationType === 'buy' ? 'BUY' : 'SELL'}
-                            </span>
-                        </td>
-                        <td style={{ padding: '8px 16px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>
-                            {t.closeTime ? format(t.closeTime, 'HH:mm') : '-'}
-                        </td>
-                        <td style={{ padding: '8px 16px', textAlign: 'right', fontWeight: 700, color: Number(t.netProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
-                            {fmtCurrency(Number(t.netProfit || 0))}
-                        </td>
-                        </tr>
+              <div className="modal-side-panels">
+                <motion.div
+                  className="panel info-panel"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.12, duration: 0.3 }}
+                >
+                  <div className="info-panel-label">Estrategias</div>
+                  <div className="chips-container">
+                    {topStrategies.map(([s, c]) => (
+                      <motion.span
+                        key={s}
+                        className={`chip ${highlightStrategy === s ? 'chip-active' : ''}`}
+                        onClick={() => setHighlightStrategy && setHighlightStrategy(prev => (prev === s ? '' : s))}
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                      >
+                        {s} <span className="chip-count">{c}</span>
+                      </motion.span>
                     ))}
-                    </tbody>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  className="panel info-panel"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.15, duration: 0.3 }}
+                >
+                  <div className="info-panel-label">Mejor / Peor</div>
+                  {bestTrade && (
+                    <div className="trade-extreme">
+                      <span className="extreme-label best">Mejor</span>
+                      <span className="extreme-value" style={{ color: 'var(--profit)' }}>
+                        {fmtCurrency(Number(bestTrade.netProfit || 0))}
+                      </span>
+                    </div>
+                  )}
+                  {worstTrade && (
+                    <div className="trade-extreme">
+                      <span className="extreme-label worst">Peor</span>
+                      <span className="extreme-value" style={{ color: 'var(--loss)' }}>
+                        {fmtCurrency(Number(worstTrade.netProfit || 0))}
+                      </span>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            </div>
+
+            <motion.div
+              className="panel trades-list-panel"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.18, duration: 0.3 }}
+            >
+              <div className="trades-list-header">
+                <span className="trades-list-title">Operaciones ({items.length})</span>
+                <motion.button
+                  className="btn-toggle-view"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setIsCompact(!isCompact)}
+                >
+                  {isCompact ? 'Expandir' : 'Compactar'}
+                </motion.button>
+              </div>
+              <div className="trades-list-body">
+                <table className="table trades-table">
+                  <thead>
+                    <tr>
+                      <th>Símbolo</th>
+                      <th>Estrategia</th>
+                      <th>Tipo</th>
+                      <th>Hora</th>
+                      <th>P/L</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.slice(0, isCompact ? 10 : items.length).map((t, idx) => (
+                      <motion.tr
+                        key={t.ticket || idx}
+                        className={(highlightStrategy && t.strategy === highlightStrategy) ? 'row-highlight' : ''}
+                        initial={{ opacity: 0, x: -5 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: idx * 0.02, duration: 0.2 }}
+                        whileHover={{ backgroundColor: 'var(--hover)' }}
+                      >
+                        <td>
+                          <span className="symbol-text">{t.symbol}</span>
+                          <span className="ticket-text">#{t.ticket}</span>
+                        </td>
+                        <td className="strategy-text">{t.strategy}</td>
+                        <td>
+                          <span className={`chip-operation ${t.operationType === 'buy' ? 'buy' : 'sell'}`}>
+                            {t.operationType === 'buy' ? 'BUY' : 'SELL'}
+                          </span>
+                        </td>
+                        <td className="time-text">
+                          {t.closeTime ? format(t.closeTime, 'HH:mm') : '-'}
+                        </td>
+                        <td className="pnl-text" style={{ color: Number(t.netProfit || 0) >= 0 ? 'var(--profit)' : 'var(--loss)' }}>
+                          {fmtCurrency(Number(t.netProfit || 0))}
+                        </td>
+                      </motion.tr>
+                    ))}
+                  </tbody>
                 </table>
                 {isCompact && items.length > 10 && (
-                    <div style={{ padding: 12, textAlign: 'center', borderTop: '1px solid var(--border)' }}>
-                        <button className="btn-text small" onClick={() => setIsCompact(false)}>Ver {items.length - 10} más</button>
-                    </div>
+                  <div className="trades-list-footer">
+                    <motion.button
+                      className="btn-text-action"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setIsCompact(false)}
+                    >
+                      Ver {items.length - 10} más
+                    </motion.button>
+                  </div>
                 )}
-            </div>
+              </div>
+            </motion.div>
           </div>
-          
-        </div>
-      </div>
-    </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   )
 }

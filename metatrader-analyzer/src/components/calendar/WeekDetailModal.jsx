@@ -1,23 +1,49 @@
 import { format } from 'date-fns'
 import esLocale from 'date-fns/locale/es'
-import { BaseEChart } from '../charts/BaseEChart'
+import { motion, AnimatePresence } from 'framer-motion'
 import { 
-  Dialog,
   Box, 
   Flex, 
   Text, 
   NativeSelect, 
-  Button, 
-  ButtonGroup, 
   SimpleGrid, 
-  Table, 
   Badge,
   HStack,
-  VStack
+  ButtonGroup,
+  Button
 } from '@chakra-ui/react'
 import { fmtCurrency, buildDayHistogram, buildSparklineData, buildWeekDailyPnl, buildWeekDailyStack } from './utils'
 import { COLORS } from '../../shared/constants/colors'
 import { useMemo } from 'react'
+import { BaseEChart } from '../charts/BaseEChart'
+
+const backdropVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0.2 } },
+  exit: { opacity: 0, transition: { duration: 0.15 } }
+}
+
+const modalVariants = {
+  hidden: { opacity: 0, y: 20, scale: 0.95 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] } },
+  exit: { opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.15 } }
+}
+
+const staggerContainer = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05,
+      delayChildren: 0.1
+    }
+  }
+}
+
+const fadeInUp = {
+  hidden: { opacity: 0, y: 10 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.2 } }
+}
 
 export default function WeekDetailModal({
   weekDetail,
@@ -31,7 +57,6 @@ export default function WeekDetailModal({
   isWeekCompact,
   setIsWeekCompact,
 }) {
-  // Filter trades
   const filteredTrades = useMemo(() => {
     if (!weekDetail?.items) return []
     return weekDetail.items.filter(t => 
@@ -40,7 +65,6 @@ export default function WeekDetailModal({
     )
   }, [weekDetail, weekFilter])
 
-  // Calculate metrics
   const metrics = useMemo(() => {
     if (!filteredTrades.length) return null
     const wins = filteredTrades.filter(t => (t.netProfit || 0) > 0)
@@ -70,317 +94,317 @@ export default function WeekDetailModal({
     }
   }, [filteredTrades])
 
-  // Extract unique symbols and strategies for filters
   const symbols = useMemo(() => Array.from(new Set((weekDetail?.items || []).map(t => t.symbol).filter(Boolean))), [weekDetail])
   const strategies = useMemo(() => Array.from(new Set((weekDetail?.items || []).map(t => t.strategy).filter(Boolean))), [weekDetail])
 
   if (!weekDetail) return null
 
+  const isPositive = metrics?.totalPnl >= 0
+
   return (
-    <Dialog.Root open={!!weekDetail} onOpenChange={(e) => !e.open && onClose()} size="xl" scrollBehavior="inside">
-      <Dialog.Backdrop backdropFilter="blur(4px)" />
-      <Dialog.Positioner>
-        <Dialog.Content bg="var(--bg)" borderColor="var(--border)" borderWidth="1px" color="var(--text)" maxWidth="900px">
-          <Dialog.Header borderBottomWidth="1px" borderColor="var(--border)" pb={4}>
-            <Flex justify="space-between" align="center" wrap="wrap" gap={2}>
-              <Box>
-                <Dialog.Title fontSize="lg" fontWeight="bold">
-                  Semana {weekDetail.index} · {format(weekDetail.start, 'dd MMM', { locale: esLocale })} – {format(weekDetail.end, 'dd MMM', { locale: esLocale })}
-                </Dialog.Title>
-                <Text fontSize="sm" color="var(--muted)" mt={1}>
-                  {metrics?.count || 0} operaciones · {weekDetail.days} días activos
-                </Text>
-              </Box>
-              <Badge 
-                fontSize="xl" 
-                colorScheme={metrics?.totalPnl >= 0 ? 'green' : 'red'} 
-                variant="solid" 
-                px={3} 
-                py={1} 
-                borderRadius="md"
-              >
-                {metrics ? fmtCurrency(metrics.totalPnl) : '$0.00'}
-              </Badge>
-            </Flex>
-            <Dialog.CloseTrigger />
-          </Dialog.Header>
-          
-          <Dialog.Body py={6}>
-          {/* Filters */}
-          <Flex gap={4} mb={6} wrap="wrap">
-            <Box>
-              <Text fontSize="xs" color="var(--muted)" mb={1}>Símbolo</Text>
-              <NativeSelect.Root 
-                size="sm" 
-                width="150px"
-              >
-                <NativeSelect.Field
-                  value={weekFilter?.symbol || ''} 
-                  onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), symbol: e.target.value })}
-                  bg="var(--panel)"
-                  borderColor="var(--border)"
-                  borderRadius="md"
-                  _hover={{ borderColor: 'var(--accent)' }}
+    <AnimatePresence>
+      {weekDetail && (
+        <motion.div
+          className="modal-overlay"
+          variants={backdropVariants}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          onClick={onClose}
+        >
+          <motion.div
+            className="modal-week-detail"
+            variants={modalVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <motion.div 
+              className="modal-header"
+              variants={fadeInUp}
+              initial="hidden"
+              animate="visible"
+            >
+              <Flex justify="space-between" align="center" wrap="wrap" gap={3}>
+                <Box>
+                  <Text className="modal-title">
+                    Semana {weekDetail.index} · {format(weekDetail.start, 'dd MMM', { locale: esLocale })} – {format(weekDetail.end, 'dd MMM', { locale: esLocale })}
+                  </Text>
+                  <Text className="modal-subtitle">
+                    {metrics?.count || 0} operaciones · {weekDetail.days} días activos
+                  </Text>
+                </Box>
+                <Badge 
+                  className={isPositive ? 'badge-positive' : 'badge-negative'}
                 >
-                  <option value="">Todos</option>
-                  {symbols.map(s => <option key={s} value={s}>{s}</option>)}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Box>
-            <Box>
-              <Text fontSize="xs" color="var(--muted)" mb={1}>Estrategia</Text>
-              <NativeSelect.Root 
-                size="sm" 
-                width="200px"
-              >
-                <NativeSelect.Field
-                  value={weekFilter?.strategy || ''} 
-                  onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), strategy: e.target.value })}
-                  bg="var(--panel)"
-                  borderColor="var(--border)"
-                  borderRadius="md"
-                  _hover={{ borderColor: 'var(--accent)' }}
-                >
-                  <option value="">Todas</option>
-                  {strategies.map(s => <option key={s} value={s}>{s}</option>)}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Box>
-          </Flex>
+                  {metrics ? fmtCurrency(metrics.totalPnl) : '$0.00'}
+                </Badge>
+              </Flex>
+              <button className="modal-close-btn" onClick={onClose} aria-label="Cerrar">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                </svg>
+              </button>
+            </motion.div>
 
-          {/* Metrics Grid */}
-          {metrics && (
-            <SimpleGrid columns={{ base: 2, md: 4 }} spacing={4} mb={8}>
-              <Box bg="var(--panel)" p={3} borderRadius="md" border="1px solid" borderColor="var(--border)">
-                <Text fontSize="xs" color="var(--muted)">Win Rate</Text>
-                <Text fontSize="lg" fontWeight="bold">{(metrics.winRate * 100).toFixed(1)}%</Text>
-                <Text fontSize="xs" color={metrics.expectancy >= 0 ? 'green.400' : 'red.400'}>
-                  Exp: {fmtCurrency(metrics.expectancy)}
-                </Text>
-              </Box>
-              <Box bg="var(--panel)" p={3} borderRadius="md" border="1px solid" borderColor="var(--border)">
-                <Text fontSize="xs" color="var(--muted)">Profit Factor</Text>
-                <Text fontSize="lg" fontWeight="bold">{isFinite(metrics.profitFactor) ? metrics.profitFactor.toFixed(2) : '∞'}</Text>
-              </Box>
-              <Box bg="var(--panel)" p={3} borderRadius="md" border="1px solid" borderColor="var(--border)">
-                <Text fontSize="xs" color="var(--muted)">Avg Win / Loss</Text>
-                <HStack>
-                   <Text fontSize="sm" color="green.400">{fmtCurrency(metrics.avgWin)}</Text>
-                   <Text fontSize="xs" color="var(--muted)">/</Text>
-                   <Text fontSize="sm" color="red.400">{fmtCurrency(metrics.avgLoss)}</Text>
-                </HStack>
-              </Box>
-              <Box bg="var(--panel)" p={3} borderRadius="md" border="1px solid" borderColor="var(--border)">
-                <Text fontSize="xs" color="var(--muted)">Best / Worst</Text>
-                <HStack>
-                   <Text fontSize="sm" color="green.400">{fmtCurrency(metrics.largestWin)}</Text>
-                   <Text fontSize="xs" color="var(--muted)">/</Text>
-                   <Text fontSize="sm" color="red.400">{fmtCurrency(metrics.largestLoss)}</Text>
-                </HStack>
-              </Box>
-            </SimpleGrid>
-          )}
+            <motion.div 
+              className="modal-body"
+              variants={staggerContainer}
+              initial="hidden"
+              animate="visible"
+            >
+              <motion.div className="filters-row" variants={fadeInUp}>
+                <Box className="filter-group">
+                  <Text className="filter-label">Símbolo</Text>
+                  <NativeSelect.Root className="filter-select" size="sm">
+                    <NativeSelect.Field
+                      value={weekFilter?.symbol || ''} 
+                      onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), symbol: e.target.value })}
+                    >
+                      <option value="">Todos</option>
+                      {symbols.map(s => <option key={s} value={s}>{s}</option>)}
+                    </NativeSelect.Field>
+                    <NativeSelect.Indicator />
+                  </NativeSelect.Root>
+                </Box>
+                <Box className="filter-group">
+                  <Text className="filter-label">Estrategia</Text>
+                  <NativeSelect.Root className="filter-select" size="sm">
+                    <NativeSelect.Field
+                      value={weekFilter?.strategy || ''} 
+                      onChange={(e) => setWeekFilter && setWeekFilter({ ...(weekFilter||{}), strategy: e.target.value })}
+                    >
+                      <option value="">Todas</option>
+                      {strategies.map(s => <option key={s} value={s}>{s}</option>)}
+                    </NativeSelect.Field>
+                    <NativeSelect.Indicator />
+                  </NativeSelect.Root>
+                </Box>
+              </motion.div>
 
-          {/* Chart Section */}
-          <Box mb={8} bg="var(--panel)" p={4} borderRadius="lg" border="1px solid" borderColor="var(--border)">
-            <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
-              <Text fontWeight="bold" fontSize="md">Distribución Semanal</Text>
-              <ButtonGroup size="xs" isAttached variant="outline">
-                <Button 
-                  onClick={() => setWeekChartMode && setWeekChartMode('hist')} 
-                  colorScheme={weekChartMode==='hist' ? 'blue' : 'gray'}
-                  isActive={weekChartMode==='hist'}
-                  _active={{ bg: 'var(--accent)', borderColor: 'var(--accent)' }}
-                >
-                  Histograma
-                </Button>
-                <Button 
-                  onClick={() => setWeekChartMode && setWeekChartMode('spark')} 
-                  colorScheme={weekChartMode==='spark' ? 'blue' : 'gray'}
-                  isActive={weekChartMode==='spark'}
-                  _active={{ bg: 'var(--accent)', borderColor: 'var(--accent)' }}
-                >
-                  Sparkline
-                </Button>
-                <Button 
-                  onClick={() => setWeekChartMode && setWeekChartMode('daily')} 
-                  colorScheme={weekChartMode==='daily' ? 'blue' : 'gray'}
-                  isActive={weekChartMode==='daily'}
-                  _active={{ bg: 'var(--accent)', borderColor: 'var(--accent)' }}
-                >
-                  P/L por día
-                </Button>
-              </ButtonGroup>
-            </Flex>
+              {metrics && (
+                <motion.div className="metrics-grid" variants={fadeInUp}>
+                  <Box className="metric-card glass-card">
+                    <Text className="metric-label">Win Rate</Text>
+                    <Text className="metric-value">{(metrics.winRate * 100).toFixed(1)}%</Text>
+                    <Text className={isPositive ? 'metric-subtitle-positive' : 'metric-subtitle-negative'}>
+                      Exp: {fmtCurrency(metrics.expectancy)}
+                    </Text>
+                  </Box>
+                  <Box className="metric-card glass-card">
+                    <Text className="metric-label">Profit Factor</Text>
+                    <Text className="metric-value">{isFinite(metrics.profitFactor) ? metrics.profitFactor.toFixed(2) : '∞'}</Text>
+                  </Box>
+                  <Box className="metric-card glass-card">
+                    <Text className="metric-label">Avg Win / Loss</Text>
+                    <HStack gap={2}>
+                      <Text className="metric-value-positive">{fmtCurrency(metrics.avgWin)}</Text>
+                      <Text className="metric-divider">/</Text>
+                      <Text className="metric-value-negative">{fmtCurrency(metrics.avgLoss)}</Text>
+                    </HStack>
+                  </Box>
+                  <Box className="metric-card glass-card">
+                    <Text className="metric-label">Best / Worst</Text>
+                    <HStack gap={2}>
+                      <Text className="metric-value-positive">{fmtCurrency(metrics.largestWin)}</Text>
+                      <Text className="metric-divider">/</Text>
+                      <Text className="metric-value-negative">{fmtCurrency(metrics.largestLoss)}</Text>
+                    </HStack>
+                  </Box>
+                </motion.div>
+              )}
 
-            <Box height="200px" width="100%">
-              {weekChartMode === 'hist' ? (
-                <BaseEChart option={{
-                    tooltip: {
-                        trigger: 'item',
-                        backgroundColor: 'var(--panel)',
-                        borderColor: 'var(--border)',
-                        textStyle: { color: 'var(--text)' },
-                        formatter: (params) => {
-                            const d = params.data;
-                            return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`;
-                        }
-                    },
-                    grid: { top: 10, right: 10, bottom: 10, left: 10, containLabel: false },
-                    xAxis: { type: 'category', show: false, data: buildDayHistogram(filteredTrades).map(d => d.bin) },
-                    yAxis: { type: 'value', show: false },
-                    series: [{
-                        type: 'bar',
-                        data: buildDayHistogram(filteredTrades).map(d => ({
-                            value: d.count,
-                            start: d.start,
-                            end: d.end,
-                            itemStyle: { color: d.center >= 0 ? 'var(--positive)' : 'var(--negative)' }
-                        })),
-                        barMaxWidth: 20
-                    }]
-                }} height="100%" />
-              ) : weekChartMode === 'spark' ? (
-                <BaseEChart option={{
-                    tooltip: {
-                        trigger: 'axis',
-                        backgroundColor: 'var(--panel)',
-                        borderColor: 'var(--border)',
-                        textStyle: { color: 'var(--text)' },
-                        formatter: (params) => {
-                            const p = params[0];
-                            return `${format(p.data.time, 'dd/MM HH:mm')}<br/>${fmtCurrency(p.value)} P/L`;
-                        }
-                    },
-                    grid: { top: 10, right: 10, bottom: 10, left: 10, containLabel: false },
-                    xAxis: { type: 'category', show: false, data: buildSparklineData(filteredTrades).map(d => d.idx) },
-                    yAxis: { type: 'value', show: false },
-                    series: [{
-                        type: 'line',
-                        data: buildSparklineData(filteredTrades).map(d => ({
-                            value: d.pnl,
-                            time: d.time
-                        })),
-                        smooth: true,
-                        symbol: 'none',
-                        lineStyle: { color: 'var(--accent)', width: 2 }
-                    }]
-                }} height="100%" />
-              ) : (
-                <>
-                   {weekChartMode === 'daily' && (
-                    <Flex justify="flex-end" mb={2}>
-                       <HStack spacing={2}>
-                          <Text fontSize="xs" color="var(--muted)">Apilar por:</Text>
-                          <ButtonGroup size="xs" isAttached variant="outline">
-                            <Button onClick={() => setWeekStackMode('none')} isActive={weekStackMode==='none'}>Ninguno</Button>
-                            <Button onClick={() => setWeekStackMode('symbol')} isActive={weekStackMode==='symbol'}>Símbolo</Button>
-                            <Button onClick={() => setWeekStackMode('strategy')} isActive={weekStackMode==='strategy'}>Estrategia</Button>
-                          </ButtonGroup>
-                       </HStack>
-                    </Flex>
-                   )}
-                   <BaseEChart option={{
+              <motion.div className="chart-panel glass-card" variants={fadeInUp}>
+                <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
+                  <Text className="section-title">Distribución Semanal</Text>
+                  <ButtonGroup size="xs" isAttached variant="outline" className="chart-toggle-group">
+                    <Button 
+                      onClick={() => setWeekChartMode && setWeekChartMode('hist')} 
+                      className={weekChartMode==='hist' ? 'active' : ''}
+                    >
+                      Histograma
+                    </Button>
+                    <Button 
+                      onClick={() => setWeekChartMode && setWeekChartMode('spark')} 
+                      className={weekChartMode==='spark' ? 'active' : ''}
+                    >
+                      Sparkline
+                    </Button>
+                    <Button 
+                      onClick={() => setWeekChartMode && setWeekChartMode('daily')} 
+                      className={weekChartMode==='daily' ? 'active' : ''}
+                    >
+                      P/L por día
+                    </Button>
+                  </ButtonGroup>
+                </Flex>
+
+                <Box height="200px" width="100%">
+                  {weekChartMode === 'hist' ? (
+                    <BaseEChart option={{
+                        tooltip: {
+                            trigger: 'item',
+                            backgroundColor: 'var(--panel)',
+                            borderColor: 'var(--border)',
+                            textStyle: { color: 'var(--text)' },
+                            formatter: (params) => {
+                                const d = params.data;
+                                return `${fmtCurrency(d.start)} – ${fmtCurrency(d.end)}<br/>${d.value} Trades`;
+                            }
+                        },
+                        grid: { top: 10, right: 10, bottom: 10, left: 10, containLabel: false },
+                        xAxis: { type: 'category', show: false, data: buildDayHistogram(filteredTrades).map(d => d.bin) },
+                        yAxis: { type: 'value', show: false },
+                        series: [{
+                            type: 'bar',
+                            data: buildDayHistogram(filteredTrades).map(d => ({
+                                value: d.count,
+                                start: d.start,
+                                end: d.end,
+                                itemStyle: { color: d.center >= 0 ? 'var(--positive)' : 'var(--negative)' }
+                            })),
+                            barMaxWidth: 20
+                        }]
+                    }} height="100%" />
+                  ) : weekChartMode === 'spark' ? (
+                    <BaseEChart option={{
                         tooltip: {
                             trigger: 'axis',
                             backgroundColor: 'var(--panel)',
                             borderColor: 'var(--border)',
                             textStyle: { color: 'var(--text)' },
-                            valueFormatter: (value) => fmtCurrency(value)
+                            formatter: (params) => {
+                                const p = params[0];
+                                return `${format(p.data.time, 'dd/MM HH:mm')}<br/>${fmtCurrency(p.value)} P/L`;
+                            }
                         },
-                        legend: { show: weekStackMode !== 'none', textStyle: { color: 'var(--text)' }, bottom: 0 },
-                        grid: { top: 10, right: 10, bottom: 30, left: 10, containLabel: true },
-                        xAxis: { 
-                            type: 'category', 
-                            data: (weekStackMode==='none' ? buildWeekDailyPnl(filteredTrades) : buildWeekDailyStack(filteredTrades, weekStackMode).data).map(d => d.label),
-                            axisLabel: { color: 'var(--muted)', fontSize: 12 }
-                        },
-                        yAxis: { 
-                            type: 'value',
-                            axisLabel: { color: 'var(--muted)', fontSize: 12, formatter: (v) => fmtCurrency(v, 0) },
-                            splitLine: { lineStyle: { color: 'var(--border)' } }
-                        },
-                        series: weekStackMode !== 'none' ? 
-                            buildWeekDailyStack(filteredTrades, weekStackMode).categories.map((c, idx) => ({
-                                name: c,
-                                type: 'bar',
-                                stack: 'pnl',
-                                data: buildWeekDailyStack(filteredTrades, weekStackMode).data.map(d => d[c] || 0),
-                                itemStyle: { color: COLORS[idx % COLORS.length] }
-                            }))
-                            :
-                            [{
-                                type: 'bar',
-                                data: buildWeekDailyPnl(filteredTrades).map(d => ({
-                                    value: d.pnl,
-                                    itemStyle: { color: d.pnl >= 0 ? 'var(--positive)' : 'var(--negative)' }
-                                })),
-                                barMaxWidth: 40
-                            }]
-                   }} height="100%" />
-                </>
-              )}
-            </Box>
-          </Box>
+                        grid: { top: 10, right: 10, bottom: 10, left: 10, containLabel: false },
+                        xAxis: { type: 'category', show: false, data: buildSparklineData(filteredTrades).map(d => d.idx) },
+                        yAxis: { type: 'value', show: false },
+                        series: [{
+                            type: 'line',
+                            data: buildSparklineData(filteredTrades).map(d => ({
+                                value: d.pnl,
+                                time: d.time
+                            })),
+                            smooth: true,
+                            symbol: 'none',
+                            lineStyle: { color: 'var(--accent)', width: 2 }
+                        }]
+                    }} height="100%" />
+                  ) : (
+                    <>
+                       {weekChartMode === 'daily' && (
+                        <Flex justify="flex-end" mb={2}>
+                           <HStack spacing={2}>
+                              <Text className="filter-label">Apilar por:</Text>
+                              <ButtonGroup size="xs" isAttached variant="outline" className="chart-toggle-group">
+                                <Button onClick={() => setWeekStackMode('none')} className={weekStackMode==='none' ? 'active' : ''}>Ninguno</Button>
+                                <Button onClick={() => setWeekStackMode('symbol')} className={weekStackMode==='symbol' ? 'active' : ''}>Símbolo</Button>
+                                <Button onClick={() => setWeekStackMode('strategy')} className={weekStackMode==='strategy' ? 'active' : ''}>Estrategia</Button>
+                              </ButtonGroup>
+                           </HStack>
+                        </Flex>
+                       )}
+                       <BaseEChart option={{
+                            tooltip: {
+                                trigger: 'axis',
+                                backgroundColor: 'var(--panel)',
+                                borderColor: 'var(--border)',
+                                textStyle: { color: 'var(--text)' },
+                                valueFormatter: (value) => fmtCurrency(value)
+                            },
+                            legend: { show: weekStackMode !== 'none', textStyle: { color: 'var(--text)' }, bottom: 0 },
+                            grid: { top: 10, right: 10, bottom: 30, left: 10, containLabel: true },
+                            xAxis: { 
+                                type: 'category', 
+                                data: (weekStackMode==='none' ? buildWeekDailyPnl(filteredTrades) : buildWeekDailyStack(filteredTrades, weekStackMode).data).map(d => d.label),
+                                axisLabel: { color: 'var(--muted)', fontSize: 12 }
+                            },
+                            yAxis: { 
+                                type: 'value',
+                                axisLabel: { color: 'var(--muted)', fontSize: 12, formatter: (v) => fmtCurrency(v, 0) },
+                                splitLine: { lineStyle: { color: 'var(--border)' } }
+                            },
+                            series: weekStackMode !== 'none' ? 
+                                buildWeekDailyStack(filteredTrades, weekStackMode).categories.map((c, idx) => ({
+                                    name: c,
+                                    type: 'bar',
+                                    stack: 'pnl',
+                                    data: buildWeekDailyStack(filteredTrades, weekStackMode).data.map(d => d[c] || 0),
+                                    itemStyle: { color: COLORS[idx % COLORS.length] }
+                                }))
+                                :
+                                [{
+                                    type: 'bar',
+                                    data: buildWeekDailyPnl(filteredTrades).map(d => ({
+                                        value: d.pnl,
+                                        itemStyle: { color: d.pnl >= 0 ? 'var(--positive)' : 'var(--negative)' }
+                                    })),
+                                    barMaxWidth: 40
+                                }]
+                       }} height="100%" />
+                    </>
+                  )}
+                </Box>
+              </motion.div>
 
-          {/* Trades Table */}
-          <Box>
-             <Flex justify="space-between" align="center" mb={4}>
-                <HStack>
-                   <Text fontWeight="bold" fontSize="md">Detalle de Operaciones</Text>
-                   <Badge colorScheme="blue" variant="subtle">{filteredTrades.length}</Badge>
-                </HStack>
-                
-                {filteredTrades.length > 10 && (
-                   <Button 
+              <motion.div className="trades-list-panel" variants={fadeInUp}>
+                <Flex justify="space-between" align="center" mb={4}>
+                  <HStack>
+                    <Text className="section-title">Detalle de Operaciones</Text>
+                    <Badge className="badge-info">{filteredTrades.length}</Badge>
+                  </HStack>
+                  
+                  {filteredTrades.length > 10 && (
+                    <Button 
                       size="xs" 
                       onClick={() => setIsWeekCompact(!isWeekCompact)}
                       variant="ghost"
-                      color="var(--muted)"
-                      _hover={{ color: 'var(--text)' }}
-                   >
+                      className="btn-ghost"
+                    >
                       {isWeekCompact ? 'Ver Todos' : 'Compactar'}
-                   </Button>
-                )}
-             </Flex>
+                    </Button>
+                  )}
+                </Flex>
 
-             <Box overflowX="auto" border="1px solid" borderColor="var(--border)" borderRadius="md">
-                <Table.Root size="sm" variant="simple">
-                   <Table.Header bg="var(--panel)">
-                      <Table.Row>
-                         <Table.ColumnHeader color="var(--muted)" borderColor="var(--border)">Símbolo</Table.ColumnHeader>
-                         <Table.ColumnHeader color="var(--muted)" borderColor="var(--border)">Estrategia</Table.ColumnHeader>
-                         <Table.ColumnHeader color="var(--muted)" borderColor="var(--border)">Apertura</Table.ColumnHeader>
-                         <Table.ColumnHeader color="var(--muted)" borderColor="var(--border)">Cierre</Table.ColumnHeader>
-                         <Table.ColumnHeader numeric color="var(--muted)" borderColor="var(--border)">P/L</Table.ColumnHeader>
-                      </Table.Row>
-                   </Table.Header>
-                   <Table.Body>
-                      {(filteredTrades.slice(0, isWeekCompact ? 10 : filteredTrades.length)).map((t, idx) => (
-                         <Table.Row key={t.ticket || idx} _hover={{ bg: 'whiteAlpha.50' }}>
-                            <Table.Cell fontWeight="medium" borderColor="var(--border)">{t.symbol}</Table.Cell>
-                            <Table.Cell fontSize="xs" color="var(--muted)" borderColor="var(--border)">{t.strategy}</Table.Cell>
-                            <Table.Cell fontSize="xs" color="var(--muted)" borderColor="var(--border)">{t.openTime ? format(t.openTime, 'dd/MM HH:mm') : ''}</Table.Cell>
-                            <Table.Cell fontSize="xs" color="var(--muted)" borderColor="var(--border)">{t.closeTime ? format(t.closeTime, 'dd/MM HH:mm') : ''}</Table.Cell>
-                            <Table.Cell numeric fontWeight="bold" borderColor="var(--border)" color={Number(t.netProfit || 0) >= 0 ? 'var(--positive)' : 'var(--negative)'}>
-                               {fmtCurrency(Number(t.netProfit || 0))}
-                            </Table.Cell>
-                         </Table.Row>
+                <Box className="table-container glass-card">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Símbolo</th>
+                        <th>Estrategia</th>
+                        <th>Apertura</th>
+                        <th>Cierre</th>
+                        <th className="numeric">P/L</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredTrades.slice(0, isWeekCompact ? 10 : filteredTrades.length).map((t, idx) => (
+                        <tr key={t.ticket || idx} className="table-row-hover">
+                          <td className="cell-symbol">{t.symbol}</td>
+                          <td className="cell-strategy">{t.strategy}</td>
+                          <td className="cell-time">{t.openTime ? format(t.openTime, 'dd/MM HH:mm') : ''}</td>
+                          <td className="cell-time">{t.closeTime ? format(t.closeTime, 'dd/MM HH:mm') : ''}</td>
+                          <td className={Number(t.netProfit || 0) >= 0 ? 'cell-pnl-positive numeric' : 'cell-pnl-negative numeric'}>
+                            {fmtCurrency(Number(t.netProfit || 0))}
+                          </td>
+                        </tr>
                       ))}
-                   </Table.Body>
-                </Table.Root>
-             </Box>
-             {isWeekCompact && filteredTrades.length > 10 && (
-                <Text fontSize="xs" color="var(--muted)" mt={2} textAlign="center">
-                   Mostrando 10 de {filteredTrades.length} operaciones
-                </Text>
-             )}
-          </Box>
-          </Dialog.Body>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+                    </tbody>
+                  </table>
+                </Box>
+                {isWeekCompact && filteredTrades.length > 10 && (
+                  <Text className="table-footer-text">
+                    Mostrando 10 de {filteredTrades.length} operaciones
+                  </Text>
+                )}
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

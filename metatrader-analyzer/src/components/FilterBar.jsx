@@ -45,9 +45,9 @@ export default function FilterBar() {
     menuList: (base) => ({ ...base, backgroundColor: 'var(--panel)', padding: 4 }),
     control: (base, state) => ({
       ...base,
-      minHeight: 34,
-      borderRadius: 8,
-      backgroundColor: '#111827',
+      minHeight: 38,
+      borderRadius: 10,
+      backgroundColor: 'var(--surface)',
       borderColor: state.isFocused ? 'var(--accent)' : 'var(--border)',
       boxShadow: state.isFocused ? '0 0 0 2px rgba(99,102,241,0.25)' : 'none',
       '&:hover': { borderColor: state.isFocused ? 'var(--accent)' : 'var(--border)' },
@@ -118,33 +118,41 @@ export default function FilterBar() {
   }
 
   return (
-    <Flex wrap="wrap" gap={4} mt={2} alignItems="flex-end" bg="gray.900" p={4} borderRadius="md" borderWidth="1px" borderColor="gray.700">
-      <VStack align="start" spacing={0}>
-        <Text fontSize="xs" color="gray.400" mb={1}>Inicio</Text>
+    <Flex className="modern-filterbar" wrap="wrap" gap={3} mt={2} alignItems="flex-end">
+      <VStack className="filter-item" align="start" spacing={1}>
+        <Text className="filter-label">Inicio</Text>
         <Input 
+          className="filter-input"
           type="date" 
           size="sm"
           value={filters.start} 
           onChange={(e)=>setFilters({ ...filters, start: e.target.value })} 
-          borderColor="gray.700"
-          _hover={{ borderColor: "blue.500" }}
-          w="140px"
+          borderColor="var(--border)"
+          _hover={{ borderColor: "var(--accent)" }}
+          _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+          bg="var(--surface)"
+          color="var(--text)"
+          w="148px"
         />
       </VStack>
-      <VStack align="start" spacing={0}>
-        <Text fontSize="xs" color="gray.400" mb={1}>Fin</Text>
+      <VStack className="filter-item" align="start" spacing={1}>
+        <Text className="filter-label">Fin</Text>
         <Input 
+          className="filter-input"
           type="date" 
           size="sm"
           value={filters.end} 
           onChange={(e)=>setFilters({ ...filters, end: e.target.value })} 
-          borderColor="gray.700"
-          _hover={{ borderColor: "blue.500" }}
-          w="140px"
+          borderColor="var(--border)"
+          _hover={{ borderColor: "var(--accent)" }}
+          _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+          bg="var(--surface)"
+          color="var(--text)"
+          w="148px"
         />
       </VStack>
-      <VStack align="start" spacing={0} w="200px">
-        <Text fontSize="xs" color="gray.400" mb={1}>Símbolo</Text>
+      <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '210px' }}>
+        <Text className="filter-label">Símbolo</Text>
         <Box w="100%">
           <Select
             isClearable
@@ -162,8 +170,8 @@ export default function FilterBar() {
           />
         </Box>
       </VStack>
-      <VStack align="start" spacing={0} w="240px">
-        <Text fontSize="xs" color="gray.400" mb={1}>Estrategias</Text>
+      <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '260px' }}>
+        <Text className="filter-label">Estrategias</Text>
         <Box w="100%">
           <Select
             isMulti
@@ -182,21 +190,25 @@ export default function FilterBar() {
           />
         </Box>
       </VStack>
-      <VStack align="start" spacing={0}>
-        <Text fontSize="xs" color="gray.400" mb={1}>Comentario</Text>
+      <VStack className="filter-item" align="start" spacing={1}>
+        <Text className="filter-label">Comentario</Text>
         <Input 
+          className="filter-input"
           type="search" 
           size="sm"
           placeholder="Contiene..." 
           value={filters.comment} 
           onChange={(e)=>setFilters({ ...filters, comment: e.target.value })}
-          borderColor="gray.700"
-          _hover={{ borderColor: "blue.500" }}
-          w="150px"
+          borderColor="var(--border)"
+          _hover={{ borderColor: "var(--accent)" }}
+          _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+          bg="var(--surface)"
+          color="var(--text)"
+          w="170px"
         />
       </VStack>
-      <VStack align="start" gap={0}>
-        <Text fontSize="xs" color="gray.400" mb={1}>Tipo</Text>
+      <VStack className="filter-item" align="start" gap={1}>
+        <Text className="filter-label">Tipo</Text>
         <NativeSelect.Root 
           size="sm"
           w="120px"
@@ -204,8 +216,11 @@ export default function FilterBar() {
           <NativeSelect.Field
             value={filters.operationType || 'all'} 
             onChange={(e)=>setFilters({ ...filters, operationType: e.target.value })}
-            borderColor="gray.700"
-            _hover={{ borderColor: "blue.500" }}
+            borderColor="var(--border)"
+            _hover={{ borderColor: "var(--accent)" }}
+            _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+            bg="var(--surface)"
+            color="var(--text)"
           >
             <option value="all">Todos</option>
             <option value="buy">Compra</option>
@@ -215,8 +230,8 @@ export default function FilterBar() {
         </NativeSelect.Root>
       </VStack>
 
-      <VStack align="start" spacing={0} w="180px">
-        <Text fontSize="xs" color="gray.400" mb={1}>Días Semana</Text>
+      <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '190px' }}>
+        <Text className="filter-label">Días Semana</Text>
         <Box w="100%">
           <Select
             isMulti
@@ -235,8 +250,8 @@ export default function FilterBar() {
         </Box>
       </VStack>
 
-      <VStack align="start" spacing={0}>
-        <Text fontSize="xs" color="gray.400" mb={1}>Duración (min)</Text>
+      <VStack className="filter-item" align="start" spacing={1}>
+        <Text className="filter-label">Duración (min)</Text>
         <HStack gap={1}>
            <FancyNumberInput 
              size="sm" 
@@ -256,10 +271,10 @@ export default function FilterBar() {
         </HStack>
       </VStack>
 
-      <HStack gap={2} pb={0.5}>
-        <Button size="sm" variant="outline" onClick={()=>setPreset(7)} colorScheme="gray">7D</Button>
-        <Button size="sm" variant="outline" onClick={()=>setPreset(30)} colorScheme="gray">30D</Button>
-        <Button size="sm" colorScheme="red" variant="ghost" onClick={clearFilters}>Limpiar</Button>
+      <HStack className="filter-actions-inline" gap={2} pb={0.5}>
+        <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(7)} colorScheme="gray">7D</Button>
+        <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(30)} colorScheme="gray">30D</Button>
+        <Button className="filter-clear-btn" size="sm" colorScheme="red" variant="ghost" onClick={clearFilters}>Limpiar</Button>
       </HStack>
     </Flex>
   )
