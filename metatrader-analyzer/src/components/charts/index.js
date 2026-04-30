@@ -20,6 +20,7 @@ export { default as EChartsStagnationAnalysis } from './EChartsStagnationAnalysi
 export { default as EChartsEfficiencyScatter } from './EChartsEfficiencyScatter'
 export { default as EChartsEfficientFrontier } from './EChartsEfficientFrontier'
 export { default as EChartsExpectancyRanking } from './EChartsExpectancyRanking'
+export { default as EChartsExpectancyFrequencyScatter } from './EChartsExpectancyFrequencyScatter'
 export { EChartsEquityCurve } from './EChartsEquityCurve'
 export { EChartsBarChart } from './EChartsBarChart'
 export { EChartsDrawdownChart } from './EChartsDrawdownChart'

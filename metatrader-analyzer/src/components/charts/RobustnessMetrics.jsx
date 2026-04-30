@@ -75,30 +75,38 @@ export default function RobustnessMetrics({ trades }) {
   if (!metrics) return null
 
   const MetricCard = ({ label, value, subValue, tooltip, color }) => (
-      <Box p={4} bg="var(--bg)" borderRadius="md" border="1px solid" borderColor="var(--border)">
-          <HStack justify="space-between" mb={2}>
-              <Text fontSize="xs" color="gray.500">{label}</Text>
+      <Box
+          p={4}
+          bg="blackAlpha.400"
+          borderRadius="xl"
+          border="1px solid"
+          borderColor="gray.700"
+          transition="all 0.2s"
+          _hover={{ borderColor: 'purple.500', transform: 'translateY(-2px)' }}
+      >
+          <HStack justify="space-between" mb={3}>
+              <Text fontSize="xs" color="gray.400" fontWeight="medium">{label}</Text>
               <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <span><Icon as={FaInfoCircle} color="gray.600" boxSize={3} /></span>
+                    <span><Icon as={FaInfoCircle} color="gray.500" boxSize={3} cursor="help" /></span>
                   </Tooltip.Trigger>
                   <Tooltip.Positioner>
-                      <Tooltip.Content bg="gray.700" color="white" px={2} py={1} borderRadius="sm" fontSize="xs">
+                      <Tooltip.Content bg="gray.700" color="white" px={3} py={2} borderRadius="md" fontSize="xs" maxW="250px">
                         <Tooltip.Arrow />
                         {tooltip}
                       </Tooltip.Content>
                   </Tooltip.Positioner>
               </Tooltip.Root>
           </HStack>
-          <Text fontSize="xl" fontWeight="bold" color={color || 'white'}>{value}</Text>
-          {subValue && <Text fontSize="xs" color="gray.400">{subValue}</Text>}
+          <Text fontSize="2xl" fontWeight="bold" color={color || 'white'} mb={1}>{value}</Text>
+          {subValue && <Text fontSize="xs" color="gray.500">{subValue}</Text>}
       </Box>
   )
 
   return (
-    <Box p={4} bg="var(--panel)" borderRadius="lg" border="1px solid" borderColor="var(--border)">
-       <Text fontSize="md" fontWeight="bold" mb={4}>Métricas de Robustez</Text>
-       <SimpleGrid columns={{ base: 2, md: 4 }} spacing={4}>
+    <Box p={5} bg="var(--panel)" borderRadius="xl" border="1px solid" borderColor="var(--border)">
+       <Text fontSize="lg" fontWeight="bold" mb={4} color="white">Métricas de Robustez</Text>
+       <SimpleGrid columns={{ base: 2, lg: 4 }} gap={4}>
            <MetricCard 
                label="Recovery Factor" 
                value={metrics.recoveryFactor.toFixed(2)} 

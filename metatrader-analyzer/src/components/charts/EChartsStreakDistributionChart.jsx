@@ -11,7 +11,11 @@ export default function EChartsStreakDistributionChart({ trades }) {
     const winStreaks = {}
     const lossStreaks = {}
     
-    const sorted = [...trades].sort((a, b) => (a.closeTime?.getTime() || 0) - (b.closeTime?.getTime() || 0))
+    const sorted = [...trades].sort((a, b) => {
+      const ta = a.closeTime ? new Date(a.closeTime).getTime() : 0
+      const tb = b.closeTime ? new Date(b.closeTime).getTime() : 0
+      return ta - tb
+    })
     
     let currentStreak = 0
     let type = 0 

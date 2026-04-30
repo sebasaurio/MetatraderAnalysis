@@ -22,7 +22,7 @@ import StabilityAnalysis from '../components/charts/StabilityAnalysis'
 import EChartsStagnationAnalysis from '../components/charts/EChartsStagnationAnalysis'
 import RobustnessMetrics from '../components/charts/RobustnessMetrics'
 import ScenarioSimulator from '../components/charts/ScenarioSimulator'
-import EChartsEfficiencyScatter from '../components/charts/EChartsEfficiencyScatter'
+import EChartsExpectancyFrequencyScatter from '../components/charts/EChartsExpectancyFrequencyScatter'
 import EChartsExpectancyRanking from '../components/charts/EChartsExpectancyRanking'
 import EChartsRollingPortfolioExpectancy from '../components/charts/EChartsRollingPortfolioExpectancy'
 import ConfidenceIntervalCard from '../components/ConfidenceIntervalCard'
@@ -289,10 +289,11 @@ export default function ExpectancyAnalysis() {
   const scatterData = useMemo(() => {
     return stats.map(s => ({
       name: s.strategy,
-      x: s.total, // Frequency
-      y: s.expectancy, // Expectancy
-      z: s.profitFactor, // Bubble size context (or could be Total Net)
+      expectancy: s.expectancy,
+      total: s.total,
+      profitFactor: s.profitFactor,
       net: s.totalNet,
+      winRate: s.winRate,
       selected: portfolioSelection.has(s.strategy)
     }))
   }, [stats, portfolioSelection])
@@ -364,11 +365,11 @@ export default function ExpectancyAnalysis() {
         {/* --- Top Section: Scatter & Explanation --- */}
         <SimpleGrid columns={{ base: 1, xl: 2 }} gap={2}>
           <Card title="Esperanza vs Frecuencia" minH="450px">
-            <EChartsEfficiencyScatter data={scatterData} />
+            <EChartsExpectancyFrequencyScatter data={scatterData} />
             <Text fontSize="xs" color="gray.500" mt={4} textAlign="center">
-              * Eje Y: Esperanza ($/trade) | Eje X: Cantidad de Trades | Burbuja: Profit Factor.
+              * Eje Y: Esperanza ($/trade) | Eje X: Cantidad de Trades | Tamaño Burbuja: Total trades.
               <br />
-              Las estrategias en la zona superior derecha son las ideales (Alta esperanza, alta frecuencia). Representa cuánto ganas en promedio por cada operación.
+              Las estrategias en la zona superior derecha son las ideales (Alta esperanza, alta frecuencia).
             </Text>
           </Card>
 
@@ -481,27 +482,32 @@ export default function ExpectancyAnalysis() {
                 {/* Selection List */}
                 <Box gridColumn={{ base: "span 1", md: "span 2" }}>
                     <Text mb={4} fontSize="sm" color="gray.400">Selecciona las estrategias para ver su Esperanza combinada:</Text>
-                    <SimpleGrid columns={{ base: 2, sm: 3, md: 4 }} spacing={4} maxHeight="300px" overflowY="auto" css={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { background: '#333' } }}>
+                    <SimpleGrid columns={{ base: 2, sm: 3, md: 4 }} spacing={3} gap={3} maxHeight="300px" overflowY="auto" css={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { background: '#333' } }}>
                         {stats.map(s => (
-                            <HStack 
-                                key={s.strategy} 
-                                as="button" 
+                            <Box
+                                key={s.strategy}
+                                as="button"
                                 onClick={() => toggleStrategy(s.strategy)}
-                                p={2} 
-                                borderRadius="md" 
-                                bg={portfolioSelection.has(s.strategy) ? 'rgba(99,102,241,0.2)' : 'transparent'} 
+                                p={3}
+                                borderRadius="lg"
+                                bg={portfolioSelection.has(s.strategy) ? 'rgba(99,102,241,0.2)' : 'rgba(0,0,0,0.2)'}
                                 border="1px solid"
                                 borderColor={portfolioSelection.has(s.strategy) ? 'var(--accent)' : 'var(--border)'}
-                                _hover={{ borderColor: 'var(--accent)' }}
-                                justifyContent="space-between"
+                                _hover={{ borderColor: 'var(--accent)', bg: portfolioSelection.has(s.strategy) ? 'rgba(99,102,241,0.3)' : 'rgba(99,102,241,0.1)' }}
+                                transition="all 0.2s"
+                                cursor="pointer"
+                                display="flex"
+                                flexDirection="column"
+                                alignItems="stretch"
+                                gap={2}
                             >
-                                <Text fontSize="xs" isTruncated title={s.strategy} fontWeight={portfolioSelection.has(s.strategy) ? "bold" : "normal"}>
+                                <Text fontSize="xs" isTruncated title={s.strategy} fontWeight={portfolioSelection.has(s.strategy) ? "bold" : "normal"} color={portfolioSelection.has(s.strategy) ? 'white' : 'gray.300'}>
                                     {s.strategy}
                                 </Text>
-                                <Badge colorScheme={s.expectancy > 0 ? 'green' : 'red'} fontSize="xx-small">
+                                <Badge colorScheme={s.expectancy > 0 ? 'green' : 'red'} fontSize="xx-small" alignSelf="flex-start">
                                     {formatCurrency(s.expectancy)}
                                 </Badge>
-                            </HStack>
+                            </Box>
                         ))}
                     </SimpleGrid>
 
