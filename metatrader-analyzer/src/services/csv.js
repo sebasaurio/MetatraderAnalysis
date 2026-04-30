@@ -36,11 +36,20 @@ export function validateHeaders(fields = []) {
 }
 
 export function extractStrategy(comment) {
-  const s = stripBrackets(comment)
+  // First remove bracketed content like [sl 4915.871]
+  const s = String(comment ?? '').replace(/\[[^\]]*\]/g, '').trim()
   if (!s) return 'Unknown'
-  const m = String(s).match(/Strategy_\d+(?:_\d+)+/)
-  if (m) return m[0]
-  return String(s).trim() || 'Unknown'
+  // Match "Strategy" followed by version-like pattern (spaces, dots, underscores, hyphens)
+  // e.g. "Strategy 3.4.131", "Strategy_5_10_18", "Strategy-1.2.3"
+  const m = s.match(/Strategy[\s._-]+\d+(?:[\s._-]+\d+)*/)
+  if (m) {
+    const strategy = m[0]
+    // Remove one occurrence and check if doubled (e.g. "Strategy 3.4.131Strategy 3.4.131")
+    const rest = s.replace(strategy, '')
+    if (rest.trim() === strategy) return strategy
+    return strategy
+  }
+  return s || 'Unknown'
 }
 
 function stripBrackets(s) {

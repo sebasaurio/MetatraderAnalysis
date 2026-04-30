@@ -753,7 +753,7 @@ export default function MaeMfeAnalysis() {
                   title={
                       <Flex align="center" gap={2}>
                           <Icon as={FaChartLine} color="red.400" />
-                          <Text>Análisis de Drawdown (Underwater Chart)</Text>
+                          <Text>Análisis de Drawdown</Text>
                       </Flex>
                   }
                   right={<TooltipIcon text="Porcentaje de caída desde el máximo histórico de la cuenta en cada momento." />}

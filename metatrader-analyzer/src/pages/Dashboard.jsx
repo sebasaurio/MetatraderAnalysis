@@ -5,14 +5,54 @@ import Overview from '../components/Overview'
 import Card from '../components/ui/Card'
 import { formatCurrency } from '../shared/config/format'
 import { EChartsEquityCurve } from '../components/charts/EChartsEquityCurve'
-import { EChartsUnderwater } from '../components/charts/EChartsUnderwater'
 import { EChartsBarChart } from '../components/charts/EChartsBarChart'
 import { selectFilteredTrades, applyWeights } from '../features/trades/selectors'
-import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown, buildUnderwater } from '../shared/utils/series'
+import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
 import FilterBar from '../components/FilterBar'
 import { Box, Flex, Heading, Text, Button, Input, SimpleGrid, Stat, Icon } from '@chakra-ui/react'
 import { toaster } from '../components/ui/toaster'
 import { FaUpload } from 'react-icons/fa'
+import { FiTrendingUp, FiTrendingDown } from 'react-icons/fi'
+
+const TrendBadge = ({ value, suffix = '%' }) => {
+  if (!value || !Number.isFinite(value)) return null
+  const isPositive = value >= 0
+  return (
+    <Box
+      display="inline-flex"
+      alignItems="center"
+      gap={1}
+      px={2}
+      py={0.5}
+      borderRadius="999px"
+      bg={isPositive ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'}
+      border="1px solid"
+      borderColor={isPositive ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}
+      ml={2}
+    >
+      <Icon as={isPositive ? FiTrendingUp : FiTrendingDown} color={isPositive ? 'green.400' : 'red.400'} boxSize={3} />
+      <Text fontSize="xs" fontWeight="700" color={isPositive ? 'green.400' : 'red.400'}>
+        {isPositive ? '+' : ''}{value.toFixed(1)}{suffix}
+      </Text>
+    </Box>
+  )
+}
+
+const MetricCard = ({ title, label, value, color, trend, trendSuffix, icon: IconEl, chart }) => (
+  <Card title={title}>
+    <Flex align="center" justify="space-between">
+      <Stat.Root>
+        <Stat.Label color="gray.400" fontSize="xs">{label}</Stat.Label>
+        <Stat.ValueText color={color} fontSize="xl" fontWeight="800">
+          {value}
+        </Stat.ValueText>
+        <TrendBadge value={trend} suffix={trendSuffix} />
+      </Stat.Root>
+      {IconEl && <Icon as={IconEl} boxSize={6} color={color} opacity={0.6} />}
+    </Flex>
+    {chart && <Box h="60px" mt={2}>{chart}</Box>}
+  </Card>
+)
 
 export default function Dashboard() {
   const {
@@ -32,10 +72,28 @@ export default function Dashboard() {
   const equitySeries = useMemo(() => buildEquitySeries(filteredTrades), [filteredTrades])
   const balance = equitySeries.length ? equitySeries[equitySeries.length - 1].equity : 0
   const maxDD = useMemo(() => computeMaxDrawdown(equitySeries), [equitySeries])
-  const underwaterSeries = useMemo(() => buildUnderwater(filteredTrades), [filteredTrades])
   const daily = useMemo(() => buildDailyPnl(filteredTrades), [filteredTrades])
   const bestDay = daily.length ? Math.max(...daily.map(d => d.pnl)) : 0
   const worstDay = daily.length ? Math.min(...daily.map(d => d.pnl)) : 0
+
+  // Trend: compare last 7 days PnL vs previous 7 days
+  const weekTrend = useMemo(() => {
+    if (daily.length < 2) return null
+    const sorted = [...daily].sort((a, b) => a.day.localeCompare(b.day))
+    const last7 = sorted.slice(-7)
+    const prev7 = sorted.slice(-14, -7)
+    if (last7.length === 0 || prev7.length === 0) return null
+    const last7Sum = last7.reduce((s, d) => s + d.pnl, 0)
+    const prev7Sum = prev7.reduce((s, d) => s + d.pnl, 0)
+    if (prev7Sum === 0) return null
+    return (last7Sum / Math.abs(prev7Sum)) * 100
+  }, [daily])
+
+  const weekPnl = useMemo(() => {
+    if (daily.length === 0) return 0
+    const sorted = [...daily].sort((a, b) => a.day.localeCompare(b.day))
+    return sorted.slice(-7).reduce((s, d) => s + d.pnl, 0)
+  }, [daily])
 
   async function handleFile(e) {
     const file = e.target.files?.[0]
@@ -93,48 +151,44 @@ export default function Dashboard() {
       {filteredTrades && filteredTrades.length > 0 && (
         <Box mb={10}>
           <SimpleGrid columns={{ base: 1, md: 2, lg: 3, xl: 5 }} gap={8}>
-            <Card title="Balance">
-              <Stat.Root>
-                <Stat.Label color="gray.400">Acumulado</Stat.Label>
-                <Stat.ValueText color={balance >= 0 ? 'green.400' : 'red.400'}>{formatCurrency(balance)}</Stat.ValueText>
-              </Stat.Root>
-              <Box h="60px" mt={2}>
-                <EChartsEquityCurve data={equitySeries} isMini={true} height="60px" color="#7c83ff" />
-              </Box>
-            </Card>
+            <MetricCard
+              title="Balance"
+              label="Acumulado"
+              value={formatCurrency(balance)}
+              color={balance >= 0 ? 'green.400' : 'red.400'}
+              trend={weekTrend}
+              chart={<EChartsEquityCurve data={equitySeries} isMini={true} height="60px" color="#7c83ff" />}
+            />
 
-            <Card title="Max Drawdown">
-              <Stat.Root>
-                <Stat.Label color="gray.400">Peak→Trough</Stat.Label>
-                <Stat.ValueText color="red.400">{formatCurrency(-Math.abs(maxDD))}</Stat.ValueText>
-              </Stat.Root>
-              <Box h="60px" mt={2}>
-                <EChartsUnderwater data={underwaterSeries} isMini={true} height="60px" />
-              </Box>
-            </Card>
+            <MetricCard
+              title="Semana"
+              label="PnL 7 días"
+              value={formatCurrency(weekPnl)}
+              color={weekPnl >= 0 ? 'green.400' : 'red.400'}
+              trend={weekTrend}
+              chart={<EChartsBarChart data={daily.slice(-14)} dataKey="pnl" categoryKey="day" isMini={true} height="60px" color={weekPnl >= 0 ? '#10b981' : '#ef4444'} />}
+            />
 
-            <Card title="Best Day PNL">
-              <Stat.Root>
-                <Stat.Label color="gray.400">Máximo diario</Stat.Label>
-                <Stat.ValueText color="green.400">{formatCurrency(bestDay)}</Stat.ValueText>
-              </Stat.Root>
-            </Card>
+            <MetricCard
+              title="Max Drawdown"
+              label="Peak→Trough"
+              value={formatCurrency(-Math.abs(maxDD))}
+              color="red.400"
+            />
 
-            <Card title="Worst Day PNL">
-              <Stat.Root>
-                <Stat.Label color="gray.400">Mínimo diario</Stat.Label>
-                <Stat.ValueText color="red.400">{formatCurrency(worstDay)}</Stat.ValueText>
-              </Stat.Root>
-            </Card>
+            <MetricCard
+              title="Best Day"
+              label="Máximo diario"
+              value={formatCurrency(bestDay)}
+              color="green.400"
+            />
 
-            <Card title="Daily PNL (mini)">
-              <Stat.Root>
-                <Stat.Label color="gray.400">Por día</Stat.Label>
-              </Stat.Root>
-              <Box h="60px" mt={2}>
-                <EChartsBarChart data={daily} dataKey="pnl" categoryKey="day" isMini={true} height="60px" color="#7c83ff" />
-              </Box>
-            </Card>
+            <MetricCard
+              title="Worst Day"
+              label="Mínimo diario"
+              value={formatCurrency(worstDay)}
+              color="red.400"
+            />
           </SimpleGrid>
         </Box>
       )}

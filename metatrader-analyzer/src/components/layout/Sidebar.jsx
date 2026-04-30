@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp, FiShield, FiMenu, FiX } from 'react-icons/fi'
+import { FiGrid, FiBarChart2, FiList, FiChevronDown, FiCheckCircle, FiTarget, FiEdit, FiTrendingUp, FiShield, FiMenu, FiX, FiPieChart } from 'react-icons/fi'
 
 const navItems = [
   { to: '/dashboard', icon: FiGrid, label: 'Dashboard' },
-  { to: '/overview', icon: FiBarChart2, label: 'Resumen' },
+  { to: '/portfolio', icon: FiPieChart, label: 'Portfolio' },
   { to: '/expectancy', icon: FiTarget, label: 'Esperanza' },
   { to: '/selection', icon: FiCheckCircle, label: 'Selección' },
   { to: '/risk', icon: FiShield, label: 'Riesgo' },

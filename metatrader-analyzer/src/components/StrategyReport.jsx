@@ -30,8 +30,7 @@ export default function StrategyReport({ trades, selected = [], onSelectStrategi
   }
 
   return (
-    <section className="panel">
-      <h2>Reporte por Estrategia</h2>
+    <div>
       <div className="actions" style={{ marginBottom: 8 }}>
         <label>
           <input
@@ -106,6 +105,6 @@ export default function StrategyReport({ trades, selected = [], onSelectStrategi
         </table>
       </div>
       <p className="hint">Sugerencia: prioriza estrategias con Profit Factor alto y Expectancy positivo estable.</p>
-    </section>
+    </div>
   )
 }

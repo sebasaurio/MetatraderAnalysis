@@ -36,7 +36,7 @@ export default function EChartsStagnationAnalysis({ trades }) {
             peakDate = t.closeTime
             currentStagnationStart = null
         } else {
-            // Underwater
+            // Below peak
             if (!currentStagnationStart) currentStagnationStart = t.closeTime
         }
     }

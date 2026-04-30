@@ -154,6 +154,19 @@ export function computeStats(trades) {
     const sortinoLike = downsideStd > 0 ? (expectancy / Math.abs(downsideStd)) : Infinity
     const calmarRatio = recoveryFactor // alias de recuperación (retorno acumulado / max drawdown)
 
+    // Annualized Sharpe (252 trading days)
+    const tradesPerYear = total // Approx — would need date range for exact
+    const sharpeAnnualized = stdDevProfit > 0 ? sharpeLike * Math.sqrt(252 / Math.max(tradesPerYear, 1)) : 0
+    const sortinoAnnualized = downsideStd > 0 ? sortinoLike * Math.sqrt(252 / Math.max(tradesPerYear, 1)) : 0
+
+    // Skewness and Kurtosis
+    const skewness = profits.length > 2
+      ? (profits.reduce((sum, p) => sum + Math.pow((p - expectancy) / (stdDevProfit || 1), 3), 0) / total)
+      : 0
+    const kurtosis = profits.length > 3
+      ? (profits.reduce((sum, p) => sum + Math.pow((p - expectancy) / (stdDevProfit || 1), 4), 0) / total) - 3
+      : 0
+
     // SQN (System Quality Number) - Van Tharp
     // SQN = (Expectancy / StdDev) * Sqrt(N)
     const sqn = (stdDevProfit > 0 && total > 0) 
@@ -195,6 +208,10 @@ export function computeStats(trades) {
       sharpeLike,
       sortinoLike,
       calmarRatio,
+      sharpeAnnualized,
+      sortinoAnnualized,
+      skewness,
+      kurtosis,
       daysSinceHigh,
       sqn,
       kellyPct

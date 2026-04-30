@@ -1,131 +1,120 @@
 import React, { useMemo } from 'react';
 import { BaseEChart } from './BaseEChart';
-import { formatCurrency } from '../../shared/config/format';
-import { format } from 'date-fns';
 import { COLORS } from '../../shared/constants/colors';
+import { format } from 'date-fns';
 
-const getTime = (v) => {
-    if (!v) return 0;
-    const d = new Date(v);
-    return Number.isNaN(d.getTime()) ? 0 : d.getTime();
-};
+function buildUnderwaterSeries(trades, strategy) {
+    const stratTrades = trades.filter(t => !strategy || t.strategy === strategy);
+    stratTrades.sort((a, b) => {
+        const ta = new Date(a.closeTime || a.openTime).getTime();
+        const tb = new Date(b.closeTime || b.openTime).getTime();
+        return ta - tb;
+    });
+
+    let peak = 0;
+    let cum = 0;
+    const data = [];
+
+    stratTrades.forEach(t => {
+        cum += Number(t.netProfit || 0);
+        if (cum > peak) peak = cum;
+        const dd = peak > 0 ? ((peak - cum) / peak) * 100 : 0;
+        data.push([
+            new Date(t.closeTime || t.openTime).getTime(),
+            -Math.abs(dd)
+        ]);
+    });
+
+    return data;
+}
 
 export default function EChartsUnderwaterComparison({ trades, selectedStrategies }) {
     const option = useMemo(() => {
         if (!trades || trades.length === 0) return {};
 
-        const strategyTrades = {};
-        selectedStrategies.forEach(s => strategyTrades[s] = []);
-        
-        trades.forEach(t => {
-            if (strategyTrades[t.strategy]) {
-                strategyTrades[t.strategy].push(t);
-            }
-        });
+        const strategies = selectedStrategies.length ? selectedStrategies : Array.from(new Set(trades.map(t => t.strategy)));
 
-        const series = selectedStrategies.map((strategy, idx) => {
-            const sTrades = strategyTrades[strategy];
-            sTrades.sort((a, b) => getTime(a.closeTime || a.openTime) - getTime(b.closeTime || b.openTime));
-
-            let cum = 0;
-            let peak = -Infinity;
-            const data = sTrades.map(t => {
-                cum += Number(t.netProfit || 0);
-                if (cum > peak) peak = cum;
-                // Calculate percentage drawdown relative to peak? 
-                // The original logic was: const dd = nextMax > 0 ? ((next - nextMax) / nextMax) * 100 : 0
-                // If peak (nextMax) is 0 or negative, it returns 0.
-                
-                // Let's match original logic carefully.
-                // original:
-                // const prevMax = maxHigh.get(k) || 0
-                // const nextMax = Math.max(prevMax, next)
-                // const dd = nextMax > 0 ? ((next - nextMax) / nextMax) * 100 : 0
-                
-                // My local peak tracking:
-                // peak starts at -Infinity.
-                // If we assume starting balance is 0, peak might be 0 initially.
-                // But equity can be negative.
-                // The original code initialized `maxHigh` map entries to undefined -> 0.
-                // So peak starts at 0.
-                
-                const effectivePeak = Math.max(0, peak); // Actually original code does `maxHigh.get(k) || 0`.
-                // If equity is always negative, peak is 0.
-                
-                let dd = 0;
-                if (effectivePeak > 0) {
-                     dd = ((cum - effectivePeak) / effectivePeak) * 100;
-                }
-                
-                return [
-                    getTime(t.closeTime || t.openTime),
-                    dd
-                ];
-            });
-
+        const series = strategies.map((strategy, idx) => {
+            const color = COLORS[idx % COLORS.length];
             return {
                 name: strategy,
                 type: 'line',
-                data: data,
+                data: buildUnderwaterSeries(trades, strategy),
                 showSymbol: false,
-                step: 'end',
-                lineStyle: { width: 2 },
-                itemStyle: { color: COLORS[idx % COLORS.length] },
-                emphasis: { focus: 'series' }
+                smooth: 0.3,
+                lineStyle: { width: 2, color },
+                areaStyle: {
+                    color: {
+                        type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+                        colorStops: [
+                            { offset: 0, color: color + '60' },
+                            { offset: 1, color: color + '05' }
+                        ]
+                    }
+                },
+                emphasis: { focus: 'series', lineStyle: { width: 3 } }
             };
         });
 
         return {
+            backgroundColor: 'transparent',
             tooltip: {
                 trigger: 'axis',
+                backgroundColor: '#0f172a',
+                borderColor: '#1e293b',
+                borderWidth: 1,
+                textStyle: { color: '#f1f5f9', fontSize: 12, fontFamily: 'Inter, system-ui' },
+                padding: [10, 14],
                 formatter: (params) => {
-                    if (!params || params.length === 0) return '';
-                    const date = format(new Date(params[0].axisValue), 'dd MMM yyyy HH:mm');
-                    let html = `<div>${date}</div>`;
+                    if (!params?.length) return '';
+                    const date = format(new Date(params[0].axisValue), 'dd MMM yyyy');
+                    let html = `<div style="font-size:11px;color:#94a3b8;margin-bottom:8px">${date}</div>`;
                     params.forEach(p => {
-                         const val = p.value[1].toFixed(2) + '%';
-                         html += `<div style="color:${p.color}">${p.seriesName}: ${val}</div>`;
+                        html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:20px;margin:4px 0">
+                            <span style="display:flex;align-items:center;gap:6px">
+                                <span style="display:inline-block;width:10px;height:3px;background:${p.color};border-radius:1px"></span>
+                                <span style="color:#cbd5e1">${p.seriesName}</span>
+                            </span>
+                            <span style="font-weight:700;color:#ef4444">${p.value[1].toFixed(2)}%</span>
+                        </div>`;
                     });
                     return html;
                 }
             },
             legend: {
-                data: selectedStrategies,
-                textStyle: { color: '#9ca3af' },
-                bottom: 0
+                data: strategies,
+                textStyle: { color: '#94a3b8', fontSize: 12, fontFamily: 'Inter, system-ui' },
+                bottom: 10,
+                icon: 'rect',
+                itemWidth: 20,
+                itemHeight: 3,
+                itemGap: 20
             },
-            grid: {
-                top: 20,
-                right: 20,
-                bottom: 60,
-                left: 60,
-                containLabel: true
-            },
+            grid: { top: 20, right: 30, bottom: 60, left: 60 },
             xAxis: {
                 type: 'time',
                 axisLabel: {
-                    formatter: (value) => format(new Date(value), 'dd/MM'),
-                    color: '#9ca3af'
+                    formatter: (value) => format(new Date(value), 'MMM yy'),
+                    color: '#64748b',
+                    fontSize: 11,
+                    fontFamily: 'Inter, system-ui'
                 },
-                axisLine: { lineStyle: { color: '#374151' } },
+                axisLine: { lineStyle: { color: '#1e293b' } },
                 splitLine: { show: false }
             },
             yAxis: {
                 type: 'value',
-                axisLabel: {
-                    formatter: '{value}%',
-                    color: '#9ca3af'
-                },
-                splitLine: { lineStyle: { type: 'dashed', color: '#374151' } }
+                name: 'Drawdown (%)',
+                nameLocation: 'middle',
+                nameGap: 45,
+                nameTextStyle: { color: '#64748b', fontSize: 11, fontFamily: 'Inter, system-ui' },
+                axisLabel: { formatter: (v) => `${v.toFixed(0)}%`, color: '#64748b', fontSize: 11, fontFamily: 'Inter, system-ui' },
+                splitLine: { lineStyle: { type: 'solid', color: '#1e293b' } },
+                axisLine: { show: false }
             },
-            series: series
+            series
         };
     }, [trades, selectedStrategies]);
 
-    return (
-        <section className="panel">
-            <h2>Drawdown por Estrategia</h2>
-            <BaseEChart option={option} height="80vh" />
-        </section>
-    );
+    return <BaseEChart option={option} height="500px" />;
 }

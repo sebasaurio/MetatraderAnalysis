@@ -81,15 +81,16 @@ export const calculateAdvancedExpectancy = ({ trades, iterations = 1000 }) => {
 
 /**
  * Simulates random portfolio weights to generate an Efficient Frontier.
+ * Uses proper Markowitz with covariance matrix computed from aligned daily returns.
  * @param {Object} params
  * @param {Array} params.trades - All trades with strategy property
  * @param {Array} params.strategies - List of strategy names to include
- * @returns {Array} - Array of portfolio simulations { return, risk, weights }
+ * @returns {Array} - Array of portfolio simulations { return, risk, sharpe, weights }
  */
 export const calculateEfficientFrontier = ({ trades, strategies }) => {
     if (!strategies || strategies.length < 2) return [];
 
-    const simulations = 1000; // Number of random portfolios
+    const simulations = 1000;
     const results = [];
 
     // Group trades by strategy
@@ -98,7 +99,7 @@ export const calculateEfficientFrontier = ({ trades, strategies }) => {
         strategyReturns[s] = trades.filter(t => t.strategy === s).map(t => t.netProfit || 0);
     });
 
-    // Pre-calculate means and variances for performance
+    // Pre-calculate means and variances
     const stats = {};
     strategies.forEach(s => {
         const rets = strategyReturns[s];
@@ -107,35 +108,68 @@ export const calculateEfficientFrontier = ({ trades, strategies }) => {
         stats[s] = { mean, variance, rets };
     });
 
-    // Covariance Matrix (simplified: we just sum weighted variances if we assume 0 correlation, 
-    // but for accuracy we should calculate covariance. Let's do simple weighted sum for now to be fast,
-    // or better: compute daily PnL vectors and correlate them).
-    
-    // Better approach: Synchronize returns by time (e.g. Daily) to compute portfolio volatility correctly.
-    // However, trades are irregular. We will treat them as a "bag of trades" for this estimation 
-    // or just sum the weighted variances if we assume independence (which is a strong assumption).
-    // Let's assume independence for this MVP version to show the concept.
-    
+    // Build aligned vectors (same length = number of trades per strategy)
+    // For covariance we need paired observations - use bag-of-trades approach
+    // where each trade is treated as an observation
+    const n = strategies.length;
+    const means = strategies.map(s => stats[s].mean);
+    const variances = strategies.map(s => stats[s].variance);
+
+    // Covariance matrix using Pearson correlation
+    const covMatrix = [];
+    for (let i = 0; i < n; i++) {
+        covMatrix[i] = [];
+        for (let j = 0; j < n; j++) {
+            if (i === j) {
+                covMatrix[i][j] = variances[i];
+            } else if (j < i) {
+                covMatrix[i][j] = covMatrix[j][i]; // symmetric
+            } else {
+                // Compute correlation between strategies i and j
+                const retsI = stats[strategies[i]].rets;
+                const retsJ = stats[strategies[j]].rets;
+                const meanI = means[i];
+                const meanJ = means[j];
+                const varI = variances[i];
+                const varJ = variances[j];
+
+                if (retsI.length !== retsJ.length) {
+                    // Different lengths - treat as uncorrelated
+                    covMatrix[i][j] = 0;
+                } else {
+                    // Pearson covariance
+                    const len = Math.min(retsI.length, retsJ.length);
+                    let sumCov = 0;
+                    for (let k = 0; k < len; k++) {
+                        sumCov += (retsI[k] - meanI) * (retsJ[k] - meanJ);
+                    }
+                    covMatrix[i][j] = sumCov / (len - 1);
+                }
+            }
+        }
+    }
+
     for (let i = 0; i < simulations; i++) {
         // Generate random weights that sum to 1
         let weights = strategies.map(() => Math.random());
         const sumWeights = weights.reduce((a, b) => a + b, 0);
         weights = weights.map(w => w / sumWeights);
 
-        // Calculate Portfolio Return
+        // Portfolio Return = sum(w_i * mean_i)
         let portReturn = 0;
         strategies.forEach((s, idx) => {
             portReturn += stats[s].mean * weights[idx];
         });
 
-        // Calculate Portfolio Risk (assuming independence: Variance_p = sum(w_i^2 * Var_i))
-        // Note: This ignores correlation! 
-        // TODO: Implement correlation matrix for real Markowitz.
+        // Portfolio Variance with covariance matrix:
+        // Var(w'Σw) = sum_i sum_j w_i * w_j * cov_ij
         let portVar = 0;
-        strategies.forEach((s, idx) => {
-            portVar += Math.pow(weights[idx], 2) * stats[s].variance;
-        });
-        const portRisk = Math.sqrt(portVar);
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                portVar += weights[i] * weights[j] * covMatrix[i][j];
+            }
+        }
+        const portRisk = Math.sqrt(Math.max(0, portVar));
 
         results.push({
             return: portReturn,

@@ -10,13 +10,17 @@ import { calculateSmartInsights } from './analysis/handlers/insightsHandler.js'
 import { calculateAnomalyDetection } from './analysis/handlers/anomalyHandler.js'
 import { calculateComparison } from './analysis/handlers/comparisonHandler.js'
 import { calculateAdvancedExpectancy, calculateEfficientFrontier } from './analysis/handlers/expectancyHandler.js'
+import { calculateDrawdownAnalytics } from './analysis/handlers/drawdownHandler.js'
+import { calculateTailRisk } from './analysis/handlers/tailRiskHandler.js'
+import { calculateConsecutiveLossAnalysis } from './analysis/handlers/consecutiveLossHandler.js'
+import { calculateRMultiple } from './analysis/handlers/rMultipleHandler.js'
+import { calculateRollingMetrics } from './analysis/handlers/rollingMetricsHandler.js'
 
 self.onmessage = (e) => {
   const data = e.data
-  // Handle old format (backward compatibility) or new format with type
   const payload = data.payload || data
   const type = data.type || (payload.filteredData ? 'MAE_MFE_ANALYSIS' : 'UNKNOWN')
-  const id = data.id // To match response with request if needed
+  const id = data.id
 
   const handlers = {
       'RUN_ADVANCED_EXPECTANCY': { fn: calculateAdvancedExpectancy, resType: 'ADVANCED_EXPECTANCY_RESULT' },
@@ -27,6 +31,11 @@ self.onmessage = (e) => {
       'RUN_SMART_INSIGHTS': { fn: calculateSmartInsights, resType: 'SMART_INSIGHTS_RESULT' },
       'RUN_ANOMALY_DETECTION': { fn: calculateAnomalyDetection, resType: 'ANOMALY_DETECTION_RESULT' },
       'RUN_COMPARISON_ANALYSIS': { fn: calculateComparison, resType: 'COMPARISON_ANALYSIS_RESULT' },
+      'RUN_DRAWDOWN_ANALYTICS': { fn: calculateDrawdownAnalytics, resType: 'DRAWDOWN_ANALYTICS_RESULT' },
+      'RUN_TAIL_RISK': { fn: calculateTailRisk, resType: 'TAIL_RISK_RESULT' },
+      'RUN_CONSECUTIVE_LOSS': { fn: calculateConsecutiveLossAnalysis, resType: 'CONSECUTIVE_LOSS_RESULT' },
+      'RUN_R_MULTIPLE': { fn: calculateRMultiple, resType: 'R_MULTIPLE_RESULT' },
+      'RUN_ROLLING_METRICS': { fn: calculateRollingMetrics, resType: 'ROLLING_METRICS_RESULT' },
       'MAE_MFE_ANALYSIS': { fn: calculateMaeMfe },
       'RISK_OF_RUIN': { fn: calculateRiskOfRuin },
       'MONTE_CARLO': { fn: calculateMonteCarlo },

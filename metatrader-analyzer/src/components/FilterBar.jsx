@@ -1,11 +1,17 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Select from 'react-select'
 import { useStore } from '../store/useStore'
-import { Flex, Box, Input, Button, NativeSelect, Text, VStack, HStack } from '@chakra-ui/react'
+import { usePrefsStore } from '../store/usePrefsStore'
+import { Flex, Box, Input, Button, NativeSelect, Text, VStack, HStack, Icon } from '@chakra-ui/react'
+import { FiSave, FiChevronDown, FiChevronUp } from 'react-icons/fi'
 import FancyNumberInput from './ui/FancyNumberInput'
+import { AnimatePresence, motion } from 'framer-motion'
 
 export default function FilterBar() {
   const { trades, filters, setFilters, selectedStrategies, setSelectedStrategies } = useStore()
+  const { filterPresets, addFilterPreset, removeFilterPreset } = usePrefsStore()
+  const [presetName, setPresetName] = useState('')
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const stripBrackets = (s) => String(s ?? '').replace(/\[[^\]]*\]/g, '').trim()
 
@@ -118,164 +124,274 @@ export default function FilterBar() {
   }
 
   return (
-    <Flex className="modern-filterbar" wrap="wrap" gap={3} mt={2} alignItems="flex-end">
-      <VStack className="filter-item" align="start" spacing={1}>
-        <Text className="filter-label">Inicio</Text>
-        <Input 
-          className="filter-input"
-          type="date" 
-          size="sm"
-          value={filters.start} 
-          onChange={(e)=>setFilters({ ...filters, start: e.target.value })} 
-          borderColor="var(--border)"
-          _hover={{ borderColor: "var(--accent)" }}
-          _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
-          bg="var(--surface)"
-          color="var(--text)"
-          w="148px"
-        />
-      </VStack>
-      <VStack className="filter-item" align="start" spacing={1}>
-        <Text className="filter-label">Fin</Text>
-        <Input 
-          className="filter-input"
-          type="date" 
-          size="sm"
-          value={filters.end} 
-          onChange={(e)=>setFilters({ ...filters, end: e.target.value })} 
-          borderColor="var(--border)"
-          _hover={{ borderColor: "var(--accent)" }}
-          _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
-          bg="var(--surface)"
-          color="var(--text)"
-          w="148px"
-        />
-      </VStack>
-      <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '210px' }}>
-        <Text className="filter-label">Símbolo</Text>
-        <Box w="100%">
-          <Select
-            isClearable
-            className="react-select"
-            classNamePrefix="rs"
-            placeholder="Selecciona..."
-            options={symbolOptions}
-            value={filters.symbol ? { value: filters.symbol, label: filters.symbol } : null}
-            onChange={(opt) => setFilters({ ...filters, symbol: opt?.value || '' })}
-            menuPortalTarget={document.body}
-            styles={selectStyles}
-            theme={selectTheme}
-            menuPlacement="auto"
-            menuShouldScrollIntoView
-          />
-        </Box>
-      </VStack>
-      <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '260px' }}>
-        <Text className="filter-label">Estrategias</Text>
-        <Box w="100%">
-          <Select
-            isMulti
-            isClearable
-            className="react-select"
-            classNamePrefix="rs"
-            placeholder="Selecciona..."
-            options={strategyOptions}
-            value={strategyOptions.filter(o => selectedStrategies.includes(o.value))}
-            onChange={(vals) => setSelectedStrategies((vals || []).map(v => v.value))}
-            menuPortalTarget={document.body}
-            styles={selectStyles}
-            theme={selectTheme}
-            menuPlacement="auto"
-            menuShouldScrollIntoView
-          />
-        </Box>
-      </VStack>
-      <VStack className="filter-item" align="start" spacing={1}>
-        <Text className="filter-label">Comentario</Text>
-        <Input 
-          className="filter-input"
-          type="search" 
-          size="sm"
-          placeholder="Contiene..." 
-          value={filters.comment} 
-          onChange={(e)=>setFilters({ ...filters, comment: e.target.value })}
-          borderColor="var(--border)"
-          _hover={{ borderColor: "var(--accent)" }}
-          _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
-          bg="var(--surface)"
-          color="var(--text)"
-          w="170px"
-        />
-      </VStack>
-      <VStack className="filter-item" align="start" gap={1}>
-        <Text className="filter-label">Tipo</Text>
-        <NativeSelect.Root 
-          size="sm"
-          w="120px"
-        >
-          <NativeSelect.Field
-            value={filters.operationType || 'all'} 
-            onChange={(e)=>setFilters({ ...filters, operationType: e.target.value })}
-            borderColor="var(--border)"
-            _hover={{ borderColor: "var(--accent)" }}
-            _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
-            bg="var(--surface)"
-            color="var(--text)"
-          >
-            <option value="all">Todos</option>
-            <option value="buy">Compra</option>
-            <option value="sell">Venta</option>
-          </NativeSelect.Field>
-          <NativeSelect.Indicator />
-        </NativeSelect.Root>
-      </VStack>
-
-      <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '190px' }}>
-        <Text className="filter-label">Días Semana</Text>
-        <Box w="100%">
-          <Select
-            isMulti
-            isClearable
-            className="react-select"
-            classNamePrefix="rs"
-            placeholder="Todos"
-            options={dayOptions}
-            value={dayOptions.filter(o => (filters.daysOfWeek || []).includes(o.value))}
-            onChange={(vals) => setFilters({ ...filters, daysOfWeek: (vals || []).map(v => v.value) })}
-            menuPortalTarget={document.body}
-            styles={selectStyles}
-            theme={selectTheme}
-            menuPlacement="auto"
-          />
-        </Box>
-      </VStack>
-
-      <VStack className="filter-item" align="start" spacing={1}>
-        <Text className="filter-label">Duración (min)</Text>
-        <HStack gap={1}>
-           <FancyNumberInput 
-             size="sm" 
-             placeholder="Min" 
-             w="70px" 
-             value={filters.minDuration || ''}
-             onChange={(val) => setFilters({ ...filters, minDuration: val })}
-           />
-           <Text color="gray.500">-</Text>
-           <FancyNumberInput 
-             size="sm" 
-             placeholder="Max" 
-             w="70px" 
-             value={filters.maxDuration || ''}
-             onChange={(val) => setFilters({ ...filters, maxDuration: val })}
-           />
+    <Flex className="modern-filterbar" direction="column" gap={3} mt={2}>
+      {/* Core Filters Row */}
+      <Flex className="filter-core" wrap="wrap" gap={3} alignItems="flex-end">
+        {/* Date Range */}
+        <HStack className="filter-group" gap={2} align="flex-end">
+          <VStack className="filter-item" align="start" spacing={1}>
+            <Text className="filter-label">Inicio</Text>
+            <Input
+              className="filter-input"
+              type="date"
+              size="sm"
+              value={filters.start}
+              onChange={(e)=>setFilters({ ...filters, start: e.target.value })}
+              borderColor="var(--border)"
+              _hover={{ borderColor: "var(--accent)" }}
+              _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+              bg="var(--surface)"
+              color="var(--text)"
+              w="148px"
+            />
+          </VStack>
+          <VStack className="filter-item" align="start" spacing={1}>
+            <Text className="filter-label">Fin</Text>
+            <Input
+              className="filter-input"
+              type="date"
+              size="sm"
+              value={filters.end}
+              onChange={(e)=>setFilters({ ...filters, end: e.target.value })}
+              borderColor="var(--border)"
+              _hover={{ borderColor: "var(--accent)" }}
+              _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+              bg="var(--surface)"
+              color="var(--text)"
+              w="148px"
+            />
+          </VStack>
+          <HStack gap={1} pb={1}>
+            <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(7)} colorScheme="gray">7D</Button>
+            <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(30)} colorScheme="gray">30D</Button>
+            <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(365)} colorScheme="gray">1A</Button>
+          </HStack>
         </HStack>
-      </VStack>
 
-      <HStack className="filter-actions-inline" gap={2} pb={0.5}>
-        <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(7)} colorScheme="gray">7D</Button>
-        <Button className="filter-quick-btn" size="sm" variant="outline" onClick={()=>setPreset(30)} colorScheme="gray">30D</Button>
-        <Button className="filter-clear-btn" size="sm" colorScheme="red" variant="ghost" onClick={clearFilters}>Limpiar</Button>
-      </HStack>
+        {/* Symbol & Strategies */}
+        <HStack gap={3} align="flex-end">
+          <VStack className="filter-item" align="start" spacing={1} w="180px">
+            <Text className="filter-label">Símbolo</Text>
+            <Box w="100%">
+              <Select
+                isClearable
+                className="react-select"
+                classNamePrefix="rs"
+                placeholder="Selecciona..."
+                options={symbolOptions}
+                value={filters.symbol ? { value: filters.symbol, label: filters.symbol } : null}
+                onChange={(opt) => setFilters({ ...filters, symbol: opt?.value || '' })}
+                menuPortalTarget={document.body}
+                styles={selectStyles}
+                theme={selectTheme}
+                menuPlacement="auto"
+                menuShouldScrollIntoView
+              />
+            </Box>
+          </VStack>
+          <VStack className="filter-item" align="start" spacing={1} w="220px">
+            <Text className="filter-label">Estrategias</Text>
+            <Box w="100%">
+              <Select
+                isMulti
+                isClearable
+                className="react-select"
+                classNamePrefix="rs"
+                placeholder="Selecciona..."
+                options={strategyOptions}
+                value={strategyOptions.filter(o => selectedStrategies.includes(o.value))}
+                onChange={(vals) => setSelectedStrategies((vals || []).map(v => v.value))}
+                menuPortalTarget={document.body}
+                styles={selectStyles}
+                theme={selectTheme}
+                menuPlacement="auto"
+                menuShouldScrollIntoView
+              />
+            </Box>
+          </VStack>
+        </HStack>
+
+        {/* Trade Properties */}
+        <HStack gap={3} align="flex-end">
+          <VStack className="filter-item" align="start" spacing={1}>
+            <Text className="filter-label">Comentario</Text>
+            <Input
+              className="filter-input"
+              type="search"
+              size="sm"
+              placeholder="Contiene..."
+              value={filters.comment}
+              onChange={(e)=>setFilters({ ...filters, comment: e.target.value })}
+              borderColor="var(--border)"
+              _hover={{ borderColor: "var(--accent)" }}
+              _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+              bg="var(--surface)"
+              color="var(--text)"
+              w="150px"
+            />
+          </VStack>
+          <VStack className="filter-item" align="start" gap={1}>
+            <Text className="filter-label">Tipo</Text>
+            <NativeSelect.Root
+              size="sm"
+              w="110px"
+            >
+              <NativeSelect.Field
+                value={filters.operationType || 'all'}
+                onChange={(e)=>setFilters({ ...filters, operationType: e.target.value })}
+                borderColor="var(--border)"
+                _hover={{ borderColor: "var(--accent)" }}
+                _focusVisible={{ borderColor: "var(--accent)", boxShadow: "0 0 0 2px rgba(99,102,241,0.25)" }}
+                bg="var(--surface)"
+                color="var(--text)"
+              >
+                <option value="all">Todos</option>
+                <option value="buy">Compra</option>
+                <option value="sell">Venta</option>
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+          </VStack>
+        </HStack>
+
+        {/* Actions */}
+        <HStack gap={2} align="flex-end" ml="auto">
+          <Button className="filter-clear-btn" size="sm" colorScheme="red" variant="ghost" onClick={clearFilters}>Limpiar</Button>
+          {filterPresets.length > 0 && (
+            <Select
+              className="react-select-preset"
+              classNamePrefix="rs"
+              placeholder="Cargar..."
+              options={filterPresets.map(p => ({ value: p.name, label: p.name }))}
+              onChange={(opt) => {
+                if (!opt) return
+                const preset = filterPresets.find(p => p.name === opt.value)
+                if (preset) {
+                  setFilters(preset.filters)
+                  setSelectedStrategies(preset.strategies || [])
+                }
+              }}
+              isClearable
+              styles={{
+                ...selectStyles,
+                control: (base) => ({ ...base, minHeight: 32, borderRadius: 10, backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }),
+                menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+              }}
+              theme={selectTheme}
+              menuPortalTarget={document.body}
+              menuPlacement="auto"
+              menuShouldScrollIntoView
+            />
+          )}
+          <HStack gap={1}>
+            <Input
+              size="sm"
+              placeholder="Preset"
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              borderColor="var(--border)"
+              _hover={{ borderColor: "var(--accent)" }}
+              bg="var(--surface)"
+              color="var(--text)"
+              w="100px"
+              borderRadius="10px"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (presetName.trim()) {
+                  addFilterPreset({
+                    name: presetName.trim(),
+                    filters,
+                    strategies: selectedStrategies,
+                    createdAt: Date.now()
+                  })
+                  setPresetName('')
+                }
+              }}
+              colorScheme="blue"
+              borderRadius="10px"
+              h="32px"
+              px={2}
+            >
+              <Icon as={FiSave} />
+            </Button>
+          </HStack>
+        </HStack>
+      </Flex>
+
+      {/* Advanced Toggle */}
+      <Flex align="center">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+          color="var(--muted)"
+          _hover={{ color: 'var(--text)', bg: 'rgba(99,102,241,0.1)' }}
+          rightIcon={<Icon as={showAdvanced ? FiChevronUp : FiChevronDown} />}
+          fontWeight="normal"
+          fontSize="sm"
+        >
+          {showAdvanced ? 'Ocultar avanzado' : 'Mostrar avanzado'}
+        </Button>
+      </Flex>
+
+      {/* Advanced Filters */}
+      <AnimatePresence>
+        {showAdvanced && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            style={{ overflow: 'hidden' }}
+          >
+            <Flex className="filter-advanced" wrap="wrap" gap={3} alignItems="flex-end" pt={1}>
+              <VStack className="filter-item" align="start" spacing={1} w={{ base: '100%', md: '220px' }}>
+                <Text className="filter-label">Días Semana</Text>
+                <Box w="100%">
+                  <Select
+                    isMulti
+                    isClearable
+                    className="react-select"
+                    classNamePrefix="rs"
+                    placeholder="Todos"
+                    options={dayOptions}
+                    value={dayOptions.filter(o => (filters.daysOfWeek || []).includes(o.value))}
+                    onChange={(vals) => setFilters({ ...filters, daysOfWeek: (vals || []).map(v => v.value) })}
+                    menuPortalTarget={document.body}
+                    styles={selectStyles}
+                    theme={selectTheme}
+                    menuPlacement="auto"
+                  />
+                </Box>
+              </VStack>
+
+              <VStack className="filter-item" align="start" spacing={1}>
+                <Text className="filter-label">Duración (min)</Text>
+                <HStack gap={1}>
+                  <FancyNumberInput
+                    size="sm"
+                    placeholder="Min"
+                    w="70px"
+                    value={filters.minDuration || ''}
+                    onChange={(val) => setFilters({ ...filters, minDuration: val })}
+                  />
+                  <Text color="gray.500">-</Text>
+                  <FancyNumberInput
+                    size="sm"
+                    placeholder="Max"
+                    w="70px"
+                    value={filters.maxDuration || ''}
+                    onChange={(val) => setFilters({ ...filters, maxDuration: val })}
+                  />
+                </HStack>
+              </VStack>
+            </Flex>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </Flex>
   )
 }

@@ -90,8 +90,7 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
   }, [withLevels, sortBySeverity])
 
   return (
-    <section className="panel">
-      <h2>Benchmarking de Estrategias</h2>
+    <div>
       <div className="kpi-controls">
         <label><input type="checkbox" checked={sortBySeverity} onChange={e => setSortBySeverity(e.target.checked)} /> Ordenar por severidad</label>
         <div className="kpi-tabs" style={{ marginLeft: 12 }}>
@@ -152,6 +151,6 @@ export default function StrategyBenchmark({ trades = [], selectedStrategies = []
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
   )
 }

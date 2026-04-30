@@ -50,6 +50,20 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
   --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.15);
 
+  /* Legacy aliases (legacy tokens used in App.css) */
+  --panel: #11131b;
+  --surface: #171a24;
+  --surface-hover: #1f2430;
+  --border: rgba(255, 255, 255, 0.12);
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  --accent: var(--accent-primary);
+  --profit: var(--positive);
+  --loss: var(--negative);
+  --hover: rgba(99, 102, 241, 0.12);
+  --ring-ok: rgba(16, 185, 129, 0.45);
+  --ring-bad: rgba(239, 68, 68, 0.45);
+
   color-scheme: dark;
   color: var(--text-primary);
   background-color: var(--bg-primary);
@@ -536,8 +550,207 @@ button {
   padding: 20px;
 }
 
+/* KPI Controls & Tabs */
+.kpi-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.kpi-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.kpi-controls input[type="checkbox"] {
+  accent-color: var(--accent-primary);
+}
+
+.kpi-controls button {
+  background: var(--surface);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.kpi-controls button:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.kpi-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px 0;
+  flex-wrap: wrap;
+}
+
+.kpi-tab {
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.kpi-tab:hover {
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.kpi-tab.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #fff;
+}
+
+.kpi-section {
+  padding: 8px 0;
+}
+
+.kpi-section .section-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--border-default);
+  margin-bottom: 12px;
+}
+
+.kpi-section .section-title.critical { color: var(--negative); }
+.kpi-section .section-title.warning { color: var(--warning); }
+.kpi-section .section-title.ok { color: var(--positive); }
+
+/* KPI Compact Mode */
+.kpi-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.kpi-compact .ring {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent-primary) var(--deg, 0deg), var(--ring-track, #2b2f3f) 0deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-compact .ring-inner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg-primary);
+}
+
+.kpi-compact .ring-label {
+  position: absolute;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.kpi-compact .chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.kpi-compact .chip {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+}
+
+.kpi-compact svg.sparkline {
+  flex-shrink: 0;
+}
+
+/* KPI Sub (right side of card title) */
+.kpi-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.kpi-sub input[type="number"] {
+  width: 45px;
+  font-size: 0.75rem;
+}
+
 .kpi-card .metric-value {
   font-size: 1.75rem;
+}
+
+/* Cards grid for KPI strategies */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+/* Compact card styling */
+.cards .card {
+  padding: 12px 16px;
+  margin-bottom: 0;
+}
+
+.cards .card[data-active="true"] {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+}
+
+.cards .card:hover {
+  transform: translateY(-1px);
+}
+
+.cards .card .metric-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.cards .card .metric-value {
+  font-size: 1.1rem;
+}
+
+.cards .card .kpi-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.cards .card .kpi-item {
+  padding: 4px 0;
+}
+
+/* Card title truncation for strategy names */
+.cards .card h2,
+.cards .card h3,
+.cards .card [class*="Heading"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 /* Tags */

@@ -8,7 +8,6 @@ import MetricsSummary from '../components/MetricsSummary'
 import StrategyReport from '../components/StrategyReport'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import StrategyBenchmark from '../components/StrategyBenchmark'
-import ExpectancyAnalysis from '../pages/ExpectancyAnalysis'
 import { Box, Flex, Heading, Text, SimpleGrid } from '@chakra-ui/react'
 import {
   EChartsEquityComparison,
@@ -24,15 +23,15 @@ import {
 
 const CHARTS = {
   equity: { title: 'Equity', Comp: EChartsEquityComparison },
-  underwater: { title: 'Underwater', Comp: EChartsUnderwaterComparison },
-  monthly: { title: 'Monthly Performance', Comp: EChartsMonthlyPerformance },
-  histogram: { title: 'Returns Histogram', Comp: EChartsReturnsHistogram },
-  duration: { title: 'Duration vs Return', Comp: EChartsDurationReturnScatter },
-  weekhour: { title: 'Performance por día y hora', Comp: EChartsWeekHourPerformance },
-  dispersion: { title: 'Returns Dispersion', Comp: EChartsStrategyDispersion },
-  correlation: { title: 'Correlation Matrix', Comp: EChartsStrategyCorrelation },
-  rolling: { title: 'Rolling Metrics', Comp: EChartsRollingMetrics },
-  benchmark: { title: 'Benchmarking de Estrategias', Comp: StrategyBenchmark },
+  underwater: { title: 'Drawdown', Comp: EChartsUnderwaterComparison },
+  monthly: { title: 'Rendimiento Mensual', Comp: EChartsMonthlyPerformance },
+  histogram: { title: 'Histograma de Retornos', Comp: EChartsReturnsHistogram },
+  duration: { title: 'Duración vs Retorno', Comp: EChartsDurationReturnScatter },
+  weekhour: { title: 'Performance por Día y Hora', Comp: EChartsWeekHourPerformance },
+  dispersion: { title: 'Dispersión de Retornos', Comp: EChartsStrategyDispersion },
+  correlation: { title: 'Matriz de Correlación', Comp: EChartsStrategyCorrelation },
+  rolling: { title: 'Métricas Rodantes', Comp: EChartsRollingMetrics },
+  benchmark: { title: 'Benchmarking', Comp: StrategyBenchmark },
 }
 
 export default function ChartRoute() {
@@ -72,20 +71,23 @@ export default function ChartRoute() {
         selectedStrategies={selectedStrategies}
         onSelectStrategies={setSelectedStrategies}
       />
+
       <Box mt={6}>
         <MetricsSummary trades={filteredTrades} />
       </Box>
 
-      <SimpleGrid columns={{ base: 1, xl: 2 }} gap={6} mt={6}>
-        <Card title="Reporte por Estrategia">
+      <SimpleGrid columns={{ base: 1 }} gap={5} mt={5}>
+        <Card title="Reporte por Estrategia" style={{ padding: '16px' }}>
           <StrategyReport
             trades={allStrategiesTrades}
             selected={selectedStrategies}
             onSelectStrategies={setSelectedStrategies}
           />
         </Card>
+      </SimpleGrid>
 
-        <Card title={title}>
+      <SimpleGrid columns={{ base: 1 }} gap={5} mt={5}>
+        <Card title={title} style={{ padding: '20px' }}>
           <Comp trades={section === 'benchmark' ? allStrategiesTrades : filteredTrades} selectedStrategies={selectedStrategies} />
         </Card>
       </SimpleGrid>
