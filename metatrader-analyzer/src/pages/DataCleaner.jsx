@@ -3,8 +3,9 @@ import { parseCsvText, unparseCsv } from '../services/csv'
 import { useStore } from '../store/useStore'
 import Card from '../components/ui/Card'
 import { FiUpload, FiSave, FiRefreshCw, FiAlertCircle, FiTrash2, FiPlus, FiSearch, FiEdit2 } from 'react-icons/fi'
-import { Box, Button, Flex, Heading, Text, Textarea, VStack, HStack, Badge, Alert, Input, Tabs, Table, IconButton, Collapsible, Spinner, Center } from '@chakra-ui/react'
+import { Box, Button, Flex, Text, Textarea, VStack, HStack, Badge, Alert, Input, Tabs, Table, IconButton, Collapsible, Spinner, Center } from '@chakra-ui/react'
 import { toaster } from '../components/ui/toaster'
+import PageHeader from '../components/ui/PageHeader'
 
 export default function DataCleaner() {
   const [rawContent, setRawContent] = useState('')
@@ -203,9 +204,7 @@ export default function DataCleaner() {
 
   return (
     <Box p={6}>
-      <Flex justify="space-between" align="center" mb={6}>
-        <Heading size="lg" color="white">Limpieza de Datos CSV</Heading>
-      </Flex>
+      <PageHeader title="Limpieza de Datos CSV" />
 
       <Card>
         <VStack spacing={4} align="stretch">

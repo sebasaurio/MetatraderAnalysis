@@ -1,18 +1,18 @@
 import React, { useMemo, useState, useRef } from 'react'
 import { useStore } from '../store/useStore'
-import { parseCsvFile, parseCsvText } from '../services/csv'
+import { parseCsvFile } from '../services/csv'
 import Overview from '../components/Overview'
 import Card from '../components/ui/Card'
 import { formatCurrency } from '../shared/config/format'
 import { EChartsEquityCurve } from '../components/charts/EChartsEquityCurve'
 import { EChartsBarChart } from '../components/charts/EChartsBarChart'
-import { selectFilteredTrades, applyWeights } from '../features/trades/selectors'
+import { selectFilteredTrades } from '../features/trades/selectors'
 import { buildEquitySeries, buildDailyPnl, computeMaxDrawdown } from '../shared/utils/series'
 import FilterBar from '../components/FilterBar'
-import { Box, Flex, Heading, Text, Button, Input, SimpleGrid, Stat, Icon } from '@chakra-ui/react'
-import { toaster } from '../components/ui/toaster'
+import { Box, Flex, Text, Button, SimpleGrid, Stat, Icon } from '@chakra-ui/react'
 import { FaUpload } from 'react-icons/fa'
 import { FiTrendingUp, FiTrendingDown } from 'react-icons/fi'
+import PageHeader from '../components/ui/PageHeader'
 
 const TrendBadge = ({ value, suffix = '%' }) => {
   if (!value || !Number.isFinite(value)) return null
@@ -62,9 +62,10 @@ export default function Dashboard() {
     setRawByTicket,
     error,
     setError,
+    filters,
+    selectedStrategies,
   } = useStore()
   const [fileName, setFileName] = useState('')
-  const { filters, selectedStrategies } = useStore()
   const fileInputRef = useRef(null)
 
   const filteredTrades = useMemo(() => selectFilteredTrades(trades, filters, selectedStrategies), [trades, filters, selectedStrategies])
@@ -117,27 +118,29 @@ export default function Dashboard() {
   return (
     <Box p={6}>
       <Flex direction="column" gap={6} mb={10}>
-        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
-          <Heading size="lg" color="white">Dashboard</Heading>
-          <Flex align="center" gap={3}>
-             <input 
-               type="file" 
-               accept=".csv" 
-               ref={fileInputRef} 
-               onChange={handleFile} 
-               style={{ display: 'none' }} 
-             />
-             <Button 
-               leftIcon={<Icon as={FaUpload} />} 
-               colorScheme="blue" 
-               onClick={() => fileInputRef.current?.click()}
-               size="sm"
-             >
-               Subir CSV
-             </Button>
-             {fileName && <Text fontSize="sm" color="gray.400">{fileName}</Text>}
-          </Flex>
-        </Flex>
+        <PageHeader
+          title="Dashboard"
+          actions={
+            <>
+              <input
+                type="file"
+                accept=".csv"
+                ref={fileInputRef}
+                onChange={handleFile}
+                style={{ display: 'none' }}
+              />
+              <Button
+                leftIcon={<Icon as={FaUpload} />}
+                colorScheme="blue"
+                onClick={() => fileInputRef.current?.click()}
+                size="sm"
+              >
+                Subir CSV
+              </Button>
+              {fileName && <Text fontSize="sm" color="gray.400">{fileName}</Text>}
+            </>
+          }
+        />
         
         <FilterBar />
         

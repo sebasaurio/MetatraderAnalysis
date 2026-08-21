@@ -47,7 +47,9 @@ export default function EChartsExpectancyBreakdown({ trades }) {
 
     trades.forEach(t => {
         if (!t.openTime) return
-        const dayIndex = t.openTime.getDay()
+        const dt = t.openTime instanceof Date ? t.openTime : new Date(t.openTime)
+        if (Number.isNaN(dt.getTime())) return
+        const dayIndex = dt.getDay()
         if (!dayBuckets[dayIndex]) dayBuckets[dayIndex] = { count: 0, net: 0, wins: 0 }
         dayBuckets[dayIndex].count++
         dayBuckets[dayIndex].net += (t.netProfit || 0)

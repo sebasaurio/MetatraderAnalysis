@@ -4,8 +4,9 @@ import MonthlyTradesCalendar from '../components/MonthlyTradesCalendar'
 import TradesTable from '../components/TradesTable'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import FilterBar from '../components/FilterBar'
-import { Box, Flex, Heading, Button, SimpleGrid } from '@chakra-ui/react'
+import { Box, Flex, Button, SimpleGrid } from '@chakra-ui/react'
 import { EChartsEquityCurve, EChartsTimeDistribution, EChartsDurationScatter } from '../components/charts'
+import PageHeader from '../components/ui/PageHeader'
 
 export default function Trades() {
   const { trades, headers, rawByTicket, filters, setFilters, selectedStrategies } = useStore()
@@ -33,12 +34,14 @@ export default function Trades() {
   return (
     <Box p={6}>
       <Flex direction="column" gap={4} mb={6}>
-        <Flex justify="space-between" align="center">
-           <Heading size="lg" color="white">Trades</Heading>
-           <Button size="sm" onClick={() => setShowAnalytics(!showAnalytics)} variant={showAnalytics ? 'solid' : 'outline'} colorScheme="blue">
-             {showAnalytics ? 'Ocultar Análisis' : 'Ver Análisis'}
-           </Button>
-        </Flex>
+        <PageHeader
+          title="Trades"
+          actions={
+            <Button size="sm" onClick={() => setShowAnalytics(!showAnalytics)} variant={showAnalytics ? 'solid' : 'outline'} colorScheme="blue">
+              {showAnalytics ? 'Ocultar Análisis' : 'Ver Análisis'}
+            </Button>
+          }
+        />
         <FilterBar />
       </Flex>
       

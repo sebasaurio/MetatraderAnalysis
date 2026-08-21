@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import {
-  Box, Flex, Heading, Text, Table, Badge, Button,
+  Box, Flex, Text, Table, Badge, Button,
   HStack, VStack, Checkbox, SimpleGrid, Input
 } from '@chakra-ui/react'
 import { useStore } from '../store/useStore'
@@ -24,6 +24,7 @@ import {
   EChartsReturnsHistogram
 } from '../components/charts'
 import Card from '../components/ui/Card'
+import PageHeader from '../components/ui/PageHeader'
 import WeightEditor, { DEFAULT_WEIGHTS } from '../components/WeightEditor'
 import Sparkline from '../components/ui/Sparkline'
 import PortfolioOverview from '../components/PortfolioOverview'
@@ -242,41 +243,37 @@ export default function Selection() {
   return (
     <Box p={6}>
       <Flex direction="column" gap={4} mb={6}>
-        <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
-            <HStack>
-                <Badge fontSize="lg" colorScheme="blue" px={3} py={1} borderRadius="md">
-                    Seleccionadas: {selectedStrategies.length}
-                </Badge>
-                {selectedStrategies.length === 2 && (
-                    <Button size="sm" colorScheme="purple" variant="outline" onClick={() => setShowComparison(true)}>
-                        Comparar (2)
-                    </Button>
-                )}
-                {selectedStrategies.length > 0 && (
-                    <Button size="sm" variant="ghost" onClick={() => setShowDetailedReport(true)}>
-                        Ver Reporte Detallado
-                    </Button>
-                )}
-            </HStack>
-            
-            <HStack>
-                <Button 
-                    size="sm" 
-                    variant={showSegmentation ? 'solid' : 'outline'} 
-                    colorScheme={showSegmentation ? 'blue' : 'gray'}
-                    onClick={() => setShowSegmentation(!showSegmentation)}
-                >
-                    {showSegmentation ? 'Ocultar Análisis Avanzado' : 'Mostrar Análisis Avanzado'}
+        <PageHeader
+          title="Selección de Estrategias"
+          actions={
+            <>
+              <Badge fontSize="lg" colorScheme="blue" px={3} py={1} borderRadius="md">
+                Seleccionadas: {selectedStrategies.length}
+              </Badge>
+              {selectedStrategies.length === 2 && (
+                <Button size="sm" colorScheme="purple" variant="outline" onClick={() => setShowComparison(true)}>
+                  Comparar (2)
                 </Button>
-                <Button 
-                    size="sm" 
-                    variant="ghost" 
-                    onClick={() => setShowConfig(!showConfig)}
-                >
-                    Configurar Filtros
+              )}
+              {selectedStrategies.length > 0 && (
+                <Button size="sm" variant="ghost" onClick={() => setShowDetailedReport(true)}>
+                  Ver Reporte Detallado
                 </Button>
-            </HStack>
-        </Flex>
+              )}
+              <Button
+                size="sm"
+                variant={showSegmentation ? 'solid' : 'outline'}
+                colorScheme={showSegmentation ? 'blue' : 'gray'}
+                onClick={() => setShowSegmentation(!showSegmentation)}
+              >
+                {showSegmentation ? 'Ocultar Análisis Avanzado' : 'Mostrar Análisis Avanzado'}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setShowConfig(!showConfig)}>
+                Configurar Filtros
+              </Button>
+            </>
+          }
+        />
         <FilterBar />
         
         {/* Hard Gating Bar */}

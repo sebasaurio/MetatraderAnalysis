@@ -5,7 +5,7 @@ import { useToken } from '@chakra-ui/react';
 /**
  * Reusable ECharts Wrapper with default dark theme configuration
  */
-export const BaseEChart = ({ option, height = '300px', ...props }) => {
+export const BaseEChart = ({ option = {}, height = '300px', ...props }) => {
     // Basic dark theme colors from Tailwind/Chakra
     const theme = {
         backgroundColor: 'transparent',

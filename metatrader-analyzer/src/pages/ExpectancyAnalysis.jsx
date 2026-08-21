@@ -28,6 +28,7 @@ import EChartsRollingPortfolioExpectancy from '../components/charts/EChartsRolli
 import ConfidenceIntervalCard from '../components/ConfidenceIntervalCard'
 import EChartsDrawdownDeepDive from '../components/charts/EChartsDrawdownDeepDive'
 import EChartsTradingSessionAnalysis from '../components/charts/EChartsTradingSessionAnalysis'
+import PageHeader from '../components/ui/PageHeader'
 
 export default function ExpectancyAnalysis() {
   const { trades, filters, selectedStrategies, setSelectedStrategies } = useStore()
@@ -316,11 +317,9 @@ export default function ExpectancyAnalysis() {
   }, [stats, portfolioSelection])
 
   return (
-    <Box p={8} className="page-container">
-      <div className="header-actions">
-        <h1 className="page-title">Análisis de Esperanza Matemática</h1>
-        <FilterBar />
-      </div>
+    <Box p={6}>
+      <PageHeader title="Análisis de Esperanza Matemática" />
+      <FilterBar />
 
       <VStack spacing={24} align="stretch" pb={32}>
 

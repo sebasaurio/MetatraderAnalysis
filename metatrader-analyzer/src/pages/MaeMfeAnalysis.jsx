@@ -16,6 +16,7 @@ import { EChartsDurationAnalysis } from '../components/charts/EChartsDurationAna
 import { EChartsOutlierAnalysis } from '../components/charts/EChartsOutlierAnalysis'
 import { EChartsMonteCarloLines } from '../components/charts/EChartsMonteCarloLines'
 import { formatCurrency } from '../shared/config/format'
+import PageHeader from '../components/ui/PageHeader'
 import { motion } from 'framer-motion'
 import { FaUpload, FaFlask, FaStethoscope, FaBalanceScale, FaChartLine, FaClock, FaLightbulb, FaExclamationTriangle, FaDice } from 'react-icons/fa'
 
@@ -404,62 +405,64 @@ export default function MaeMfeAnalysis() {
     const efficiency = stats?.avgMfeWinners ? ((stats.avgMfeWinners / (stats.avgMfeWinners + stats.avgMaeWinners)) * 100).toFixed(1) : 0
 
     return (
-        <Box p={8} className="page-container">
-            <div className="header-actions">
-                <h1 className="page-title">MAE / MFE Analysis</h1>
-                <Flex align="center" gap={4}>
-                    <input
-                        type="file"
-                        accept=".csv"
-                        ref={fileInputRef}
-                        onChange={handleFileUpload}
-                        style={{ display: 'none' }}
-                    />
-                    {symbols.length > 1 && (
-                        <NativeSelect.Root>
-                            <NativeSelect.Field
-                                value={filterSymbol}
-                                onChange={(e) => setFilterSymbol(e.target.value)}
-                                size="sm"
-                                width="auto"
-                                bg="blackAlpha.500"
-                                borderColor="gray.600"
-                                _hover={{ borderColor: 'purple.500' }}
-                            >
-                                {symbols.map(s => <option key={s} value={s}>{s === 'All' ? 'All Symbols' : s}</option>)}
-                            </NativeSelect.Field>
-                            <NativeSelect.Indicator />
-                        </NativeSelect.Root>
-                    )}
-                    {['Buy', 'Sell'].some(t => data.some(d => d.type === t)) && (
-                        <NativeSelect.Root>
-                            <NativeSelect.Field
-                                value={filterType}
-                                onChange={(e) => setFilterType(e.target.value)}
-                                size="sm"
-                                width="auto"
-                                bg="blackAlpha.500"
-                                borderColor="gray.600"
-                                _hover={{ borderColor: 'purple.500' }}
-                            >
-                                <option value="All">All Types</option>
-                                {data.some(d => d.type === 'Buy') && <option value="Buy">Buy</option>}
-                                {data.some(d => d.type === 'Sell') && <option value="Sell">Sell</option>}
-                            </NativeSelect.Field>
-                            <NativeSelect.Indicator />
-                        </NativeSelect.Root>
-                    )}
-                    <Button
-                        leftIcon={<Icon as={FaUpload} />}
-                        colorScheme="blue"
-                        onClick={() => fileInputRef.current?.click()}
-                        size="sm"
-                    >
-                        Upload CSV
-                    </Button>
-                    {fileName && <Text fontSize="sm" color="gray.400">{fileName}</Text>}
-                </Flex>
-            </div>
+        <Box p={6}>
+            <PageHeader
+                title="MAE / MFE Analysis"
+                actions={
+                    <Flex align="center" gap={4} wrap="wrap">
+                        <input
+                            type="file"
+                            accept=".csv"
+                            ref={fileInputRef}
+                            onChange={handleFileUpload}
+                            style={{ display: 'none' }}
+                        />
+                        {symbols.length > 1 && (
+                            <NativeSelect.Root>
+                                <NativeSelect.Field
+                                    value={filterSymbol}
+                                    onChange={(e) => setFilterSymbol(e.target.value)}
+                                    size="sm"
+                                    width="auto"
+                                    bg="blackAlpha.500"
+                                    borderColor="gray.600"
+                                    _hover={{ borderColor: 'purple.500' }}
+                                >
+                                    {symbols.map(s => <option key={s} value={s}>{s === 'All' ? 'All Symbols' : s}</option>)}
+                                </NativeSelect.Field>
+                                <NativeSelect.Indicator />
+                            </NativeSelect.Root>
+                        )}
+                        {['Buy', 'Sell'].some(t => data.some(d => d.type === t)) && (
+                            <NativeSelect.Root>
+                                <NativeSelect.Field
+                                    value={filterType}
+                                    onChange={(e) => setFilterType(e.target.value)}
+                                    size="sm"
+                                    width="auto"
+                                    bg="blackAlpha.500"
+                                    borderColor="gray.600"
+                                    _hover={{ borderColor: 'purple.500' }}
+                                >
+                                    <option value="All">All Types</option>
+                                    {data.some(d => d.type === 'Buy') && <option value="Buy">Buy</option>}
+                                    {data.some(d => d.type === 'Sell') && <option value="Sell">Sell</option>}
+                                </NativeSelect.Field>
+                                <NativeSelect.Indicator />
+                            </NativeSelect.Root>
+                        )}
+                        <Button
+                            leftIcon={<Icon as={FaUpload} />}
+                            colorScheme="blue"
+                            onClick={() => fileInputRef.current?.click()}
+                            size="sm"
+                        >
+                            Upload CSV
+                        </Button>
+                        {fileName && <Text fontSize="sm" color="gray.400">{fileName}</Text>}
+                    </Flex>
+                }
+            />
 
             <VStack spacing={16} align="stretch" pb={32}>
 

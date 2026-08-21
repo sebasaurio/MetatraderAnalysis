@@ -2,7 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Box, Button, Flex, Heading, Tabs, Badge, Icon, Text } from '@chakra-ui/react'
+import { Box, Button, Tabs, Badge, Icon, Text } from '@chakra-ui/react'
+import PageHeader from '../../components/ui/PageHeader'
 import PortfolioRiskOverview from './PortfolioRiskOverview'
 import RiskSummaryCards from './RiskSummaryCards'
 import RiskAlerts from './RiskAlerts'
@@ -92,25 +93,27 @@ export default function RiskControlContent() {
   return (
     <Box p={6}>
       {/* Header */}
-      <Flex justify="space-between" align="center" mb={6} direction={{ base: 'column', sm: 'row' }} gap={4}>
-        <Flex align="center" gap={3}>
-          <Heading size="lg" color="white">Risk Control</Heading>
-          <Badge colorPalette={riskHealth.color} variant="subtle" borderRadius="full" px={3} py={1} display="flex" alignItems="center" gap={1}>
+      <PageHeader
+        title="Risk Control"
+        subtitle={
+          <Badge colorPalette={riskHealth.color} variant="subtle" borderRadius="full" px={3} py={1} display="inline-flex" alignItems="center" gap={1}>
             <Icon as={riskHealth.level === 'critical' ? FiAlertTriangle : riskHealth.level === 'warning' ? FiAlertTriangle : FiCheckCircle} boxSize={3} />
             <Text fontSize="sm">{riskHealth.label}</Text>
           </Badge>
-        </Flex>
-        <Flex gap={2}>
+        }
+        actions={
+          <>
             <Button colorScheme="blue" onClick={() => handleCreateNew('personal')} size="sm">
-                <Box as="span" mr={2}><FiUser /></Box>
-                Nuevo Personal
+              <Box as="span" mr={2}><FiUser /></Box>
+              Nuevo Personal
             </Button>
             <Button colorScheme="purple" onClick={() => handleCreateNew('funded')} size="sm">
-                <Box as="span" mr={2}><FiBriefcase /></Box>
-                Nuevo Fondeo
+              <Box as="span" mr={2}><FiBriefcase /></Box>
+              Nuevo Fondeo
             </Button>
-        </Flex>
-      </Flex>
+          </>
+        }
+      />
 
       <Tabs.Root value={activeTab} onValueChange={(e) => setActiveTab(e.value)} variant="line" colorPalette="blue">
         <Tabs.List mb={6} bg="blackAlpha.400" borderRadius="lg" p={1}>

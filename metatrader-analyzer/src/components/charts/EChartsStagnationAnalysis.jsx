@@ -55,7 +55,7 @@ export default function EChartsStagnationAnalysis({ trades }) {
          }
     }
 
-    if (stagnationPeriods.length === 0) return { maxDuration: 0, avgDuration: 0, buckets: [] }
+    if (stagnationPeriods.length === 0) return { maxDuration: 0, avgDuration: 0, buckets: [], chartOption: {} }
 
     const maxDuration = Math.max(...stagnationPeriods.map(p => p.duration))
     const avgDuration = stagnationPeriods.reduce((a, b) => a + b.duration, 0) / stagnationPeriods.length

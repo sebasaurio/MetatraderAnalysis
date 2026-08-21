@@ -31,26 +31,12 @@
   --warning: #f59e0b;
   --warning-bg: rgba(245, 158, 11, 0.12);
 
-  /* Legacy tokens used across App.css/components */
-  --panel: #11131b;
-  --surface: #171a24;
-  --surface-hover: #1f2430;
-  --border: rgba(255, 255, 255, 0.12);
-  --text: var(--text-primary);
-  --muted: var(--text-secondary);
-  --accent: var(--accent-primary);
-  --profit: var(--positive);
-  --loss: var(--negative);
-  --hover: rgba(99, 102, 241, 0.12);
-  --ring-ok: rgba(16, 185, 129, 0.45);
-  --ring-bad: rgba(239, 68, 68, 0.45);
-
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
   --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.15);
 
-  /* Legacy aliases (legacy tokens used in App.css) */
+  /* Legacy aliases (used across App.css/components) */
   --panel: #11131b;
   --surface: #171a24;
   --surface-hover: #1f2430;
@@ -1063,12 +1049,6 @@ svg.sparkline polyline {
   gap: 16px;
 }
 
-.page-title {
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
 /* Animations */
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -1199,9 +1179,5 @@ svg.sparkline polyline {
 
   .kpi-grid {
     grid-template-columns: 1fr;
-  }
-
-  .page-title {
-    font-size: 1.4rem;
   }
 }

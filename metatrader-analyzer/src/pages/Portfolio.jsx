@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react'
-import { Box, Flex, Heading, Text, SimpleGrid, Badge, Table, Button, Spinner } from '@chakra-ui/react'
+import { Box, Flex, Text, SimpleGrid, Badge, Table, Button, Spinner } from '@chakra-ui/react'
 import { useStore } from '../store/useStore'
 import { selectFilteredTrades } from '../features/trades/selectors'
 import { computeStats } from '../features/strategy/selectors'
 import Card from '../components/ui/Card'
+import PageHeader from '../components/ui/PageHeader'
 import { EChartsEquityRaceChart } from '../components/charts'
 import { EChartsCorrelationMatrix } from '../components/charts'
 import { EChartsEfficientFrontier } from '../components/charts'
@@ -65,7 +66,7 @@ export default function Portfolio() {
   if (stats.length === 0) {
     return (
       <Box p={6}>
-        <Heading size="lg" color="white" mb={6}>Portfolio Analytics</Heading>
+        <PageHeader title="Portfolio Analytics" />
         <Card>
           <Text color="gray.400" textAlign="center" p={8}>
             Sube un CSV para ver el análisis de portfolio multi-bot.
@@ -78,7 +79,7 @@ export default function Portfolio() {
   return (
     <Box p={6}>
       <Flex direction="column" gap={4} mb={6}>
-        <Heading size="lg" color="white">Portfolio Analytics</Heading>
+        <PageHeader title="Portfolio Analytics" />
         <FilterBar />
       </Flex>
 
